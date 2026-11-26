@@ -229,6 +229,8 @@ describe('MeetingDetailPage 신청·취소', () => {
   });
 
   it('공유: Web Share API가 없으면 링크를 복사하고 안내한다', async () => {
+    // 로컬 .env.local의 VITE_SITE_URL이 있어도 CI(파일 없음)와 같게: 값이 없으면 현재 origin으로 만든다
+    vi.stubEnv('VITE_SITE_URL', '');
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });

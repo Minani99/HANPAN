@@ -1,10 +1,45 @@
 # 변경 기록
 
-상태: 출시 전 마무리까지 기록 (2026-11-25)
+상태: 개발용 Supabase 첫 연결 확인까지 기록 (2026-11-26)
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따른다. 각 항목에는 실제로 끝난 작업과 실제로 실행한 검증만 적는다.
 
 ## [Unreleased]
+
+### 검증 — 개발용 Supabase 첫 연결 (2026-11-26, 사람이 실제로 확인)
+
+처음으로 실제 Supabase(개발용 프로젝트)에 연결했다. 앱 코드·마이그레이션 1~9는 고치지 않았다(테스트 1개 고정만 — 아래 "수정"). 운영 프로젝트·Cloudflare Pages·배포는 아직 없다. 자세한 결과는 DEPLOYMENT §6.1, TEST_PLAN §4.2.
+
+- **개발 프로젝트**: 무료 플랜, 리전 Northeast Asia (Seoul) `ap-northeast-2`. 생성 화면 Data access — "Enable Data API" 켬, "Grant API access to new tables automatically" 끔, "Enable RLS on new tables automatically" 끔. 이 상태에서 마이그레이션이 정상 동작했다(권한·RLS는 마이그레이션이 직접 설정).
+- **API 키 형식**: `sb_publishable_…`(공개)·`sb_secret_…`(비밀). publishable 키를 `VITE_SUPABASE_ANON_KEY`에 넣어 앱이 정상 동작했다(키 가드 오탐 없음). 대시보드 안내 "Legacy API keys will be retired in early 2027".
+- **마이그레이션**: `npm run db:bundle` 결과(9개, seed 없음)를 SQL Editor에서 한 번에 실행해 성공. 확인 쿼리: public 테이블 11개·RLS 없는 테이블 0개, regions 6행·categories 6행·meetings 0행, `_is_reserved_nickname('운영진모임')` true·`('한판승부')` false, `is_admin()` 본문에 active 조건, `on_auth_user_created` 트리거 1개, `has_table_privilege('anon','public.meetings','INSERT')` false.
+- **Auth**: Site URL `http://localhost:5173`, Redirect URLs `http://localhost:5173/auth/callback`·`http://localhost:4173/auth/callback`. `/auth/v1/settings`(publishable 키): google true, kakao false, email true.
+- **Google OAuth**(Google 인증 플랫폼, 한국어 화면): 프로젝트 → 개요 "시작하기"(앱 정보·대상 외부·연락처·완료) → 테스트 사용자 추가 → 웹 애플리케이션 클라이언트(승인된 리디렉션 URI = Supabase 콜백, JavaScript 원본은 비워 둠) → Supabase Google provider. 게시 상태 "테스트 중"(테스트 사용자만, 한도 100명).
+- **최초 관리자 지정**: `admin_roles`와 `audit_logs`를 한 문장(CTE)으로 넣음 — DEPLOYMENT §3.4에 대안 SQL로 추가.
+- **앱 동작(로컬 개발 서버 + `.env.local`, 화면 콘솔 오류 0건)**: 탐색 목록(`list_public_meetings` — 빈 목록, 생성 후 날짜 필터), Google 로그인 왕복(계정 선택 → Supabase 콜백 → `/auth/callback` → 최초 설정, 주소창에 code 없음), 가입 트리거의 프로필 자동 생성(임시 닉네임), 최초 설정 저장(`update_my_profile`), 관리자 지정 후 `/admin` 신고·카테고리(6개)·사용자 탭, 모임 만들기(`create_meeting` — 상세 시각 KST 정확, 인원 1/6), 상세(`get_meeting`), 내 모임(`list_my_meetings`).
+- **미확인**: 참가 신청·취소·승인·거절·출석·대기(두 번째 계정 필요), 신고 접수, 관리자 공간 저장(테이블 직접 insert/update 응답·제약 오류 메시지 형식 — 여전히 `BLOCKED:`), 카테고리 활성 전환·모임 숨김·계정 제한, 프로필 수정 화면·탈퇴 요청, 로그아웃·returnTo 복귀, PostgREST 오류 응답 모양, 동시 신청 경쟁(race-test), `npm run preview`(4173), Kakao, 프리뷰·운영 배포. 마이그레이션 6 `drop function` 뒤 스키마 캐시는 새 프로젝트에서는 해당 없음(기존 프로젝트에 추가 적용할 때는 미확인).
+- 개발 프로젝트에 확인용 모임 "[테스트] 실서버 연결 확인 모임" 1개가 남아 있다(운영 아님, 정리는 모임 취소 — DEPLOYMENT §6.1).
+
+### 수정 — 테스트 (2026-11-26)
+
+- `src/pages/MeetingDetailPage.test.tsx` "공유: Web Share API가 없으면 링크를 복사하고 안내한다": 로컬 `.env.local`의 `VITE_SITE_URL` 때문에 실패하던 것을 테스트 안에서 `vi.stubEnv('VITE_SITE_URL', '')`로 고정(CI처럼 값이 없을 때 현재 origin). Vite는 test 모드에서도 `.env.local`을 읽는다.
+- 검증(실제 실행, `.env.local`이 있는 상태): 이 파일 25개 통과, `npm run test` **52개 파일 438개 통과**. lint·verify는 이번에 실행하지 않았다.
+
+### 발견 — 개발용 Supabase 첫 연결 (2026-11-26)
+
+- SQL Editor가 관리자 지정 SQL(테이블을 만들지 않는 insert)에 "Potential issue detected — This query creates a table without enabling Row Level Security … public.admin_roles" 경고를 띄웠다. 오탐이다(admin_roles는 이미 RLS 켜짐). "Run without RLS"는 RLS를 끄는 버튼이 아니라 경고를 무시하고 실행하는 버튼이다 — DEPLOYMENT §3.4.
+- Claude 데스크톱 앱의 내장 브라우저에서는 SQL Editor에 붙여 넣기가 되지 않았다. 일반 브라우저에서 실행 — DEPLOYMENT §3.2.
+- Google 계정 선택 화면에 앱 이름 대신 `<project-ref>.supabase.co(으)로 이동`이 표시됐다. 운영 전 사용자 정의 도메인·브랜딩 검토 필요(해결 방법 미확인) — NEXT_STEPS 결정 #1.
+- 로컬 `.env.local`은 `npm run dev`를 실제 Supabase로 바꾸고(예시 데이터는 `npm run dev:e2e`), 단위 테스트의 `VITE_` 값에도 영향을 준다 — README, TEST_PLAN §1.
+
+### 추가 — 문서 (개발용 Supabase 첫 연결 기록, 2026-11-26)
+
+- DEPLOYMENT: 상태·§0(단계별 상태 표)·§1(개발 프로젝트·Google 생성), §2(publishable 키, `.env.local`과 `npm run dev`·테스트), §3.1(리전·Data access 설정·키 형식 확인 — `미확인:` 갱신), §3.2(실행 결과·붙여 넣기 팁·확인 SQL 추가·마이그레이션 6 스키마 캐시), §3.3(등록 값·`/auth/v1/settings`), §3.4(한 문장 지정 SQL·SQL Editor 경고 대처), §4(Google 인증 플랫폼 실제 순서, JavaScript 원본·테스트 사용자 `미확인:` 갱신, 계정 선택 화면 표시), §6(단계별 결과)·§6.1(확인됨/미확인 표, 남은 확인용 모임).
+- NEXT_STEPS: 외부 설정의 완료 항목(날짜)과 다음 순서(두 번째 계정 흐름 → race-test → 백업 시험 → Cloudflare 프리뷰 → (선택) Kakao), 결정 #1에 "Google 로그인 화면의 표시 이름", §4·§5 갱신.
+- TEST_PLAN: §1 `.env.local` 주의, §2 실DB·수동 열, §4 상태 열, §4.1 준비(마이그레이션 1~9), §4.2 실서버 수동 확인 기록, §5.1.
+- README: 현재 상태 표(데이터·Supabase), 빠른 시작·명령어(`npm run dev`와 `.env.local`, `npm run dev:e2e`), Supabase 연결 요약, 환경 변수, 아직 구현하지 않은 범위.
+- SECURITY: 키 형식(publishable/secret)과 키 가드 실제 키 동작, §2·§3·§13 실환경 확인 범위.
+- 공개 저장소 점검: 프로젝트 ref·키 값·OAuth Client ID·이메일 주소·닉네임·이 PC 경로를 넣지 않았다(자리표시자 `<project-ref>` 등).
 
 ### 추가 — 출시 전 마무리 (CI·시간대·문서, 2026-11-25)
 

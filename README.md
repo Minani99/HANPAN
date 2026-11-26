@@ -9,8 +9,8 @@
 |---|---|
 | 단계 | **MVP**. Phase 0~5(출시 전 QA·접근성·보안 점검, Cloudflare Pages 배포 준비)까지 마쳤습니다 |
 | 배포 | **배포 전**입니다. 공개 서비스 주소가 없습니다. 배포에는 사용자 승인과 외부 설정이 필요합니다([출시 체크리스트](docs/NEXT_STEPS.md)) |
-| 데이터 | 개발 서버는 **개발용 mock 데이터**로 동작합니다. 모임·공간·계정은 모두 가상이고, 모임 제목은 `[예시]`로 시작합니다. 실제 모임이 아닙니다 |
-| Supabase | **실제 프로젝트에 연결하지 않았습니다**(`BLOCKED`). 어댑터·마이그레이션 코드는 준비돼 있어 환경 변수 2개를 넣으면 Supabase(DB·RPC·Google/Kakao OAuth)로 동작하지만, 실제 연결은 확인하지 못했습니다. DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했습니다 |
+| 데이터 | `.env.local`(Supabase 환경 변수)이 **없으면** 개발 서버는 **개발용 mock 데이터**로 동작합니다. 모임·공간·계정은 모두 가상이고, 모임 제목은 `[예시]`로 시작합니다. 실제 모임이 아닙니다. `.env.local`이 **있으면** `npm run dev`는 그 Supabase 프로젝트의 실제 데이터를 씁니다(예시 데이터는 `npm run dev:e2e`) |
+| Supabase | **개발 프로젝트에 연결해 핵심 흐름 일부를 확인했습니다**(2026-11-26): 마이그레이션 9개 적용, Google 로그인 왕복, 최초 설정, 모임 만들기·상세·내 모임, 관리자 지정·관리자 화면 조회. **아직 확인하지 않은 항목이 남아 있습니다**: 두 번째 계정이 필요한 흐름(참가 신청·승인·거절·출석·대기), 신고, 관리자 쓰기(공간 저장·숨김·계정 제한 등), 오류 응답 형식, 동시 신청 경쟁, Kakao, 운영 프로젝트([DEPLOYMENT §6.1](docs/DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트)). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로도 확인합니다 |
 | CI | GitHub Actions 워크플로를 준비했습니다([CI](#ci)) |
 
 화면: 탐색·상세·신청·모임 만들기/수정·내 모임·참가자 관리·로그인/프로필·공간·신고·관리자 도구·정책.
@@ -19,10 +19,13 @@
 
 ```bash
 npm ci                 # package-lock.json 그대로 설치 (Node.js 22.22.0 이상, .nvmrc = 24.18.0)
-npm run dev            # http://localhost:5173 — 개발용 mock 데이터로 동작
+npm run dev            # http://localhost:5173 — .env.local이 없으면 개발용 mock 데이터, 있으면 실제 Supabase
+npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터(예시 모임·개발용 테스트 계정)
 ```
 
-- 로그인은 로그인 화면 아래 **"개발용 테스트 계정"** 목록에서 고릅니다(실제 OAuth가 아님 — [개발용 테스트 계정](#개발용-테스트-계정-mock-전용-실제-사용자-아님)).
+- mock 모드에서 로그인은 로그인 화면 아래 **"개발용 테스트 계정"** 목록에서 고릅니다(실제 OAuth가 아님 — [개발용 테스트 계정](#개발용-테스트-계정-mock-전용-실제-사용자-아님)).
+- **`.env.local`에 Supabase 값을 넣었다면** `npm run dev`는 그 프로젝트(실제 DB·Google 로그인)로 동작합니다. 예시 데이터가 보이지 않고 개발용 테스트 계정도 없습니다. 예시 데이터로 화면을 보려면 `npm run dev:e2e`를 쓰세요. 화면 상단에 "개발용 예시 데이터" 띠가 보이면 mock 데이터입니다.
+- `.env.local`은 단위 테스트(`npm run test`)에도 읽힙니다. CI에는 이 파일이 없으므로 `VITE_` 값에 따라 결과가 바뀌는 테스트는 `vi.stubEnv`로 값을 고정합니다([TEST_PLAN §1](docs/TEST_PLAN.md#1-테스트-레벨과-명령)).
 - 전체 검증은 `npm run verify`(타입·린트·단위·DB·빌드·산출물 점검)입니다.
 - E2E는 브라우저를 한 번 설치한 뒤 실행합니다: `npx playwright install chromium` → `npm run test:e2e`.
 
@@ -56,13 +59,13 @@ npm run dev            # http://localhost:5173 — 개발용 mock 데이터로 �
 
 | 명령 | 설명 |
 |---|---|
-| `npm run dev` | 개발 서버 (Supabase env가 없으면 mock 데이터, 있으면 Supabase) |
-| `npm run dev:e2e` | e2e 모드 개발 서버 (항상 mock 데이터) |
+| `npm run dev` | 개발 서버 (`.env.local` 등에 Supabase env가 없으면 mock 데이터, 있으면 그 Supabase 프로젝트) |
+| `npm run dev:e2e` | e2e 모드 개발 서버 (항상 mock 데이터 — `.env.local`이 있어도 예시 데이터·개발용 테스트 계정을 볼 때) |
 | `npm run build` | 타입 검사(`tsc -b`) → 프로덕션 빌드 → 보안 헤더 생성(`scripts/write-headers.mjs`) → `dist/`, `dist/_headers`. `VITE_SUPABASE_URL`이 https origin이 아니면 실패 |
 | `npm run preview` | 빌드 결과 미리보기(http://localhost:4173). `dist/_headers`를 Cloudflare Pages처럼 응답에 붙인다 |
 | `npm run typecheck` | TypeScript 검사 (strict) |
 | `npm run lint` | ESLint (flat config, typescript-eslint, react-hooks) — `src`, `e2e`, `supabase/tests`, `scripts` |
-| `npm run test` | 단위·컴포넌트 테스트 (Vitest + React Testing Library + jsdom) |
+| `npm run test` | 단위·컴포넌트 테스트 (Vitest + React Testing Library + jsdom). 로컬 `.env.local`의 `VITE_` 값도 읽는다 — 위 "빠른 시작" |
 | `npm run test:tz` | 단위·컴포넌트 테스트를 다른 시스템 시간대로 한 번 더(기본 America/Los_Angeles, `npm run test:tz -- UTC Pacific/Kiritimati`처럼 지정). 시간대가 실제로 적용됐는지 먼저 확인한다. Git Bash의 `TZ=America/Los_Angeles npm run test`는 시간대가 넘어가지 않으므로(`/`가 든 값) 이 명령을 쓴다 |
 | `npm run test:db` | DB 테스트 (PGlite: 마이그레이션·GRANT·RLS·RPC 규칙 + Supabase 어댑터 계약 테스트) |
 | `npm run db:bundle` | 마이그레이션을 한 파일로 묶기 → `supabase/.bundle/all-migrations.sql` (Git 제외, seed 미포함, SQL Editor 붙여 넣기용) |
@@ -101,7 +104,7 @@ npm run dev            # http://localhost:5173 — 개발용 mock 데이터로 �
 
 | 모드 | 조건 | 동작 |
 |---|---|---|
-| `mock` | `npm run dev`(DEV)이면서 Supabase 설정이 없을 때, 또는 e2e 모드 | `src/data/mock/`의 **개발용 예시 데이터**. 화면 상단에 "개발용 예시 데이터입니다. 실제 모임이 아닙니다." 띠가 표시됩니다. |
+| `mock` | `npm run dev`(DEV)이면서 Supabase 설정이 없을 때, 또는 e2e 모드(`npm run dev:e2e`, E2E 테스트 — `.env.local`이 있어도 mock) | `src/data/mock/`의 **개발용 예시 데이터**. 화면 상단에 "개발용 예시 데이터입니다. 실제 모임이 아닙니다." 띠가 표시됩니다. |
 | `supabase` | `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` 설정 (e2e 모드 제외) | `src/data/supabase/`(동적 import). 모든 조회·쓰기는 RPC, 로그인은 Google(·Kakao) OAuth PKCE. 키가 service_role/secret으로 보이면 경고 후 `unconfigured` |
 | `unconfigured` | 그 외 (프로덕션 빌드 + 설정 없음) | 가짜 데이터 없이 항상 빈 목록. 빈 상태 안내가 그대로 보입니다. |
 
@@ -129,18 +132,18 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
 
 ## Supabase 연결 (요약)
 
-자세한 절차와 확인 순서는 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)에 있습니다. 외부 콘솔 작업은 모두 직접 해야 하며 아직 하지 않았습니다(`BLOCKED`).
+자세한 절차와 확인 순서는 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)에 있습니다. 외부 콘솔 작업은 모두 직접 합니다. **개발용 프로젝트는 2026-11-26에 아래 1~6을 마쳤고**(4의 Kakao는 하지 않음, 5는 일부 — 결과는 [DEPLOYMENT §6.1](docs/DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트)), 운영 프로젝트와 7(Cloudflare Pages)은 아직입니다(`BLOCKED`).
 
-1. Supabase 프로젝트를 만들고 **Project URL**과 **anon(publishable) 키**를 확인합니다. service_role/secret 키는 쓰지 않습니다.
+1. Supabase 프로젝트를 만들고 **Project URL**과 **publishable 키**(`sb_publishable_…` — 새 프로젝트의 공개 키 형식)를 확인합니다. secret(`sb_secret_…`)·service_role 키는 쓰지 않습니다. 생성 화면 Data access 설정은 DEPLOYMENT §3.1.
 2. `npm run db:bundle` → `supabase/.bundle/all-migrations.sql`을 빈 프로젝트의 SQL Editor에서 실행합니다(이미 적용한 프로젝트는 새 마이그레이션 파일만). `supabase/seed.sql`은 운영에 실행하지 않습니다.
 3. Authentication → URL Configuration: Site URL과 Redirect URLs에 `<접속 주소>/auth/callback`(로컬 `http://localhost:5173/auth/callback`)을 등록합니다. 앱은 `redirectTo`를 **현재 주소의 origin** 기준으로 보냅니다.
-4. Google provider 설정(공급자 콘솔의 리디렉션 URI는 `https://<project-ref>.supabase.co/auth/v1/callback`). Kakao는 선택이며, 설정을 마친 뒤 `VITE_AUTH_KAKAO_ENABLED=true`로 켭니다(이메일 동의항목 요건은 미확인).
-5. `.env.local`에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 넣고 `npm run dev` → 로그인 → 최초 설정 → 모임 생성·신청 흐름을 확인합니다.
-6. 관리자는 첫 로그인 후 SQL Editor에서 `admin_roles`에 추가합니다(DEPLOYMENT §3.4).
+4. Google provider 설정(Google 인증 플랫폼의 웹 애플리케이션 클라이언트, 리디렉션 URI는 `https://<project-ref>.supabase.co/auth/v1/callback`). 게시 상태가 "테스트 중"이면 테스트 사용자로 추가한 계정만 로그인됩니다(DEPLOYMENT §4). Kakao는 선택이며, 설정을 마친 뒤 `VITE_AUTH_KAKAO_ENABLED=true`로 켭니다(이메일 동의항목 요건은 미확인).
+5. `.env.local`에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`(publishable 키)를 넣고 `npm run dev` → 로그인 → 최초 설정 → 모임 생성·신청 흐름을 확인합니다. 이후 `npm run dev`는 이 프로젝트로 동작합니다(mock은 `npm run dev:e2e`).
+6. 관리자는 첫 로그인 후 SQL Editor에서 `admin_roles`에 추가합니다(DEPLOYMENT §3.4 — SQL Editor가 띄우는 RLS 경고는 오탐).
 7. Cloudflare Pages: 빌드 명령 `npm run build`, 출력 `dist`, Node는 `.nvmrc`. 프리뷰에는 개발용 Supabase 프로젝트를 씁니다(DEPLOYMENT §2·§7·§8). 관리자 도구 사용 절차와 점검 쿼리는 [`docs/OPERATIONS.md`](docs/OPERATIONS.md) §6.1·§7.
 
 - `VITE_` 이름에 `SERVICE_ROLE`이 들어간 변수가 있거나 anon 키 자리에 service_role JWT·`sb_secret_` 키를 넣으면 `npm run build`가 멈춥니다(개발 서버는 경고 후 빈 상태).
-- 어댑터 계약 테스트는 PGlite로 실제 SQL 함수까지만 확인합니다. PostgREST(HTTP) 계층과 실제 OAuth는 첫 연결 때 확인해야 합니다.
+- 어댑터 계약 테스트는 PGlite로 실제 SQL 함수까지만 확인합니다. PostgREST(HTTP) 계층과 실제 OAuth는 개발 프로젝트에서 일부 확인했습니다(정상 응답·Google 왕복). 오류 응답 형식은 아직입니다.
 
 ## 환경 변수
 
@@ -149,9 +152,11 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
 | 변수 | 설명 |
 |---|---|
 | `VITE_SUPABASE_URL` | Supabase 프로젝트 URL |
-| `VITE_SUPABASE_ANON_KEY` | Supabase anon(publishable) 키. **service_role 키는 절대 넣지 마세요.** `VITE_` 값은 브라우저 번들에 그대로 포함됩니다. |
+| `VITE_SUPABASE_ANON_KEY` | Supabase publishable 키(`sb_publishable_…`, 또는 레거시 anon 키). **secret(`sb_secret_…`)·service_role 키는 절대 넣지 마세요.** `VITE_` 값은 브라우저 번들에 그대로 포함됩니다. |
 | `VITE_AUTH_KAKAO_ENABLED` | 카카오 로그인 허용 여부 (`true`일 때만 버튼 노출·요청). Supabase Kakao provider 설정을 마친 뒤 켭니다 |
 | `VITE_SITE_URL` | 서비스 기준 URL. 모임 상세 공유 링크에만 사용(없으면 현재 주소의 origin). OAuth 리디렉션에는 쓰지 않습니다 |
+
+- `.env.local`은 개발 서버(`npm run dev`)와 단위 테스트(`npm run test`)가 함께 읽습니다. Supabase 값을 넣으면 개발 서버가 실제 Supabase로 바뀌고, `VITE_SITE_URL` 같은 값이 테스트 결과에 영향을 줄 수 있습니다(위 "빠른 시작").
 
 ## 디자인 구현 메모
 
@@ -262,7 +267,7 @@ public/robots.txt            /admin·/auth/만 Disallow(보안 수단 아님). S
 
 다음 기능은 **동작하지 않습니다.** 화면에서도 완료된 것처럼 표시하지 않습니다.
 
-- 실제 Supabase 프로젝트·OAuth 연결 확인 — 코드는 준비됐지만 콘솔 설정이 없어 `BLOCKED`(PostgREST 계층·실제 로그인 왕복·동시 신청 경쟁 미검증)
+- 실제 Supabase 연결의 나머지 확인 — 개발 프로젝트에서 Google 로그인 왕복과 핵심 흐름 일부는 확인했습니다(2026-11-26). 두 번째 계정 흐름(신청·승인 등)·신고·관리자 쓰기·오류 응답 형식·동시 신청 경쟁·Kakao·운영 프로젝트는 미확인
 - 운영 공간 제보 경로, 관리자의 카테고리 이름·순서 변경 화면(SQL Editor로 처리), 운영 이메일 등 정책 문서의 확정 전 값
 - 이의제기 접수 화면(운영 이메일 미정 — `BLOCKED`)
 - 이메일·푸시 알림(일정 변경·취소는 참가자에게 따로 알려야 한다고 화면에서 안내)

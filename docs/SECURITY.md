@@ -1,6 +1,6 @@
 # 보안 설계
 
-상태: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase·Cloudflare Pages 재확인은 `BLOCKED:`.
+상태: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 키 형식(publishable/secret) 확인, 실환경 확인 범위 §13). 이전: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase는 개발 프로젝트에서 일부만 재확인했고(§13), Cloudflare Pages 재확인은 `BLOCKED:`.
 
 이 문서는 설계 의도와 점검 계획이다. 보안이 "검증 완료"되었다는 뜻이 아니다. 실제 점검 결과는 [TEST_PLAN](./TEST_PLAN.md)과 [CHANGELOG](./CHANGELOG.md)에 기록한다.
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [ARCHITECTURE](./ARCHITECTURE.md) · [DEPLOYMENT](./DEPLOYMENT.md) · [OPERATIONS](./OPERATIONS.md)
@@ -15,13 +15,13 @@
 
 | 자산 / 위협 | 공격 예 | 대응 | 상태 |
 |---|---|---|---|
-| 모임 데이터 변조 | 다른 사람 모임을 PostgREST로 직접 update/delete | 테이블 DML 권한 revoke, 쓰기는 RPC만, RPC가 `auth.uid()`로 모임장 확인 | PGlite DB 테스트 통과(`permissions.test.ts`). 실환경 `BLOCKED:` |
-| 정원 초과·중복 신청 | 동시 요청, 재전송, 직접 insert | 모임 행 `for update` 잠금, `unique (meeting_id, user_id)`, `confirmed_count <= max` check | 순차·제약은 DB 테스트 통과. 진짜 동시성은 실DB 필요(`BLOCKED:` `scripts/race-test.ts`) |
+| 모임 데이터 변조 | 다른 사람 모임을 PostgREST로 직접 update/delete | 테이블 DML 권한 revoke, 쓰기는 RPC만, RPC가 `auth.uid()`로 모임장 확인 | PGlite DB 테스트 통과(`permissions.test.ts`). 실환경: 개발 프로젝트에서 anon의 meetings INSERT 권한 없음만 SQL로 확인(2026-11-26), PostgREST 직접 호출은 미확인 |
+| 정원 초과·중복 신청 | 동시 요청, 재전송, 직접 insert | 모임 행 `for update` 잠금, `unique (meeting_id, user_id)`, `confirmed_count <= max` check | 순차·제약은 DB 테스트 통과. 진짜 동시성은 실DB 필요(`scripts/race-test.ts` 미실행 — 개발 프로젝트 준비됨) |
 | 관리자 권한 탈취 | 클라이언트에서 role 값 조작, admin_roles insert | admin_roles에 anon/authenticated 권한·정책 없음, `is_admin()`(admin_roles 행 + active 계정)만 사용, 부여는 SQL Editor | DB 테스트 통과(JWT claim·`is_admin` 키로 불가) |
 | 개인정보 노출 | 참가자 목록·이메일·계정 상태·신고 내용 조회 | profiles는 공개 컬럼만 grant(`status` 제외 — 본인은 `get_my_profile`), 참가자 행은 본인·모임장·관리자만, 이메일은 auth.users에만, reports는 신고자·관리자만(`admin_note`·`handled_by` 제외) | DB 테스트 통과 |
 | XSS | 모임 소개에 스크립트·악성 링크 | React 기본 이스케이프, `dangerouslySetInnerHTML` 금지, 사용자 텍스트 자동 링크 없음, CSP(`script-src 'self'`, unsafe-inline·unsafe-eval 없음) | 소스 감사 단위 테스트(§14), 빌드 결과 CSP 스모크 위반 0건(§7). 실제 Pages 헤더는 `미확인` |
 | 세션 탈취 | XSS로 localStorage 토큰 탈취 | XSS 방지 + CSP. supabase-js 기본 저장소가 localStorage임을 위험으로 기록 | 잔여 위험 |
-| Open redirect | `returnTo=//evil.example` | 내부 경로 검증(`src/lib/returnTo.ts`), OAuth `redirectTo`는 `{현재 origin}/auth/callback` 고정, Supabase Redirect URL 허용 목록 | 단위 테스트 통과. Redirect URL 설정은 `BLOCKED:` |
+| Open redirect | `returnTo=//evil.example` | 내부 경로 검증(`src/lib/returnTo.ts`), OAuth `redirectTo`는 `{현재 origin}/auth/callback` 고정, Supabase Redirect URL 허용 목록 | 단위 테스트 통과. 개발 프로젝트 Redirect URLs는 정확한 로컬 주소 2개만 등록(2026-11-26, 와일드카드 없음). 운영은 `BLOCKED:` |
 | 스팸·남용 | 모임·신고 대량 생성 | RPC 레이트 리밋(§10), 목록 페이지 크기 제한(1~50) | DB 테스트 통과 |
 | 개발 데이터 유출 | 예시 데이터가 운영에 노출 | mock 동적 import, `check:seed`(`scripts/seed-needles.json`의 마커 검색), seed.sql 운영 적용 금지, `db:bundle`은 seed 제외 | `npm run verify`에 포함, Supabase env를 넣은 빌드에서도 통과 확인 |
 | 비밀키 유출 | service role 키를 `VITE_` 변수나 Git에 넣음 | §4 규칙, `.gitignore`, 키 가드(빌드 중단 + 런타임 거부) | 키 가드 단위 테스트 통과. Git·운영 규칙은 사람이 지킴 |
@@ -33,7 +33,7 @@
 
 ## 3. 역할별 권한 매트릭스
 
-상세 GRANT·RLS는 [DB_SCHEMA §7~8](./DB_SCHEMA.md#7-권한-grant). 아래 표의 각 칸은 PGlite DB 테스트(`npm run test:db`, [TEST_PLAN §5](./TEST_PLAN.md#5-db-테스트-목록-pglite))로 확인했다(2026-11-25 Phase 4 기준 DB 테스트 216개 통과 — 어댑터 계약 테스트 26개 포함). 실제 Supabase에서의 재확인은 `BLOCKED:`.
+상세 GRANT·RLS는 [DB_SCHEMA §7~8](./DB_SCHEMA.md#7-권한-grant). 아래 표의 각 칸은 PGlite DB 테스트(`npm run test:db`, [TEST_PLAN §5](./TEST_PLAN.md#5-db-테스트-목록-pglite))로 확인했다(2026-11-25 Phase 4 기준 DB 테스트 216개 통과 — 어댑터 계약 테스트 26개 포함). 실제 Supabase에서는 개발 프로젝트에서 RLS·anon 권한 일부만 SQL로 재확인했다(2026-11-26, §13). 역할별 거부를 실제 PostgREST로 확인하는 일은 남아 있다.
 
 | 동작 / 데이터 | 방문자(anon) | 로그인 사용자 | 모임장(본인 모임) | 관리자 | DB 구현 |
 |---|---|---|---|---|---|
@@ -99,7 +99,10 @@ PGlite DB 테스트(`supabase/tests/`) 기준. O = 허용, X = 거부(괄호는 
   - 앱: 개발 콘솔에 경고하고 Supabase 클라이언트를 만들지 않는다(`unconfigured`, 빈 상태).
   - 메시지에는 변수 이름·사유만 있고 키 값은 없다. JWT 서명은 검증하지 않는다(payload만 읽음) — 가드는 실수 방지용이며 키가 이미 노출됐다면 재발급해야 한다.
   - `vite.config.ts`는 `VITE_` 변수 **이름**만 번들에 넣는다(`__HANPAN_PUBLIC_ENV_NAMES__`). `import.meta.env` 전체를 참조하면 쓰지 않는 `VITE_` 값까지 번들에 들어가므로 그렇게 하지 않는다.
-- `미확인:` 새 Supabase 프로젝트에서 발급되는 키 형식(기존 anon/service_role JWT 또는 publishable/secret 키). 어느 쪽이든 브라우저에는 공개용 키만 둔다.
+- 키 형식(2026-11-26 개발 프로젝트에서 확인): 새 프로젝트의 API 키는 **`sb_publishable_…`(공개)**와 **`sb_secret_…`(비밀)**이다. 브라우저에는 publishable 키만 둔다.
+  - publishable 키를 `VITE_SUPABASE_ANON_KEY`에 넣었을 때 키 가드가 막지 않고(JWT가 아니고 `sb_secret_` 접두도 아님) 앱이 정상 연결됐다 — 실제 키로 확인한 가드 동작은 이 "오탐 없음"이다.
+  - secret 키 거부(`sb_secret_` 접두)는 가짜 값으로만 확인했다(단위 테스트·`npm run check:builds`). 실제 secret 키는 앱·`VITE_` 변수에 넣어 시험하지 않는다.
+  - 대시보드 안내: "Legacy API keys will be retired in early 2027". 레거시 anon/service_role(JWT) 키 대신 publishable 키를 쓴다. 키 가드는 두 형식(JWT `role=service_role`, `sb_secret_`)을 계속 검사한다.
 - Supabase·Cloudflare·Google Cloud·Kakao Developers 운영자 계정에 2단계 인증을 켤 것을 권장한다.
 
 ## 5. 입력 검증
@@ -242,14 +245,14 @@ CSP 스모크 테스트 — `npm run test:csp`(`playwright.csp.config.ts`, `e2e/
 
 ## 13. 미검증 항목
 
-- RLS·GRANT: PGlite DB 테스트로 확인(§3). 실제 Supabase(역할 소유 구조·PostgREST GUC 설정)에서의 재확인은 `BLOCKED:` 개발용 프로젝트 필요.
-- 어댑터 ↔ PostgREST 계층: 계약 테스트는 SQL 함수까지만 검증한다. HTTP·JSON 인자 직렬화·오류 응답 필드(`code`/`message`/`details`)·JWT 오류 코드는 실제 Supabase에서 확인해야 한다(`BLOCKED:`).
-- 동시 신청 경쟁: `BLOCKED:` 실제 개발용 DB와 `scripts/race-test.ts` 필요.
-- 실제 OAuth 흐름(Google·Kakao), Redirect URL 설정, 프리뷰 origin이 허용 목록 밖일 때의 동작: `BLOCKED:` 콘솔 설정 필요.
+- RLS·GRANT: PGlite DB 테스트로 확인(§3). 실제 Supabase 개발 프로젝트(2026-11-26, SQL Editor): public 테이블 11개 모두 RLS 켜짐, `has_table_privilege('anon','public.meetings','INSERT')` false. publishable 키로 PostgREST를 직접 호출해 수정·삭제·관리자 데이터 조회가 거부되는지는 미확인([DEPLOYMENT §6](./DEPLOYMENT.md#6-첫-연결-확인-순서-개발용-프로젝트에서-먼저) 8단계).
+- 어댑터 ↔ PostgREST 계층: 계약 테스트는 SQL 함수까지만 검증한다. 개발 프로젝트에서 화면이 부른 RPC의 인자 직렬화·정상 응답은 확인했다(2026-11-26). 오류 응답 필드(`code`/`message`/`details`)·JWT 오류 코드·테이블 insert/update 응답은 아직 확인하지 않았다.
+- 동시 신청 경쟁: 미실행. 개발용 프로젝트는 준비됨(`scripts/race-test.ts`, 직접 연결 문자열 필요).
+- 실제 OAuth 흐름: Google 왕복은 개발 프로젝트에서 확인(2026-11-26 — 콜백 뒤 주소창에 code 남지 않음). Kakao, 프리뷰 origin이 허용 목록 밖일 때의 동작은 미확인.
 - CSP: 빌드 결과 + 생성 헤더로 주요 화면 위반 0건(§7, `npm run test:csp`). 실제 Cloudflare Pages가 `_headers`를 그대로 적용하는지, 실제 Supabase·OAuth 화면 왕복에서의 위반 여부는 첫 프리뷰 배포 때 확인(`미확인`).
-- (해결, Phase 5 검수) 관리자 권한이 계정 상태를 보지 않던 문제 — 마이그레이션 9로 active 계정만 관리자(§3.1). 실제 Supabase 적용은 `BLOCKED:`.
+- (해결, Phase 5 검수) 관리자 권한이 계정 상태를 보지 않던 문제 — 마이그레이션 9로 active 계정만 관리자(§3.1). 개발 프로젝트에 적용하고 `is_admin()` 본문의 active 조건을 확인했다(2026-11-26). 이용 제한한 관리자의 권한 정지를 실서버에서 시험하지는 않았다.
 - (해결) `profiles.status`는 공개 grant에서 빠졌다(Phase 2). 본인은 `get_my_profile`, 관리자는 `admin_search_users`로만 본다.
-- Supabase 대시보드의 보안 점검 기능(Advisors 등)으로 RLS 누락 경고 확인: 프로젝트 생성 후 수행.
+- Supabase 대시보드의 보안 점검 기능(Advisors 등)으로 RLS 누락 경고 확인: 프로젝트 생성 후 수행(개발 프로젝트의 결과는 아직 기록 없음). 참고: SQL Editor가 실행 전에 띄우는 RLS 경고는 테이블을 만들지 않는 insert에도 뜨는 오탐이 있었다([DEPLOYMENT §3.4](./DEPLOYMENT.md#34-최초-관리자-지정)).
 - 외부 보안 점검·침투 테스트: 계획 없음.
 
 ## 14. 코드·산출물 감사 (Phase 5, 2026-11-25)

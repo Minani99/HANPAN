@@ -1,6 +1,6 @@
 # 테스트 계획
 
-상태: 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
+상태: 개발용 Supabase 첫 수동 확인 반영 (2026-11-26 — 실서버 수동 확인 기록 §4.2, `.env.local`이 단위 테스트에 주는 영향 §1). 이전: 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
 
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [SECURITY](./SECURITY.md) · [UI_SPEC](./UI_SPEC.md) · [ARCHITECTURE](./ARCHITECTURE.md)
 
@@ -12,7 +12,7 @@
 | 컴포넌트 | Vitest + React Testing Library + jsdom | CTA 상태, 폼 오류, 다이얼로그 포커스, 빈·오류·로딩 상태, 신고 대화상자, 관리자 권한·탭, 공간 목록·상세(필터 줄 라벨·aria-labelledby), 정책 페이지, 전역 오류 경계, 계정 상태 안내 띠(이용 제한·탈퇴 요청 문구, active·비로그인 띠 없음) | `npm run test` |
 | DB | Vitest + PGlite | 마이그레이션, GRANT, RLS, RPC 규칙, 제약조건, `db:bundle` 결과, 역할×동작 매트릭스(이용 제한·탈퇴 요청·관리자 행 — `account-status.test.ts`) | `npm run test:db`(타입 검사 `tsconfig.db.json` + `vitest.db.config.ts`) |
 | 계약 | Vitest + PGlite + 실제 어댑터 | Supabase 어댑터 → 실제 SQL 함수(인자 이름·jsonb 키·응답 모양·오류 코드). §6 | `npm run test:db`에 포함(`supabase/tests/adapter-contract.test.ts`) |
-| 동시성 | `scripts/race-test.ts` + 실제 Postgres | 동시 신청·동시 승인 시 정원 초과 없음 | `node scripts/race-test.ts --confirm-dev-db`(`BLOCKED:` DB 필요, 절차 §4.1) |
+| 동시성 | `scripts/race-test.ts` + 실제 Postgres | 동시 신청·동시 승인 시 정원 초과 없음 | `node scripts/race-test.ts --confirm-dev-db`(미실행 — 개발용 프로젝트는 2026-11-26 준비됨, 절차 §4.1) |
 | E2E | Playwright(chromium), mock 모드 `--mode e2e` | 핵심 사용자 흐름, 뷰포트, URL 쿼리, **접근성**(`e2e/a11y.spec.ts`: axe 390·1280px serious·critical 0건, 키보드, 글자 200%), **시간대**(`e2e/timezone.spec.ts`: 브라우저 LA·UTC에서 KST 표시·필터·저장) | `npm run test:e2e` |
 | CSP 스모크 | Playwright(`playwright.csp.config.ts`) + 빌드 결과 + 생성 `_headers`(vite preview) | 주요 화면 CSP 위반 0건, 보안 헤더, 대조군(인라인 script·style 속성 차단 감지), 가짜 Supabase env의 connect-src·OAuth 이동 | `npm run test:csp`(별도 — verify에 없음) |
 | 빌드 변형 | `scripts/check-builds.mjs` | 임시 폴더에 운영 빌드: env 없음·가짜 Supabase env 성공(check:seed·check:dist), service_role·sb_secret_·SERVICE_ROLE 이름·http·경로 URL은 빌드 실패 | `npm run check:builds`(별도) |
@@ -20,12 +20,16 @@
 | 산출물 | `scripts/check-no-seed.mjs`, `scripts/check-dist.mjs` | `dist/`에 seed 마커 없음 / `404.html`·`_redirects` 없음, `_headers`가 현재 env와 일치, index.html 인라인 코드 없음, 비밀 키 값 없음, robots.txt | `npm run check:seed`, `npm run check:dist` |
 | 통합 | - | 타입 → 린트 → 테스트 → DB 테스트 → 빌드(+ `_headers`) → seed 점검 → 산출물 점검 | `npm run verify` |
 | CI | GitHub Actions(`.github/workflows/ci.yml`, ubuntu-24.04, UTC) | `npm ci` → verify → test:tz → Chromium 설치 → test:e2e → test:csp → check:builds, 실패 시 Playwright 리포트·trace artifact(7일) | `main` push·PR·수동 실행(README "CI") |
-| 수동 | 실제 브라우저·기기 | OAuth, 실기기 Safari, 스크린리더 | 체크리스트(§3, §4) |
+| 수동 | 실제 브라우저·기기, 개발용 Supabase | OAuth, 실서버 흐름, 실기기 Safari, 스크린리더 | 체크리스트(§3, §4), 기록 §4.2 |
 
 - 스크립트 이름은 현재 `package.json` 기준이다. DB 테스트 의존성: `@electric-sql/pglite`(devDependency). 동시성 스크립트 의존성: `pg`, `@types/pg`(devDependency).
 - 화면 테스트 설정(`vite.config.ts`)의 `include`는 `src/**/*.test.{ts,tsx}`뿐이다. `supabase/tests`는 `vitest.db.config.ts`(node 환경)로 따로 돈다. `npm run verify`에 `test:db`가 포함되어 있다(test 다음, build 전).
 - `supabase/tests/**`와 `scripts/**/*.ts`는 `npm run lint`(eslint.config.js)와 `npm run typecheck`(`tsconfig.json` references의 `tsconfig.db.json`)가 함께 검사한다. `test:db`도 시작할 때 `tsc -p tsconfig.db.json`을 한 번 더 돈다.
 - E2E는 mock 어댑터로 돈다. 실제 DB 규칙 검증은 DB 레벨이 담당한다(mock은 보안 경계가 아님).
+- **로컬 `.env.local` 주의**: `.env.local`이 있으면 Vite가 test 모드에서도 그 값을 읽는다(단위·컴포넌트 테스트의 `import.meta.env`). CI에는 이 파일이 없어 로컬과 결과가 달라질 수 있다.
+  - 실제 사례(2026-11-26): 개발용 Supabase 연결을 위해 `.env.local`을 만든 뒤 `src/pages/MeetingDetailPage.test.tsx`의 공유 링크 테스트("Web Share API가 없으면 링크를 복사")가 `VITE_SITE_URL` 값 때문에 깨졌다. `.env.example`을 그대로 복사해도 `VITE_SITE_URL=http://localhost:5173`이 들어가므로 같은 일이 생긴다. 그 테스트 안에서 `vi.stubEnv('VITE_SITE_URL', '')`로 고정했다. 고친 뒤 `.env.local`이 있는 상태에서 `npm run test` 52개 파일 438개 통과.
+  - 규칙: 새 테스트가 `VITE_` 값(`VITE_SITE_URL`·`VITE_SUPABASE_*`·`VITE_AUTH_KAKAO_ENABLED`)에 따라 결과가 바뀌면 그 테스트에서 `vi.stubEnv`로 값을 고정한다. `vite.config.ts`의 `unstubEnvs: true`가 테스트마다 원래 값으로 되돌린다.
+  - E2E(`--mode e2e`)는 `.env.local`이 있어도 데이터는 항상 mock이다(`src/data/index.ts`).
 - 시간대: 앱은 기기 시간대와 관계없이 KST로 계산·표시·저장한다(`src/lib/date.ts` — 모든 변환이 `Intl.DateTimeFormat`의 `timeZone: 'Asia/Seoul'`). 확인 방법:
   - 단위: `src/lib/date.test.ts`가 테스트 안에서 `process.env.TZ`를 UTC·America/Los_Angeles·Asia/Seoul·Pacific/Kiritimati로 바꿔 날짜 유틸을 검사한다. 단위·컴포넌트 테스트 **전체**는 CI에서 UTC(`npm run test`)와 America/Los_Angeles(`npm run test:tz`)로 두 번 돈다. 로컬에서 UTC는 `npm run test:tz -- UTC`.
   - `npm run test:tz`(`scripts/test-tz.mjs`)는 자식 프로세스에 TZ를 직접 넘기고, 먼저 그 시간대가 적용되는지 확인한다(모르는 이름은 Node가 오류 없이 `Etc/Unknown`(UTC)으로 처리). 테스트 안에서도 `src/test/setup.ts`가 `HANPAN_TEST_TZ`와 실제 시간대를 비교해 다르면 실패한다.
@@ -36,12 +40,12 @@
 
 | # | 필수 테스트 | 단위 | 컴포넌트 | DB(PGlite) | E2E(mock) | 실DB·수동 |
 |---|---|---|---|---|---|---|
-| 1 | 미로그인 사용자가 목록·상세를 볼 수 있다 | | | anon으로 `meetings`·`profiles` select 성공, 숨김 모임 미노출. 계약: 비로그인 어댑터로 목록·필터·상세 | 비로그인으로 `/`, `/meetings/:id` 진입 | 실 Supabase anon 조회(BLOCKED) |
-| 2 | 미로그인 신청 → 로그인 → 원래 모임 복귀 | returnTo 저장·검증(`//`, 백슬래시, 외부 URL 거부), Supabase 어댑터: 로그인 시작 시 returnTo 저장·`redirectTo`=현재 origin, 콜백 code 교환·주소 정리·returnTo 반환 | CTA가 `/login`으로 이동, `/auth/callback` 화면(가짜 클라이언트) | 계약: 비로그인 신청은 RPC 없이 `AUTH_REQUIRED` | 상세 → 로그인 → 개발용 계정 선택 → 같은 상세로 복귀 | 실제 Google OAuth 복귀(BLOCKED) |
+| 1 | 미로그인 사용자가 목록·상세를 볼 수 있다 | | | anon으로 `meetings`·`profiles` select 성공, 숨김 모임 미노출. 계약: 비로그인 어댑터로 목록·필터·상세 | 비로그인으로 `/`, `/meetings/:id` 진입 | 개발 프로젝트: 탐색 목록(`list_public_meetings`) 빈 목록·날짜 필터 조회 확인(2026-11-26, §4.2). 비로그인 상세·anon 직접 호출은 미확인 |
+| 2 | 미로그인 신청 → 로그인 → 원래 모임 복귀 | returnTo 저장·검증(`//`, 백슬래시, 외부 URL 거부), Supabase 어댑터: 로그인 시작 시 returnTo 저장·`redirectTo`=현재 origin, 콜백 code 교환·주소 정리·returnTo 반환 | CTA가 `/login`으로 이동, `/auth/callback` 화면(가짜 클라이언트) | 계약: 비로그인 신청은 RPC 없이 `AUTH_REQUIRED` | 상세 → 로그인 → 개발용 계정 선택 → 같은 상세로 복귀 | 실제 Google 로그인 왕복(콜백 → 최초 설정, 주소창에 code 없음) 확인(2026-11-26). 원래 모임으로 복귀는 미확인 |
 | 3 | A는 B의 모임을 수정·삭제할 수 없다 | | 수정 화면 권한 없음 상태 | 직접 update/delete 거부(권한 오류), `update_meeting`·`cancel_meeting`·`decide_participant` → `NOT_HOST` | B의 수정 URL 직접 접근 시 권한 없음 | |
-| 4 | 일반 계정은 관리자 API·데이터를 읽거나 바꿀 수 없다 | mock: 관리자 메서드 12종 `NOT_ADMIN`(관리자 취소는 DB `cancel_meeting`과 같은 순서 — 계정 → 모임 존재 → 권한: 없는·숨김 모임은 `NOT_FOUND`가 먼저). Supabase 단위: `adminCancelMeeting`의 `NOT_HOST` → `NOT_ADMIN`(다른 코드는 그대로) | `/admin` 권한 없음(관리자 데이터 미요청) | `admin_*`(Phase 4 조회 RPC 4종 포함) → `NOT_ADMIN`·anon 42501, 이용 제한·탈퇴 요청 상태 관리자도 `NOT_ADMIN`(마이그레이션 9, `account-status.test.ts`), `audit_logs` select 0행, `admin_roles` select·insert 거부, venues insert 거부·update/delete 0행, categories update 0행, 숨김 모임 미노출. 계약: 관리자 메서드 전부 `NOT_ADMIN`(테이블 쓰기·관리자 취소 포함, 관리자 취소는 mock과 같은 코드인지 단언 — 없는·숨김 모임은 둘 다 `NOT_FOUND`) | 일반 계정으로 `/admin` → 권한 없음, 프로필에 관리자 링크 없음 | 실 Supabase에서 동일 확인(BLOCKED) |
+| 4 | 일반 계정은 관리자 API·데이터를 읽거나 바꿀 수 없다 | mock: 관리자 메서드 12종 `NOT_ADMIN`(관리자 취소는 DB `cancel_meeting`과 같은 순서 — 계정 → 모임 존재 → 권한: 없는·숨김 모임은 `NOT_FOUND`가 먼저). Supabase 단위: `adminCancelMeeting`의 `NOT_HOST` → `NOT_ADMIN`(다른 코드는 그대로) | `/admin` 권한 없음(관리자 데이터 미요청) | `admin_*`(Phase 4 조회 RPC 4종 포함) → `NOT_ADMIN`·anon 42501, 이용 제한·탈퇴 요청 상태 관리자도 `NOT_ADMIN`(마이그레이션 9, `account-status.test.ts`), `audit_logs` select 0행, `admin_roles` select·insert 거부, venues insert 거부·update/delete 0행, categories update 0행, 숨김 모임 미노출. 계약: 관리자 메서드 전부 `NOT_ADMIN`(테이블 쓰기·관리자 취소 포함, 관리자 취소는 mock과 같은 코드인지 단언 — 없는·숨김 모임은 둘 다 `NOT_FOUND`) | 일반 계정으로 `/admin` → 권한 없음, 프로필에 관리자 링크 없음 | 개발 프로젝트: 관리자 계정의 `/admin` 조회 3탭 확인(2026-11-26). 일반 계정 거부는 미확인(두 번째 계정 필요) |
 | 5 | 동일 계정 이중 신청 불가 | | 더블클릭 시 요청 1회 | 두 번째 `apply_to_meeting` → `ALREADY_APPLIED`, 직접 insert 거부, unique 제약 | 연속 클릭 후 상태 1건 | |
-| 6 | 1자리 남은 모임에 동시 신청 시 1명만 확정 | | | 순차 신청 시 두 번째는 `waitlisted`/`MEETING_FULL`, `pg_get_functiondef`에 `for update` 존재, `confirmed_count <= max` check 위반 insert 거부 | | `scripts/race-test.ts` 동시 N건(BLOCKED) |
+| 6 | 1자리 남은 모임에 동시 신청 시 1명만 확정 | | | 순차 신청 시 두 번째는 `waitlisted`/`MEETING_FULL`, `pg_get_functiondef`에 `for update` 존재, `confirmed_count <= max` check 위반 insert 거부 | | `scripts/race-test.ts` 동시 N건(미실행 — 개발 프로젝트 준비됨, §4.1) |
 | 7 | 취소·마감·과거 모임에 규칙 위반 신청 불가 | | 각 상태 CTA 비활성 + 사유 | `MEETING_CANCELLED`, `MEETING_NOT_OPEN`, `MEETING_STARTED`, `OWN_MEETING`, `APPLICATION_REJECTED`, restricted → `ACCOUNT_RESTRICTED` | 마감 모임 상세 CTA | |
 | 8 | 모임장이 취소하면 신청 상태가 일관되게 정리 | | | 게스트 `pending/confirmed/waitlisted` → `meeting_cancelled`, 카운트 1/0/0, `rejected`·`cancelled` 유지, audit 기록 | 취소 후 참가자 계정의 내 모임 '취소' 탭 | |
 | 9 | 신청 실패 시 UI 원복·오류 안내 | 오류 코드 → 문구 매핑, PostgREST·Auth·네트워크 오류 → `DataAdapterError` | 어댑터가 오류를 던지면 버튼 원복, `role="alert"` 문구, 재시도 가능 | 계약: 실제 RPC 오류가 같은 코드·detail로 전달 | mock 실패 주입(예: `MEETING_FULL`) | |
@@ -49,9 +53,9 @@
 | 11 | 긴 텍스트·빈 결과·이미지 없음·오류·로딩 | | 60자 제목·60자 장소, 빈 목록, 오류, 스켈레톤 렌더 | | 긴 제목 예시 데이터 화면 | 스크린샷 육안 확인 |
 | 12 | 링크 공유 후 필터 쿼리 유지 | parse ↔ serialize 왕복, 잘못된 값 무시 | | | 쿼리 포함 URL 직접 진입 → 선택 상태 일치, 필터 변경 → URL 갱신, 새로고침 유지 | |
 | 13 | 역할별 개인정보 접근 범위 | | 공개 상세에 참가자 닉네임 없음 | anon: `meeting_participants`·`user_private`·`reports` 0행/거부. 사용자: 타인 `user_private` 0행, 타인 모임 참가자 0행, 신고 `admin_note` 컬럼 거부. 모임장: 본인 모임 참가자만. profiles에 이메일 컬럼 없음 | 게스트 계정으로 참가자 관리 URL 접근 시 권한 없음 | |
-| 14 | 개발 seed가 프로덕션 빌드·운영 DB에 유입되지 않음 | 팩토리: 설정 없음 → mock(개발)/`unconfigured`(프로덕션), env 있음 → supabase, service_role 키 → `unconfigured` | | 마이그레이션만 적용 후 사용자·모임·공간 등 0행, 마이그레이션에 seed 마커·`[예시]`·`auth.users` insert 없음, seed.sql 첫 줄 금지 주석·마커, `db:bundle`에 seed 없음 | | `npm run build && npm run check:seed`(Supabase env를 넣은 빌드에서도 확인), 운영 DB에 seed 미적용 확인(수동) |
+| 14 | 개발 seed가 프로덕션 빌드·운영 DB에 유입되지 않음 | 팩토리: 설정 없음 → mock(개발)/`unconfigured`(프로덕션), env 있음 → supabase, service_role 키 → `unconfigured` | | 마이그레이션만 적용 후 사용자·모임·공간 등 0행, 마이그레이션에 seed 마커·`[예시]`·`auth.users` insert 없음, seed.sql 첫 줄 금지 주석·마커, `db:bundle`에 seed 없음 | | `npm run build && npm run check:seed`(Supabase env를 넣은 빌드에서도 확인), 운영 DB에 seed 미적용 확인(수동). 개발 프로젝트: `db:bundle`(seed 없음) 적용 직후 meetings 0행(2026-11-26) |
 
-- DB(PGlite) 열: 2026-11-24 `supabase/tests/*.test.ts`로 구현·통과(파일별 내용 §5, 계약 테스트 §6). #1의 profiles 조회는 공개 컬럼만 허용되고 `status`는 거부되는 것까지 검사한다. #6의 실DB 동시성은 미실행(`BLOCKED:`).
+- DB(PGlite) 열: 2026-11-24 `supabase/tests/*.test.ts`로 구현·통과(파일별 내용 §5, 계약 테스트 §6). #1의 profiles 조회는 공개 컬럼만 허용되고 `status`는 거부되는 것까지 검사한다. #6의 실DB 동시성은 미실행(개발 프로젝트는 2026-11-26 준비됨). "실DB·수동" 열의 2026-11-26 기록은 §4.2.
 
 ## 3. 뷰포트·접근성 점검표
 
@@ -84,21 +88,23 @@
 
 ## 4. 실제 Supabase가 필요한 항목 (BLOCKED)
 
-| 항목 | 필요한 것 | 방법 |
-|---|---|---|
-| 동시 신청 경쟁(#6) | 개발용 Supabase 프로젝트(또는 로컬 `supabase start`)의 직접 DB 연결 문자열. 연결 역할은 `auth.users`에 insert 가능해야 함 | §4.1. **미실행**(실제 Postgres 없음). 스크립트 흐름·SQL은 PGlite 소켓 서버에 순차 실행판으로 한 번 확인함(동시성 검증 아님) |
-| Google/Kakao OAuth 왕복 | OAuth 클라이언트, Redirect URL 설정 | 수동: 로그인 → 콜백(주소창에 code 남지 않음) → 최초 설정 → returnTo 복귀, 로그아웃 후 이전 사용자 데이터가 남지 않음, 다른 탭 로그아웃 반영. 순서는 [DEPLOYMENT §6](./DEPLOYMENT.md#6-첫-연결-확인-순서-개발용-프로젝트에서-먼저) |
-| PostgREST 계층 | 개발용 프로젝트 | 실제 HTTP 응답의 오류 필드(`code`·`message`·`details`)와 상태 코드, RPC 인자 직렬화(jsonb·timestamptz·enum), void·스칼라 반환의 `data` 값, JWT 만료 시 오류 코드(`PGRST3xx`)가 어댑터 가정과 같은지 |
-| 가입 트리거 | 실 `auth.users` | 첫 로그인 후 profiles·user_private 생성, 닉네임이 실명이 아님 확인 |
-| RLS·GRANT 실환경 재확인 | 개발용 프로젝트 | anon 키로 PostgREST 직접 호출(수정·삭제·관리자 데이터 조회 시도) |
-| CSP·보안 헤더 | Cloudflare Pages 프리뷰 | 빌드 결과 + 생성 헤더로는 확인함(`npm run test:csp`). 실제 Pages 응답 헤더·SPA 딥링크·콘솔 CSP 위반은 [DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인) |
-| 실기기 Safari | iPhone 등 | 안전 영역, 하단 고정 요소, 입력 확대 |
+2026-11-26부터 개발용 Supabase 프로젝트가 있다(마이그레이션 1~9 적용). 항목별 상태는 표의 "상태(2026-11-26)" 열, 수동 확인 기록은 §4.2.
+
+| 항목 | 필요한 것 | 방법 | 상태(2026-11-26) |
+|---|---|---|---|
+| 동시 신청 경쟁(#6) | 개발용 Supabase 프로젝트(또는 로컬 `supabase start`)의 직접 DB 연결 문자열. 연결 역할은 `auth.users`에 insert 가능해야 함 | §4.1. 스크립트 흐름·SQL은 PGlite 소켓 서버에 순차 실행판으로 한 번 확인함(동시성 검증 아님) | **미실행**(개발 프로젝트 준비됨) |
+| Google/Kakao OAuth 왕복 | OAuth 클라이언트, Redirect URL 설정 | 수동: 로그인 → 콜백(주소창에 code 남지 않음) → 최초 설정 → returnTo 복귀, 로그아웃 후 이전 사용자 데이터가 남지 않음, 다른 탭 로그아웃 반영. 순서는 [DEPLOYMENT §6](./DEPLOYMENT.md#6-첫-연결-확인-순서-개발용-프로젝트에서-먼저) | **Google 일부 통과**: 로그인 → 콜백 → 최초 설정, code 남지 않음. returnTo 복귀·로그아웃·다른 탭은 미확인. Kakao 미설정 |
+| PostgREST 계층 | 개발용 프로젝트 | 실제 HTTP 응답의 오류 필드(`code`·`message`·`details`)와 상태 코드, RPC 인자 직렬화(jsonb·timestamptz·enum), void·스칼라 반환의 `data` 값, JWT 만료 시 오류 코드(`PGRST3xx`)가 어댑터 가정과 같은지 | **일부 통과**: 화면에서 부른 RPC(§4.2)의 인자 직렬화·응답 모양(어댑터 Zod 검증 통과). 오류 응답 필드·상태 코드·JWT 만료·테이블 insert/update 응답은 미확인 |
+| 가입 트리거 | 실 `auth.users` | 첫 로그인 후 profiles·user_private 생성, 닉네임이 실명이 아님 확인 | **일부 통과**: 첫 로그인 때 프로필 자동 생성(임시 닉네임). `user_private` 행 확인은 기록 없음 |
+| RLS·GRANT 실환경 재확인 | 개발용 프로젝트 | anon 키로 PostgREST 직접 호출(수정·삭제·관리자 데이터 조회 시도) | **일부 통과**(SQL Editor): RLS 없는 테이블 0개, `has_table_privilege('anon','public.meetings','INSERT')` false. PostgREST 직접 호출은 미확인 |
+| CSP·보안 헤더 | Cloudflare Pages 프리뷰 | 빌드 결과 + 생성 헤더로는 확인함(`npm run test:csp`). 실제 Pages 응답 헤더·SPA 딥링크·콘솔 CSP 위반은 [DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인) | 미실행(`BLOCKED:` Pages 없음) |
+| 실기기 Safari | iPhone 등 | 안전 영역, 하단 고정 요소, 입력 확대 | 미실행 |
 
 ### 4.1 동시 신청 경쟁 테스트 실행 절차 (개발용 Supabase)
 
-`scripts/race-test.ts` — `BLOCKED:`(실행한 적 없음). **운영 프로젝트에 실행하지 않는다**(임시 사용자·모임을 만들고 지운다).
+`scripts/race-test.ts` — **미실행**(2026-11-26 기준. 개발용 프로젝트는 준비됨). **운영 프로젝트에 실행하지 않는다**(임시 사용자·모임을 만들고 지운다).
 
-1. 준비: 개발용 프로젝트에 마이그레이션 1~8 적용([DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용)). Node 22.18 이상(`.ts`를 직접 실행 — Node의 타입 제거 기능 사용, 로컬 확인 24.18.0). `npm install` 완료(`pg` 개발 의존성).
+1. 준비: 개발용 프로젝트에 마이그레이션 1~9 적용([DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용) — 2026-11-26 적용 완료). Node 22.18 이상(`.ts`를 직접 실행 — Node의 타입 제거 기능 사용, 로컬 확인 24.18.0). `npm install` 완료(`pg` 개발 의존성).
 2. 연결 문자열: 대시보드 → Connect → **직접 연결(Direct connection, 포트 5432)** 또는 세션 풀러(Session pooler). 트랜잭션 풀러(6543)는 쓰지 않는다(트랜잭션마다 `set local role`·claims를 바꾸므로 세션이 유지돼야 한다). 비밀번호의 특수문자는 퍼센트 인코딩한다. 값은 셸 변수로만 넘기고 파일·명령 기록·채팅에 남기지 않는다.
 3. 실행(Git Bash):
    ```bash
@@ -116,6 +122,42 @@
 5. 판정: 종료 코드 0 = 통과, 1 = 실패(출력에 시나리오별 결과). 결과·실행 일시·동시성·자리 수를 CHANGELOG에 남긴다.
 6. 정리 확인(SQL Editor): `select count(*) from auth.users where email like 'race-%@example.invalid';` → 0, `select count(*) from public.meetings where title like '[race-test]%';` → 0.
 - `미확인:` Supabase 호스팅 프로젝트의 `postgres` 역할이 `auth.users`에 직접 insert 할 수 있는지(권한 구조가 바뀌었을 수 있음). 막히면 로컬 Supabase(`npx supabase start`, Docker 필요)에서 실행하거나, 대시보드에서 테스트 사용자를 만든 뒤 스크립트를 그 사용자들로 바꾸는 방안을 검토한다.
+
+### 4.2 실서버 수동 확인 기록 (개발용 Supabase)
+
+실제 Supabase에서 사람이 확인한 결과를 날짜별로 남긴다. 결과는 "통과 / 미확인 / 미실행"(또는 관찰한 값)과 짧은 메모로 적는다. 설정 절차와 단계별 메모는 [DEPLOYMENT §6·§6.1](./DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트).
+
+**2026-11-26 — 첫 연결**
+
+- 환경: 개발용 Supabase 프로젝트(무료 플랜, 서울 리전, 마이그레이션 1~9를 `db:bundle`로 한 번에 적용), 로컬 개발 서버 `npm run dev` + `.env.local`(Project URL·publishable 키), Google 로그인(게시 상태 "테스트 중", 테스트 사용자 계정 1개). 자동 테스트가 아니라 사람이 화면과 SQL Editor로 확인했다.
+- 화면 콘솔 오류 0건.
+
+| 확인 항목 | 방법 | 결과 |
+|---|---|---|
+| 마이그레이션 적용 후 상태 | SQL Editor 확인 SQL([DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용)): 테이블 11·RLS 없음 0, regions 6·categories 6·meetings 0, 예약어 함수(`운영진모임` true·`한판승부` false), `is_admin()` active 조건, 가입 트리거 1개, anon의 meetings INSERT 권한 false | 통과 |
+| publishable 키 | `VITE_SUPABASE_ANON_KEY`에 `sb_publishable_…` | 통과(키 가드가 막지 않고 연결됨) |
+| Auth provider 설정 | `/auth/v1/settings`(publishable 키) | google true, kakao false, email true |
+| 탐색 목록 | 빈 상태 → 모임 생성 후 날짜 필터 | 통과(`list_public_meetings`) |
+| Google 로그인 왕복 | 계정 선택 → Supabase 콜백 → `/auth/callback` → 최초 설정 화면 | 통과, 주소창에 code 남지 않음 |
+| 가입 트리거 | 첫 로그인 | 통과(프로필 자동 생성, 임시 닉네임) |
+| 최초 설정 저장 | 화면 | 통과(`update_my_profile`) |
+| 관리자 지정 | SQL Editor 한 문장(부여 + 감사 기록, [DEPLOYMENT §3.4](./DEPLOYMENT.md#34-최초-관리자-지정)) | 통과. RLS 경고는 오탐("Run without RLS"로 실행) |
+| 관리자 화면 조회 | `/admin` 신고·카테고리(6개)·사용자 탭 | 통과(`admin_list_report_items`·`admin_list_categories`·`admin_search_users`) |
+| 모임 만들기 | 화면 | 통과(`create_meeting`). 상세 시각 KST 정확, 인원 1/6(모임장 포함) |
+| 상세·내 모임 | 화면 | 통과(`get_meeting`·`list_my_meetings`) |
+| 참가 신청·취소, 승인·거절, 출석, 대기 | - | 미확인(두 번째 계정 필요) |
+| 신고 접수 | - | 미확인 |
+| 관리자 공간 저장(테이블 직접 insert/update 응답·제약 오류 메시지 형식) | - | 미확인(`BLOCKED:`) |
+| 카테고리 활성 전환, 모임 숨김, 계정 제한 | - | 미확인 |
+| 프로필 수정 화면, 탈퇴 요청 | - | 미확인 |
+| 로그아웃·다른 탭 로그아웃, returnTo 복귀 | - | 미확인 |
+| PostgREST 오류 응답 모양(curl) | [DEPLOYMENT §6](./DEPLOYMENT.md#6-첫-연결-확인-순서-개발용-프로젝트에서-먼저) 8단계 | 미실행 |
+| 동시 신청 경쟁 | §4.1 | 미실행 |
+| 마이그레이션 6 `drop function` 뒤 스키마 캐시 | - | 새 프로젝트에서는 해당 없음(한 번에 적용). 기존 프로젝트에 추가 적용할 때는 미확인 |
+| `npm run preview`(4173)·Kakao·프리뷰·운영 배포 | - | 미실행 |
+
+- 남은 데이터: 개발 프로젝트에 확인용 모임 "[테스트] 실서버 연결 확인 모임" 1개(운영 아님 — 정리 방법은 [DEPLOYMENT §6.1](./DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트)).
+- 같은 날 로컬 `.env.local`이 단위 테스트 1개를 깨뜨린 일은 §1 "로컬 `.env.local` 주의".
 
 ## 5. DB 테스트 목록 (PGlite)
 
@@ -158,8 +200,8 @@ Phase 2 스파이크(`@electric-sql/pglite` 0.6.0)에서 확인한 내용. `pgli
 | `clone()` | 동작 | 마이그레이션 적용 템플릿 복제 약 0.2초 |
 
 한계(대체 방법):
-- **진짜 동시성 재현 불가**: PGlite는 단일 백엔드다. `@electric-sql/pglite-socket`으로 여러 연결을 받아도 트랜잭션이 직렬화되어, 동시 대기 지점(barrier)을 두는 경쟁 테스트는 교착(타임아웃)된다(직접 확인). → PGlite에서는 순차 신청·`for update` 존재·check 제약을 검증하고, 동시성은 `scripts/race-test.ts`를 실제 Postgres에서 실행한다(§4, `BLOCKED:`).
-- **PostgreSQL 버전 차이**: PGlite 0.6은 PostgreSQL 19 기반, Supabase 신규 프로젝트는 15/17(`미확인:` 생성 시점 버전). 마이그레이션은 PG 15에 있는 문법만 쓰고, 버전에 따라 기본값이 다른 부분(생성 컬럼 STORED/VIRTUAL)은 명시했다. 실제 Supabase 적용은 `BLOCKED:`.
+- **진짜 동시성 재현 불가**: PGlite는 단일 백엔드다. `@electric-sql/pglite-socket`으로 여러 연결을 받아도 트랜잭션이 직렬화되어, 동시 대기 지점(barrier)을 두는 경쟁 테스트는 교착(타임아웃)된다(직접 확인). → PGlite에서는 순차 신청·`for update` 존재·check 제약을 검증하고, 동시성은 `scripts/race-test.ts`를 실제 Postgres에서 실행한다(§4.1, 미실행 — 개발 프로젝트 준비됨).
+- **PostgreSQL 버전 차이**: PGlite 0.6은 PostgreSQL 19 기반, Supabase 신규 프로젝트는 15/17(`미확인:` 생성 시점 버전). 마이그레이션은 PG 15에 있는 문법만 쓰고, 버전에 따라 기본값이 다른 부분(생성 컬럼 STORED/VIRTUAL)은 명시했다. 실제 Supabase 적용: 2026-11-26 개발 프로젝트에 1~9를 한 번에 적용해 성공했다(§4.2). `미확인:` 그 프로젝트의 PostgreSQL 버전(SQL Editor에서 `select version();`로 확인해 기록).
 - **Supabase 역할 모델 차이**: 하네스의 `postgres`는 superuser, Supabase의 `postgres`는 superuser가 아니지만 테이블·함수 소유자다. security definer RPC가 RLS를 우회하는 동작은 소유자 기준이라 같다. Supabase의 실제 기본 권한(`supabase_admin` 소유 객체 등)과 PostgREST의 GUC 설정 방식은 스텁으로 흉내만 냈다 → 실환경 재확인 필요(§4 "RLS·GRANT 실환경 재확인").
 - **auth 스텁 범위**: `auth.users`는 seed가 쓰는 컬럼만 있다. GoTrue가 실제로 넣는 값·트리거 실행 역할은 실환경에서 확인(§4 "가입 트리거").
 - **PostgREST 계층 미검증**: HTTP 요청·JSON 인자 직렬화, 오류 응답 필드(`code`/`message`/`details`)와 상태 코드, `select *`와 컬럼 grant 상호작용, 최대 반환 행 수 설정은 PGlite로 확인할 수 없다. RPC 인자 **이름**과 jsonb 키는 §6 계약 테스트가 실제 함수 시그니처로 확인한다.
@@ -178,7 +220,7 @@ Phase 2 스파이크(`@electric-sql/pglite` 0.6.0)에서 확인한 내용. `pgli
 
 - 모든 응답은 어댑터의 Zod 검증(`mapping.ts`)을 통과해야 하므로, SQL 출력 키·타입이 바뀌면 이 테스트가 실패한다.
 - 변이 확인(2026-11-24, 수동): `get_meeting` 인자 이름을 바꾸거나 `allow_waitlist` 키 이름을 바꾸면 당시 17개 중 7개가 실패하는 것을 확인하고 되돌렸다.
-- **검증되지 않는 것**: PostgREST 계층 자체(HTTP, 인자 직렬화·형 변환, 함수 선택, 오류 응답의 실제 필드·상태 코드), 실제 Supabase Auth(PKCE 교환·토큰 갱신·탭 간 이벤트), JWT 검증, 네트워크 오류. → §4 "PostgREST 계층", "Google/Kakao OAuth 왕복"(`BLOCKED:`).
+- **검증되지 않는 것**: PostgREST 계층 자체(HTTP, 인자 직렬화·형 변환, 함수 선택, 오류 응답의 실제 필드·상태 코드), 실제 Supabase Auth(PKCE 교환·토큰 갱신·탭 간 이벤트), JWT 검증, 네트워크 오류. → §4 "PostgREST 계층", "Google/Kakao OAuth 왕복"(2026-11-26 개발 프로젝트에서 일부 확인 — 정상 응답·Google 왕복. 오류 응답·토큰 갱신·탭 간 이벤트는 미확인, §4.2).
 - 단위 테스트(`src/data/supabase/*.test.ts`)는 네트워크 없는 가짜 클라이언트(`src/test/fakeSupabaseClient.ts`)로 오류 매핑, 응답 검증(정상·누락·타입·모르는 코드·시각 정규화), 인자 변환(KST 경계·빈 값 생략·전체 키·오프셋), 세션 없을 때 RPC 미호출, service_role 가드, returnTo·콜백·Kakao 플래그, auth 이벤트 처리를 검사한다.
 
 ## 7. E2E 시나리오 (mock)
