@@ -24,6 +24,16 @@ import {
   parseAdminCategories,
   parseAdminMeetingPage,
   parseAdminReportPage,
+  parseAdminReviewPage,
+  parseGameOrNull,
+  parseGameReviewPage,
+  parseGames,
+  parseHostPraise,
+  parseMyReviewState,
+  parsePlayed,
+  parseReviewId,
+  parseReviewReportId,
+  parseReviewedMeetingIds,
   parseAdminUsers,
   parseReportId,
   parseVenueOrNull,
@@ -45,6 +55,11 @@ import {
 import {
   toAdminMeetingArgs,
   toAdminReportArgs,
+  toAdminReviewArgs,
+  toGameReviewArgs,
+  toGameRow,
+  toListGamesArgs,
+  toReviewPayload,
   toListMeetingsArgs,
   toListVenuesArgs,
   toMeetingPayload,
@@ -87,7 +102,7 @@ export function createSupabaseAdapter({ client, kakaoAuthEnabled, browser }: Sup
   }
 
   /**
-   * 관리자 테이블 직접 쓰기(venues·categories). RLS(is_admin)가 권한의 경계다.
+   * 관리자 테이블 직접 쓰기(venues·categories·games). RLS(is_admin)가 권한의 경계다.
    * 쓴 행 id 목록을 돌려준다. RLS에 막힌 update는 오류 없이 0행이므로 호출한 쪽이 notWritten()으로 판단한다.
    */
   async function writeTable(table: AdminWritableTable, op: () => PromiseLike<PostgrestResultLike>): Promise<string[]> {
@@ -295,6 +310,92 @@ export function createSupabaseAdapter({ client, kakaoAuthEnabled, browser }: Sup
     async adminSetCategoryActive(id, isActive) {
       if (!CATEGORY_ID_PATTERN.test(id)) throw new DataAdapterError('NOT_FOUND', { detail: 'invalid_id' });
       await updateOne('categories', id, { is_active: isActive });
+    },
+
+    /* ---- 게임·후기 (마이그레이션 10) ---- */
+
+    async getGame(id) {
+      if (!isUuid(id)) return null;
+      return parseGameOrNull(await callRpc(client, 'get_game', { p_game_id: id }));
+    },
+
+    async listGames(filters) {
+      return parseGames(await callRpc(client, 'list_public_games', toListGamesArgs(filters)));
+    },
+
+    async listGameReviews(gameId, page) {
+      if (!isUuid(gameId)) return { items: [], total: 0 };
+      return parseGameReviewPage(await callRpc(client, 'list_game_reviews', toGameReviewArgs(gameId, page)));
+    },
+
+    async getHostPraise(hostId) {
+      if (!isUuid(hostId)) return { total: 0, tags: [] };
+      return parseHostPraise(await callRpc(client, 'get_host_praise', { p_host_id: hostId }));
+    },
+
+    async hasPlayedGame(gameId) {
+      // 비로그인이면 서버는 42501(실행 권한 없음) → 요청 없이 false
+      if (!isUuid(gameId) || !(await readSessionUserId(client))) return false;
+      return parsePlayed(await callRpc(client, 'has_played_game', { p_game_id: gameId }));
+    },
+
+    async getMyMeetingReview(meetingId) {
+      if (!(await readSessionUserId(client))) return null;
+      // DB와 같게: 없는(형식이 틀린) 모임은 NOT_FOUND
+      if (!isUuid(meetingId)) throw new DataAdapterError('NOT_FOUND', { detail: 'invalid_id' });
+      return parseMyReviewState(await callRpc(client, 'get_my_meeting_review', { p_meeting_id: meetingId }));
+    },
+
+    async saveMeetingReview(meetingId, input) {
+      const data = await callAuthed('upsert_meeting_review', { p_meeting_id: meetingId, p: toReviewPayload(input) }, [meetingId]);
+      return parseReviewId(data);
+    },
+
+    async deleteMyMeetingReview(meetingId) {
+      await callAuthed('delete_my_meeting_review', { p_meeting_id: meetingId }, [meetingId]);
+    },
+
+    async listMyReviewedMeetingIds() {
+      return parseReviewedMeetingIds(await callAuthed('list_my_review_meeting_ids'));
+    },
+
+    async submitReviewReport(input) {
+      const data = await callAuthed(
+        'submit_review_report',
+        { p_review_id: input.reviewId, p_reason: input.reason, p_body: input.body },
+        [input.reviewId],
+      );
+      return parseReviewReportId(data);
+    },
+
+    async adminListReviews(query, page) {
+      return parseAdminReviewPage(await callAuthed('admin_list_reviews', toAdminReviewArgs(query, page)));
+    },
+
+    async adminSetReviewHidden(reviewId, hidden, reason) {
+      await callAuthed('admin_set_review_hidden', { p_review_id: reviewId, p_hidden: hidden, p_reason: reason }, [reviewId]);
+    },
+
+    async adminListGames() {
+      return parseGames(await callAuthed('admin_list_games'), 'admin_list_games');
+    },
+
+    async adminSaveGame(id, input) {
+      if (id !== null && !isUuid(id)) throw new DataAdapterError('NOT_FOUND', { detail: 'invalid_id' });
+      const row = toGameRow(input);
+      if (id === null) {
+        const ids = await writeTable('games', () => client.table('games').insert(row).select('id'));
+        const created = ids[0];
+        if (!created) throw await notWritten();
+        return created;
+      }
+      await updateOne('games', id, row);
+      return id;
+    },
+
+    async adminSetGameActive(id, isActive) {
+      if (!isUuid(id)) throw new DataAdapterError('NOT_FOUND', { detail: 'invalid_id' });
+      await updateOne('games', id, { is_active: isActive });
     },
   };
 }

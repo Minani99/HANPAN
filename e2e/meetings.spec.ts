@@ -70,6 +70,8 @@ test.describe('모임 만들기', () => {
 
     const title = 'E2E 확인용 카탄 모임';
     await page.locator('label').filter({ hasText: /^전략$/ }).click();
+    // 마이그레이션 10: 등록된 게임이 있는 장르는 게임 선택 칸이 먼저 — 직접 입력을 고르면 기존 게임명 칸이 나온다
+    await page.getByLabel('게임 선택 (선택)').selectOption('__custom__');
     await page.getByLabel('게임명 (선택)').fill('카탄');
     await page.getByLabel('모임 제목').fill(title);
     await page.getByLabel('시작 시간').selectOption('20:00');

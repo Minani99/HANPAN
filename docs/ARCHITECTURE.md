@@ -1,6 +1,6 @@
 # 아키텍처
 
-상태: Phase 5 반영 (2026-11-25 — 보안 헤더 빌드 생성·SPA 폴백 방식·Zod jitless. Phase 3: Supabase 어댑터 구현, 실제 Supabase 연결은 `BLOCKED:`)
+상태: 모임 후기·평점 반영 (2026-11-30 — 게임 페이지 라우트, 후기·게임 어댑터 메서드 15개, mock 후기 규칙 모듈, 후기 대화상자. 실제 Pages 동작(SPA 폴백·헤더)은 2026-11-26 배포에서 확인). 이전: Phase 5 반영 (2026-11-25 — 보안 헤더 빌드 생성·SPA 폴백 방식·Zod jitless. Phase 3: Supabase 어댑터 구현)
 
 관련 문서: [PRD](./PRD.md) · [DB_SCHEMA](./DB_SCHEMA.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md) · [DEPLOYMENT](./DEPLOYMENT.md)
 
@@ -41,17 +41,21 @@ src/
   components/
     ui/          버튼, 칩, 입력, 다이얼로그, 배지, 토스트 등 공통 컴포넌트
     layout/      헤더, 모바일 하단 내비, 푸터, 개발용 데이터 띠
-    meeting/     목록 행, 날짜 스트립, 필터 바, 상세 CTA 패널, 참가자 행
-  pages/         라우트 단위 페이지
+    meeting/     목록 행, 날짜 스트립, 필터 바, 상세 CTA 패널, 참가자 행, 모임 폼(게임 선택 포함)
+    review/      StarRating(별점 라디오 그룹·읽기 전용 별), ReviewDialog(게임 평가 + 모임장 칭찬, 신고·삭제 확인 전환)
+    admin/       관리자 탭(신고·모임·후기·사용자·공간·게임·카테고리)
+  pages/         라우트 단위 페이지(게임 페이지 GamePage 포함)
   lib/           date(KST 포맷·범위 변환), filters(URL 쿼리 파싱·직렬화), env(환경 변수 검증)
-  domain/        categories, regions, meetingPhase(파생 상태), 검증 스키마(Zod)와 한도 상수
+  domain/        categories, regions, meetingPhase(파생 상태), 검증 스키마(Zod)와 한도 상수,
+                 reviews(후기 규칙·칭찬 태그 허용 목록·마감 계산·폼 검증), games(게임 표시·관리자 폼 검증)
   data/
     types.ts     도메인 타입(Meeting, Participant, Profile, Venue, Report ...)
     adapter.ts   DataAdapter 인터페이스, AppError
     index.ts     모드 판별 팩토리
     supabase/    Supabase 구현(동적 import): client(생성·최소 계약), keyGuard(service_role 거부),
                  adapter(RPC 매핑), auth(PKCE·콜백), rpcArgs(입력 → 인자), mapping(응답 검증·변환), errors(오류 분류)
-    mock/        개발·E2E 전용 구현과 예시 데이터(동적 import)
+    mock/        개발·E2E 전용 구현과 예시 데이터(동적 import). rules.ts(모임·신고·관리자), reviewRules.ts(게임·후기 —
+                 DB와 같은 판단 순서·오류 코드, adapter-contract-reviews.test.ts가 비교)
     unconfigured.ts  설정 없는 프로덕션용 빈 구현
 supabase/
   migrations/    YYYYMMDDHHMMSS_<name>.sql
@@ -79,7 +83,7 @@ public/          파비콘, robots.txt, images/(히어로 사진 교체 지점).
 - mock은 RPC 규칙을 흉내만 낸다. 보안 경계가 아니며 규칙의 정답은 DB 테스트([TEST_PLAN](./TEST_PLAN.md))다.
 - mock 예시 일정은 현재 시각 기준 상대값(예: 오늘 + 2일 19:00 KST)으로 만들어 날짜가 지나도 깨지지 않게 한다.
 
-인터페이스: `src/data/adapter.ts`의 `DataAdapter`(조회·신청·취소·생성·수정·모임 취소·모집 전환·내 모임·참가자·승인/거절·출석·프로필·탈퇴)와 `AuthAdapter`(`getSessionUser`·`onAuthStateChange`·`signInWithOAuth`·`completeOAuthCallback`·`signOut`, mock 전용 테스트 계정 메서드). Phase 4에서 공간(`listVenues`·`getVenue`)·신고(`submitReport`)·관리자(`admin*` 12종 — 서버 `is_admin()`·RLS가 경계, mock은 관리자 dev 계정만 허용) 메서드를 추가했다. 관리자 공간·카테고리 쓰기만 테이블 직접 DML(`SupabaseClientLike.table`)이고 나머지는 RPC다. RPC 매핑표는 [DB_SCHEMA §17](./DB_SCHEMA.md#17-프론트-어댑터용-rpc-시그니처-요약).
+인터페이스: `src/data/adapter.ts`의 `DataAdapter`(조회·신청·취소·생성·수정·모임 취소·모집 전환·내 모임·참가자·승인/거절·출석·프로필·탈퇴·공간·신고·관리자, 마이그레이션 10의 게임·후기 15개 — `getGame`·`listGames`·`listGameReviews`·`getHostPraise`·`hasPlayedGame`·`getMyMeetingReview`·`saveMeetingReview`·`deleteMyMeetingReview`·`listMyReviewedMeetingIds`·`submitReviewReport`·`adminListReviews`·`adminSetReviewHidden`·`adminListGames`·`adminSaveGame`·`adminSetGameActive`. 매핑은 [DB_SCHEMA §17](./DB_SCHEMA.md#17-프론트-어댑터용-rpc-시그니처-요약))와 `AuthAdapter`(`getSessionUser`·`onAuthStateChange`·`signInWithOAuth`·`completeOAuthCallback`·`signOut`, mock 전용 테스트 계정 메서드). Phase 4에서 공간(`listVenues`·`getVenue`)·신고(`submitReport`)·관리자(`admin*` 12종 — 서버 `is_admin()`·RLS가 경계, mock은 관리자 dev 계정만 허용) 메서드를 추가했다. 관리자 공간·카테고리 쓰기만 테이블 직접 DML(`SupabaseClientLike.table`)이고 나머지는 RPC다. RPC 매핑표는 [DB_SCHEMA §17](./DB_SCHEMA.md#17-프론트-어댑터용-rpc-시그니처-요약).
 
 ### 4.1 Supabase 어댑터 (`src/data/supabase/`)
 
@@ -111,12 +115,13 @@ public/          파비콘, robots.txt, images/(히어로 사진 교체 지점).
 | `/auth/callback` | OAuth 콜백 처리 | - | |
 | `/profile` | 프로필·온보딩·탈퇴 요청 | 필요 | |
 | `/venues`, `/venues/:id` | 공간 정보 | 불필요 | |
+| `/games/:id` | 게임 페이지(평점 요약·한 줄 평) | 불필요 | 활성 게임만(없거나 비활성은 404 안내). 신고는 로그인 필요. 공개 게임 목록 화면은 아직 없음(나중) |
 | `/admin` | 관리자 | 필요(로그인 + 최초 설정 가드) | UI는 `SessionUser.isAdmin`(=`is_admin()`)으로 분기 — 사용성용. 데이터는 RLS·RPC가 차단. 헤더·내비 미노출, 관리자에게만 프로필에 링크 |
 | `/policies/:slug` | 정책 문서 | 불필요 | `terms`, `privacy`, `operations`. 그 외 slug는 404 |
 | `*` | 404 | - | |
 
 - 로그인 필요 라우트는 공통 가드가 세션을 확인하고, 없으면 현재 경로를 `returnTo`로 저장한 뒤 `/login`으로 보낸다.
-- 새로고침·직접 접근: Cloudflare Pages는 빌드 출력에 최상위 `404.html`이 없으면 SPA로 보고 모르는 경로에 `index.html`을 준다. Phase 0의 `public/_redirects`(`/* /index.html 200` — Pages가 무한 루프 규칙으로 무시)는 Phase 5에 삭제했다. 빌드·`check:dist`가 `404.html`이 생기면 실패한다. 실제 동작은 첫 프리뷰 배포 때 확인([DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인)).
+- 새로고침·직접 접근: Cloudflare Pages는 빌드 출력에 최상위 `404.html`이 없으면 SPA로 보고 모르는 경로에 `index.html`을 준다. Phase 0의 `public/_redirects`(`/* /index.html 200` — Pages가 무한 루프 규칙으로 무시)는 Phase 5에 삭제했다. 빌드·`check:dist`가 `404.html`이 생기면 실패한다. 2026-11-26 Pages 배포에서 `_redirects` 없이 딥링크(`/meetings/<id>`, `/admin`) 직접 요청이 200 `text/html`로 오는 것을 확인했다([DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인)). 없는 경로의 앱 404 화면은 기록 없음.
 
 ## 6. 인증 흐름
 
@@ -208,14 +213,17 @@ public/          파비콘, robots.txt, images/(히어로 사진 교체 지점).
 | D5 | 알림 테이블 미생성 | 미구현 기능을 데이터 모델에 미리 두지 않음 |
 | D6 | DB 테스트는 PGlite | 현재 환경에 Supabase CLI·Docker 없음. 동시성은 별도 스크립트(BLOCKED) |
 | D7 | 상세는 모달이 아닌 페이지 | 공유 링크·새로고침·뒤로가기 지원 |
+| D8 | 후기 테이블은 RPC로만(공개 조회도 definer + 명시 필터) | 작성자 id·숨김 정보를 응답에서 빼고 숨김 집계 규칙을 한 곳에 둠([SECURITY §3.2](./SECURITY.md#32-후기평점-마이그레이션-10)) |
+| D9 | 사람 평점 없이 모임장 긍정 칭찬 태그만(익명 집계) | 보복 평점·명예훼손·신규 모임장 진입 장벽 방지. 불편한 점은 신고로 |
+| D10 | 대화상자는 한 번에 하나 | Dialog의 포커스 트랩이 겹치지 않게 — 후기 대화상자는 신고·삭제 확인으로 자리를 바꿨다가 돌아온다 |
 
 ## 14. 기술 리스크
 
 | 리스크 | 대응 |
 |---|---|
-| PGlite에서 역할 전환·RLS·트리거 동작이 Supabase와 다를 수 있음 | Phase 2 스파이크로 확인(차이는 TEST_PLAN §5.1). 실환경 재확인은 `BLOCKED:` |
-| 어댑터 ↔ PostgREST 계층(HTTP·인자 직렬화·오류 응답 필드) 불일치 | PGlite 계약 테스트로 SQL 함수와의 계약만 확인. PostgREST 계층은 개발용 프로젝트에서 수동 확인(`BLOCKED:`) |
-| PGlite로는 진짜 동시 신청 경쟁을 재현할 수 없음 | 행 잠금·제약 검증 + `scripts/race-test.ts`를 실제 개발용 DB에서 실행(BLOCKED) |
-| CSP의 Supabase 주소가 환경별로 다름 | (결정, Phase 5) `_headers`를 빌드 때 env로 생성([SECURITY §7](./SECURITY.md#7-보안-헤더와-csp)). 실제 Pages 적용은 첫 프리뷰에서 확인 |
+| PGlite에서 역할 전환·RLS·트리거 동작이 Supabase와 다를 수 있음 | Phase 2 스파이크로 확인(차이는 TEST_PLAN §5.1). 실환경 재확인: 개발 프로젝트 준비됨, RLS 활성·anon 권한 일부만 확인(2026-11-26). 마이그레이션 10은 미적용·미확인 |
+| 어댑터 ↔ PostgREST 계층(HTTP·인자 직렬화·오류 응답 필드) 불일치 | PGlite 계약 테스트로 SQL 함수와의 계약만 확인. PostgREST 계층은 개발 프로젝트에서 정상 응답만 일부 확인(2026-11-26), 오류 응답 필드는 미확인 |
+| PGlite로는 진짜 동시 신청 경쟁을 재현할 수 없음 | 행 잠금·제약 검증 + `scripts/race-test.ts`를 실제 개발용 DB에서 실행 — 개발 프로젝트 준비됨, 미실행 |
+| CSP의 Supabase 주소가 환경별로 다름 | (결정, Phase 5) `_headers`를 빌드 때 env로 생성([SECURITY §7](./SECURITY.md#7-보안-헤더와-csp)). 실제 Pages가 생성된 헤더(7종, connect-src = 개발 Supabase origin)를 그대로 붙이는 것을 2026-11-26 배포에서 확인 |
 | 알림·채팅이 없어 일정 변경·취소 전달이 어려움 | 수정·취소 화면에 사실 그대로 안내. 정책 결정은 [PRD §10](./PRD.md#10-미결-사항) |
 | 의존성 메이저 버전이 최신이라 API가 문서와 다를 수 있음 | 설치된 버전의 공식 문서·타입 정의로 확인 |

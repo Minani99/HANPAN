@@ -12,6 +12,7 @@
 import { z } from 'zod';
 import { isCategoryId } from '../../domain/categories';
 import { isRegionCode } from '../../domain/regions';
+import { isHostPraiseTag } from '../../domain/reviews';
 import { devWarn } from '../../lib/devConsole';
 import { safeExternalUrl } from '../../lib/externalUrl';
 import { DataAdapterError } from '../adapter';
@@ -19,13 +20,18 @@ import type {
   AdminCategory,
   AdminMeeting,
   AdminReport,
+  AdminReview,
   AdminUser,
   Category,
   CategoryId,
+  Game,
+  GameReview,
+  HostPraise,
   Meeting,
   MyMeetings,
   MyParticipation,
   MyProfile,
+  MyReviewState,
   PageResult,
   Participant,
   ParticipantStatus,
@@ -162,6 +168,9 @@ export const adminReportRowSchema = z.object({
   reporterNickname: z.string().nullable(),
   handledAt: timestamp.nullable(),
   createdAt: timestamp,
+  // 마이그레이션 10: 후기 신고면 후기 id·한 줄 평(이전 응답에는 키가 없다 → null)
+  reviewId: uuid.nullable().optional(),
+  reviewComment: z.string().nullable().optional(),
 });
 
 /** admin_search_users 행(테이블 컬럼 이름 그대로, snake_case) */
@@ -457,7 +466,10 @@ export function parseAdminReportPage(data: unknown): PageResult<AdminReport> {
     data,
     'admin_list_report_items',
   );
-  return { items: page.items.map((row) => ({ ...row })), total: page.total };
+  return {
+    items: page.items.map((row) => ({ ...row, reviewId: row.reviewId ?? null, reviewComment: row.reviewComment ?? null })),
+    total: page.total,
+  };
 }
 
 export function parseAdminMeetingPage(data: unknown): PageResult<AdminMeeting> {
@@ -485,4 +497,186 @@ export function parseAdminCategories(data: unknown): AdminCategory[] {
 /** 직접 쓰기 응답 → 쓴 행 id 목록(RLS에 막힌 update는 빈 배열) */
 export function parseWrittenIds(data: unknown, table: string): string[] {
   return parseResponse(writtenRowsSchema, data ?? [], table).map((row) => row.id);
+}
+
+/* ------------------------------------------------------------------ */
+/* 게임·후기 (마이그레이션 10)                                           */
+/* ------------------------------------------------------------------ */
+
+const reviewDifficulty = z.enum(['easy', 'normal', 'hard']);
+const reviewIneligibleReason = z.enum([
+  'account_deletion_requested',
+  'account_restricted',
+  'profile_incomplete',
+  'cancelled',
+  'hidden',
+  'not_participant',
+  'not_ended',
+  'window_closed',
+  'absent',
+]);
+/** 칭찬 태그 배열: 프론트가 모르는 태그(DB에만 새로 추가된 값)는 버린다 — 태그를 추가할 때는 프론트 상수를 먼저 배포한다 */
+const hostTagList = z.array(z.string()).transform((tags) => tags.filter(isHostPraiseTag));
+
+/** _game_json (get_game·list_public_games·admin_list_games 원소) */
+export const gameRowSchema = z.object({
+  id: uuid,
+  name: z.string().min(1),
+  categoryId: z.string().min(1),
+  minPlayers: int.nullable(),
+  maxPlayers: int.nullable(),
+  playMinutes: int.nullable(),
+  isStory: z.boolean(),
+  description: z.string(),
+  isActive: z.boolean(),
+  createdAt: timestamp,
+  ratingSummary: z.object({
+    average: z.number().nullable(),
+    count: nonNegativeInt,
+    difficulty: z.object({ easy: nonNegativeInt, normal: nonNegativeInt, hard: nonNegativeInt }),
+  }),
+});
+
+/** list_game_reviews 원소(작성자 id 없음) */
+export const gameReviewRowSchema = z.object({
+  id: uuid,
+  gameRating: int.min(1).max(5),
+  difficulty: reviewDifficulty.nullable(),
+  comment: z.string(),
+  hasSpoiler: z.boolean(),
+  authorNickname: z.string(),
+  createdAt: timestamp,
+});
+
+/** get_host_praise */
+export const hostPraiseSchema = z.object({
+  total: nonNegativeInt,
+  tags: z.array(z.object({ tag: z.string(), count: nonNegativeInt })),
+});
+
+/** _review_json (작성자 본인용) */
+export const myReviewRowSchema = z.object({
+  id: uuid,
+  meetingId: uuid,
+  gameId: uuid.nullable(),
+  gameRating: int.min(1).max(5).nullable(),
+  difficulty: reviewDifficulty.nullable(),
+  comment: z.string().nullable(),
+  hasSpoiler: z.boolean(),
+  hostTags: hostTagList,
+  isHidden: z.boolean(),
+  hiddenReason: z.string().nullable(),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+});
+
+/** get_my_meeting_review */
+export const myReviewStateSchema = z.object({
+  review: myReviewRowSchema.nullable(),
+  eligibility: z.object({ canReview: z.boolean(), reason: reviewIneligibleReason.nullable(), deadline: timestamp }),
+  meetingHasGame: z.boolean(),
+  isHost: z.boolean(),
+});
+
+/** admin_list_reviews 원소 */
+export const adminReviewRowSchema = z.object({
+  id: uuid,
+  meetingId: uuid,
+  meetingTitle: z.string(),
+  gameId: uuid.nullable(),
+  gameName: z.string().nullable(),
+  reviewerId: uuid,
+  reviewerNickname: z.string().nullable(),
+  gameRating: int.min(1).max(5).nullable(),
+  difficulty: reviewDifficulty.nullable(),
+  comment: z.string().nullable(),
+  hasSpoiler: z.boolean(),
+  hostTags: hostTagList,
+  isHidden: z.boolean(),
+  hiddenReason: z.string().nullable(),
+  hiddenAt: timestamp.nullable(),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+});
+
+type GameRow = z.output<typeof gameRowSchema>;
+
+/** 프론트가 모르는 카테고리의 게임은 null(목록에서는 빼고 경고 — 기준 데이터와 같은 원칙) */
+function toGame(row: GameRow): Game | null {
+  if (!isCategoryId(row.categoryId)) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    categoryId: row.categoryId,
+    minPlayers: row.minPlayers,
+    maxPlayers: row.maxPlayers,
+    playMinutes: row.playMinutes,
+    isStory: row.isStory,
+    description: row.description,
+    isActive: row.isActive,
+    createdAt: row.createdAt,
+    ratingSummary: {
+      average: row.ratingSummary.average,
+      count: row.ratingSummary.count,
+      difficulty: { ...row.ratingSummary.difficulty },
+    },
+  };
+}
+
+export function parseGameOrNull(data: unknown): Game | null {
+  const row = parseResponse(gameRowSchema.nullable(), data ?? null, 'get_game');
+  return row ? toGame(row) : null;
+}
+
+export function parseGames(data: unknown, rpc = 'list_public_games'): Game[] {
+  const rows = parseResponse(z.array(gameRowSchema), data ?? [], rpc);
+  const unknown = rows.filter((row) => !isCategoryId(row.categoryId)).map((row) => row.categoryId);
+  warnUnknownReference('games(category)', [...new Set(unknown)]);
+  return rows.flatMap((row) => {
+    const game = toGame(row);
+    return game ? [game] : [];
+  });
+}
+
+export function parseGameReviewPage(data: unknown): PageResult<GameReview> {
+  const page = parseResponse(z.object({ items: z.array(gameReviewRowSchema), total: nonNegativeInt }), data, 'list_game_reviews');
+  return { items: page.items.map((row) => ({ ...row })), total: page.total };
+}
+
+export function parseHostPraise(data: unknown): HostPraise {
+  const value = parseResponse(hostPraiseSchema, data, 'get_host_praise');
+  const tags = value.tags.flatMap((item) => (isHostPraiseTag(item.tag) ? [{ tag: item.tag, count: item.count }] : []));
+  warnUnknownReference('host_tags', value.tags.filter((item) => !isHostPraiseTag(item.tag)).map((item) => item.tag));
+  return { total: value.total, tags };
+}
+
+export function parsePlayed(data: unknown): boolean {
+  return parseResponse(z.boolean(), data, 'has_played_game');
+}
+
+export function parseMyReviewState(data: unknown): MyReviewState {
+  const value = parseResponse(myReviewStateSchema, data, 'get_my_meeting_review');
+  return {
+    review: value.review ? { ...value.review, hostTags: [...value.review.hostTags] } : null,
+    eligibility: { ...value.eligibility },
+    meetingHasGame: value.meetingHasGame,
+    isHost: value.isHost,
+  };
+}
+
+export function parseReviewId(data: unknown): string {
+  return parseResponse(uuid, data, 'upsert_meeting_review');
+}
+
+export function parseReviewReportId(data: unknown): string {
+  return parseResponse(uuid, data, 'submit_review_report');
+}
+
+export function parseReviewedMeetingIds(data: unknown): string[] {
+  return parseResponse(z.array(uuid), data ?? [], 'list_my_review_meeting_ids');
+}
+
+export function parseAdminReviewPage(data: unknown): PageResult<AdminReview> {
+  const page = parseResponse(z.object({ items: z.array(adminReviewRowSchema), total: nonNegativeInt }), data, 'admin_list_reviews');
+  return { items: page.items.map((row) => ({ ...row, hostTags: [...row.hostTags] })), total: page.total };
 }

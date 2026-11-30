@@ -8,17 +8,30 @@
  *   링크는 null 또는 https://example.com/... 이다. 모임의 venueName과 같은 이름의 공간에 연결된다.
  * - 개발용 테스트 계정(로그인 화면에서 선택)과 예시 게스트도 여기서 만든다. 모든 닉네임은 '예시'로 시작한다.
  * - 참가 행은 모임의 인원 수(confirmed/pending/waitlist, 모임장 포함)와 정확히 맞게 생성한다(seed.test.ts가 검사).
+ * - 예시 게임(SEED_GAMES, v3): 일반 게임은 흔한 이름(코드네임·아발론·카탄 등), 스토리형 시나리오는 실제 상표명 대신
+ *   '[예시] 저택의 마지막 밤' 같은 일반 이름을 쓴다. 일부 모임이 게임에 연결되고(gameId), 끝난 모임에 예시 후기가 있다.
  */
 import { CATEGORIES } from '../../domain/categories';
-import type { AttendanceStatus, Meeting, ParticipantStatus, RegionCode, VenueType } from '../types';
+import type {
+  AttendanceStatus,
+  CategoryId,
+  HostPraiseTag,
+  Meeting,
+  ParticipantStatus,
+  RegionCode,
+  ReviewDifficulty,
+  VenueType,
+} from '../types';
 import { addDaysToDateKey, kstDateTimeToIso, toKstDateKey } from '../../lib/date';
 import type {
   MockCategoryRecord,
   MockDb,
+  MockGameRecord,
   MockMeetingRecord,
   MockParticipantRecord,
   MockProfileRecord,
   MockReportRecord,
+  MockReviewRecord,
   MockVenueRecord,
 } from './records';
 
@@ -30,7 +43,7 @@ export const DEV_SEED_MARKER = 'HANPAN_DEV_SEED_MARKER';
 export const DEV_ACCOUNT_IDS = {
   /** 예시 모임을 주최하고 여러 상태의 신청 내역이 있는 일반 사용자 */
   hostA: 'dev-user-a',
-  /** 신청 내역이 없는 일반 사용자 */
+  /** 예정된 신청 내역이 없는 일반 사용자(지난 모임 2개에 후기를 남김) */
   userB: 'dev-user-b',
   /** 최초 설정(닉네임·약관 동의) 전 사용자 */
   newcomer: 'dev-user-new',
@@ -57,6 +70,8 @@ interface SeedSpec
   devParticipants?: readonly DevParticipantSpec[];
   /** 취소된 모임에서 'meeting_cancelled'로 바뀐 게스트 수(테스트 계정 포함) */
   meetingCancelledGuests?: number;
+  /** 연결된 예시 게임(SEED_GAMES id). gameName은 그 게임 이름으로 채운다 */
+  seedGameId?: string;
 }
 
 interface DevParticipantSpec {
@@ -76,6 +91,7 @@ const SPECS: readonly SeedSpec[] = [
     hostNickname: '예시모임장A',
     categoryId: 'party',
     gameName: '코드네임',
+    seedGameId: 'seed-game-01',
     title: '[예시] 퇴근하고 코드네임 한 판',
     description: '개발용 예시 모임입니다. 평일 저녁에 편하게 모여 코드네임을 해요.',
     schedule: { hoursFromNow: 3 },
@@ -97,6 +113,7 @@ const SPECS: readonly SeedSpec[] = [
     hostNickname: '예시모임장B',
     categoryId: 'deduction',
     gameName: '아발론',
+    seedGameId: 'seed-game-03',
     title: '[예시] 저녁에 아발론 같이 하실 분',
     description: '개발용 예시 모임입니다. 처음 오셔도 룰을 설명해 드려요.',
     schedule: { day: 1, time: '19:00' },
@@ -143,7 +160,9 @@ const SPECS: readonly SeedSpec[] = [
     hostId: 'seed-host-04',
     hostNickname: '예시모임장D',
     categoryId: 'murder_mystery',
-    gameName: null,
+    // 스토리형 예시 게임: 예시사용자A는 seed-meeting-18에서 이미 플레이했다('이미 플레이한 스토리 게임' 안내 확인용)
+    gameName: '[예시] 저택의 마지막 밤',
+    seedGameId: 'seed-game-06',
     title: '[예시] 머더미스터리 한 자리 모집',
     description: '개발용 예시 모임입니다. 시나리오 스포일러 없이 진행해요.',
     schedule: { day: 2, time: '17:00' },
@@ -255,6 +274,7 @@ const SPECS: readonly SeedSpec[] = [
     hostNickname: '예시모임장C',
     categoryId: 'strategy',
     gameName: '테라포밍 마스',
+    seedGameId: 'seed-game-05',
     title: '[예시] 테라포밍 마스 확장판 같이 해요',
     description: '개발용 예시 모임입니다. 모임장이 모집을 마감했어요.',
     schedule: { day: 5, time: '18:00' },
@@ -370,6 +390,7 @@ const SPECS: readonly SeedSpec[] = [
     hostNickname: '예시모임장A',
     categoryId: 'strategy',
     gameName: '카탄',
+    seedGameId: 'seed-game-04',
     title: '[예시] 카탄 세 판 연속 리그전',
     description: '개발용 예시 모임입니다. 세 판의 점수를 합산해요.',
     schedule: { day: 6, time: '19:00' },
@@ -429,7 +450,226 @@ const SPECS: readonly SeedSpec[] = [
     createdHoursAgo: 6,
     hidden: true,
   },
+  /* ---- 끝난 모임(후기·평점 확인용, 탐색 목록에는 나오지 않는다) ---- */
+  {
+    // 예시사용자A·B가 확정·출석. B와 예시 게스트 2명은 후기를 남겼고 A는 아직 — 후기 작성 E2E 대상(이틀 전 종료 → 작성 가능)
+    id: 'seed-meeting-17',
+    hostId: 'seed-host-01',
+    hostNickname: '예시모임장A',
+    categoryId: 'party',
+    gameName: '코드네임',
+    seedGameId: 'seed-game-01',
+    title: '[예시] 지난 주말 코드네임 번개',
+    description: '개발용 예시 모임입니다. 끝난 모임의 후기 작성을 확인하기 위한 데이터예요.',
+    schedule: { hoursFromNow: -50 },
+    durationMinutes: 120,
+    regionCode: 'dunsan_tanbang',
+    venueName: '보드게임 카페 A',
+    minParticipants: 4,
+    maxParticipants: 8,
+    confirmedCount: 6,
+    skillLevel: 'beginner_welcome',
+    approvalMode: 'auto',
+    allowWaitlist: false,
+    status: 'open',
+    createdHoursAgo: 200,
+    devParticipants: [
+      { userId: DEV_ACCOUNT_IDS.hostA, status: 'confirmed', attendance: 'attended' },
+      { userId: DEV_ACCOUNT_IDS.userB, status: 'confirmed', attendance: 'attended' },
+    ],
+  },
+  {
+    // 스토리형 게임. A·B 모두 후기를 남겼다(A의 후기는 스포일러 표시)
+    id: 'seed-meeting-18',
+    hostId: 'seed-host-04',
+    hostNickname: '예시모임장D',
+    categoryId: 'murder_mystery',
+    gameName: '[예시] 저택의 마지막 밤',
+    seedGameId: 'seed-game-06',
+    title: '[예시] 저택의 마지막 밤 시나리오 모임',
+    description: '개발용 예시 모임입니다. 스토리형 시나리오의 후기와 스포일러 가림을 확인하기 위한 데이터예요.',
+    schedule: { hoursFromNow: -122 },
+    durationMinutes: 180,
+    regionCode: 'gwanjeo_gasuwon',
+    venueName: '파티룸 D',
+    minParticipants: 5,
+    maxParticipants: 6,
+    confirmedCount: 5,
+    skillLevel: 'anyone',
+    approvalMode: 'manual',
+    allowWaitlist: false,
+    status: 'open',
+    createdHoursAgo: 300,
+    devParticipants: [
+      { userId: DEV_ACCOUNT_IDS.hostA, status: 'confirmed', attendance: 'attended' },
+      { userId: DEV_ACCOUNT_IDS.userB, status: 'confirmed', attendance: 'attended' },
+    ],
+  },
+  {
+    // 약 20일 전 종료: 작성 기간(14일)이 지났다. A는 기간 안에 후기를 남겼다(수정할 수 없는 상태 확인용)
+    id: 'seed-meeting-19',
+    hostId: 'seed-host-03',
+    hostNickname: '예시모임장C',
+    categoryId: 'strategy',
+    gameName: '카탄',
+    seedGameId: 'seed-game-04',
+    title: '[예시] 카탄 주말 리그 (지난 모임)',
+    description: '개발용 예시 모임입니다. 후기 작성 기간이 지난 모임이에요.',
+    schedule: { hoursFromNow: -483 },
+    durationMinutes: 180,
+    regionCode: 'gung_bongmyeong',
+    venueName: '보드게임 카페 C',
+    minParticipants: 3,
+    maxParticipants: 4,
+    confirmedCount: 4,
+    skillLevel: 'anyone',
+    approvalMode: 'auto',
+    allowWaitlist: false,
+    status: 'open',
+    createdHoursAgo: 600,
+    devParticipants: [{ userId: DEV_ACCOUNT_IDS.hostA, status: 'confirmed', attendance: 'attended' }],
+  },
+  {
+    // 예시사용자A가 결석 처리된 모임(후기 자격 없음 — absent)
+    id: 'seed-meeting-20',
+    hostId: 'seed-host-02',
+    hostNickname: '예시모임장B',
+    categoryId: 'deduction',
+    gameName: '아발론',
+    seedGameId: 'seed-game-03',
+    title: '[예시] 아발론 평일 번개 (결석 처리)',
+    description: '개발용 예시 모임입니다. 결석 처리된 참가자는 후기를 남길 수 없어요.',
+    schedule: { hoursFromNow: -28 },
+    durationMinutes: 120,
+    regionCode: 'dunsan_tanbang',
+    venueName: '보드게임 카페 B',
+    minParticipants: 5,
+    maxParticipants: 8,
+    confirmedCount: 6,
+    skillLevel: 'anyone',
+    approvalMode: 'auto',
+    allowWaitlist: false,
+    status: 'open',
+    createdHoursAgo: 150,
+    devParticipants: [{ userId: DEV_ACCOUNT_IDS.hostA, status: 'confirmed', attendance: 'absent' }],
+  },
 ];
+
+/* ------------------------------------------------------------------ */
+/* 예시 게임 (일반 게임은 흔한 이름, 스토리형은 [예시] 일반 이름)            */
+/* ------------------------------------------------------------------ */
+
+interface SeedGameSpec {
+  id: string;
+  name: string;
+  categoryId: CategoryId;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  playMinutes: number | null;
+  isStory: boolean;
+  description: string;
+  isActive: boolean;
+}
+
+export const SEED_GAMES: readonly SeedGameSpec[] = [
+  {
+    id: 'seed-game-01',
+    name: '코드네임',
+    categoryId: 'party',
+    minPlayers: 4,
+    maxPlayers: 8,
+    playMinutes: 20,
+    isStory: false,
+    description: '[예시] 두 팀이 한 단어 단서로 우리 팀 요원을 찾아내는 단어 연상 게임이에요.',
+    isActive: true,
+  },
+  {
+    id: 'seed-game-02',
+    name: '딕싯',
+    categoryId: 'party',
+    minPlayers: 3,
+    maxPlayers: 6,
+    playMinutes: 30,
+    isStory: false,
+    description: '[예시] 그림 카드를 보고 이야기를 떠올리는 파티 게임이에요. 아직 후기가 없는 게임 확인용이에요.',
+    isActive: true,
+  },
+  {
+    id: 'seed-game-03',
+    name: '아발론',
+    categoryId: 'deduction',
+    minPlayers: 5,
+    maxPlayers: 10,
+    playMinutes: 30,
+    isStory: false,
+    description: '[예시] 정체를 숨긴 악의 세력을 찾아내는 정체 숨김 추리 게임이에요.',
+    isActive: true,
+  },
+  {
+    id: 'seed-game-04',
+    name: '카탄',
+    categoryId: 'strategy',
+    minPlayers: 3,
+    maxPlayers: 4,
+    playMinutes: 90,
+    isStory: false,
+    description: '[예시] 자원을 모아 길과 마을을 짓는 교역 전략 게임이에요.',
+    isActive: true,
+  },
+  {
+    id: 'seed-game-05',
+    name: '테라포밍 마스',
+    categoryId: 'strategy',
+    minPlayers: 1,
+    maxPlayers: 5,
+    playMinutes: 120,
+    isStory: false,
+    description: '[예시] 화성을 사람이 살 수 있는 곳으로 바꾸는 긴 전략 게임이에요.',
+    isActive: true,
+  },
+  {
+    id: 'seed-game-06',
+    name: '[예시] 저택의 마지막 밤',
+    categoryId: 'murder_mystery',
+    minPlayers: 5,
+    maxPlayers: 6,
+    playMinutes: 180,
+    isStory: true,
+    description: '[예시] 가상의 머더미스터리 시나리오예요. 한 번 플레이하면 결말을 알게 되는 스토리형이에요.',
+    isActive: true,
+  },
+  {
+    id: 'seed-game-07',
+    name: '[예시] 방탈출 카드 시나리오',
+    categoryId: 'deduction',
+    minPlayers: 1,
+    maxPlayers: 5,
+    playMinutes: 60,
+    isStory: true,
+    description: '[예시] 카드로 진행하는 가상의 방탈출형 시나리오예요.',
+    isActive: true,
+  },
+  {
+    // 비활성: 관리자 화면에서만 보인다(공개 게임 페이지는 404)
+    id: 'seed-game-08',
+    name: '[예시] 안개 낀 기차역',
+    categoryId: 'murder_mystery',
+    minPlayers: 4,
+    maxPlayers: 6,
+    playMinutes: 150,
+    isStory: true,
+    description: '[예시] 비활성 상태의 가상 시나리오예요.',
+    isActive: false,
+  },
+];
+
+const SEED_GAME_NAME = new Map(SEED_GAMES.map((game) => [game.id, game.name]));
+
+/** 예시 게임 레코드(전부 90일 전 등록) */
+export function createSeedGames(now: Date): MockGameRecord[] {
+  const createdAt = new Date(now.getTime() - 90 * 24 * HOUR_MS).toISOString();
+  return SEED_GAMES.map((game) => ({ ...game, createdAt }));
+}
 
 /* ------------------------------------------------------------------ */
 /* 예시 공간 (가상)                                                      */
@@ -640,13 +880,18 @@ export function createSeedMeetings(now: Date): MockMeetingRecord[] {
       hidden,
       devParticipants: _devParticipants,
       meetingCancelledGuests: _meetingCancelledGuests,
+      seedGameId,
       ...rest
     } = spec;
+    const gameName = seedGameId ? SEED_GAME_NAME.get(seedGameId) : undefined;
+    if (seedGameId && !gameName) throw new Error(`seed: 예시 게임 목록에 없는 게임입니다: ${seedGameId}`);
     const startAt = resolveStart(schedule, now, todayKey);
     const endAt = new Date(Date.parse(startAt) + spec.durationMinutes * 60 * 1000).toISOString();
     const createdAt = new Date(now.getTime() - createdHoursAgo * HOUR_MS).toISOString();
     const record: MockMeetingRecord = {
       ...rest,
+      gameId: seedGameId ?? null,
+      gameName: gameName ?? rest.gameName,
       notice: spec.notice ?? null,
       venueId: spec.venueName ? venueIdFor(spec.venueName) : null,
       venueNote: spec.venueNote ?? null,
@@ -701,7 +946,7 @@ const DEV_ACCOUNTS: readonly DevAccountSpec[] = [
   {
     id: DEV_ACCOUNT_IDS.userB,
     nickname: '예시사용자B',
-    description: '일반 사용자 · 신청 내역 없음',
+    description: '일반 사용자 · 예정 신청 없음(지난 모임 후기 있음)',
     onboarded: true,
   },
   {
@@ -899,6 +1144,142 @@ function createSeedReports(now: Date, meetings: readonly MockMeetingRecord[]): M
   return reports;
 }
 
+/* ------------------------------------------------------------------ */
+/* 예시 후기 (끝난 모임의 확정 참가자만 — 자격 규칙과 같다)                  */
+/* ------------------------------------------------------------------ */
+
+interface SeedReviewSpec {
+  id: string;
+  meetingId: string;
+  reviewerId: string;
+  gameRating: number | null;
+  difficulty: ReviewDifficulty | null;
+  comment: string | null;
+  hasSpoiler?: boolean;
+  hostTags: HostPraiseTag[];
+  /** 모임 종료 뒤 몇 시간 뒤에 썼는지 */
+  writtenHoursAfterEnd: number;
+}
+
+const SEED_REVIEWS: readonly SeedReviewSpec[] = [
+  {
+    id: 'seed-review-01',
+    meetingId: 'seed-meeting-17',
+    reviewerId: DEV_ACCOUNT_IDS.userB,
+    gameRating: 4,
+    difficulty: 'normal',
+    comment: '[예시] 처음인데도 금방 익혔어요. 팀끼리 머리를 맞대는 게 재밌어요.',
+    hostTags: ['clear_rules', 'good_vibes'],
+    writtenHoursAfterEnd: 3,
+  },
+  {
+    id: 'seed-review-02',
+    meetingId: 'seed-meeting-17',
+    reviewerId: 'seed-guest-01',
+    gameRating: 5,
+    difficulty: 'easy',
+    comment: '[예시] 가볍게 여러 판 하기 좋았어요.',
+    hostTags: ['clear_rules'],
+    writtenHoursAfterEnd: 5,
+  },
+  {
+    id: 'seed-review-03',
+    meetingId: 'seed-meeting-17',
+    reviewerId: 'seed-guest-02',
+    gameRating: 4,
+    difficulty: null,
+    comment: null,
+    hostTags: ['punctual'],
+    writtenHoursAfterEnd: 8,
+  },
+  {
+    id: 'seed-review-04',
+    meetingId: 'seed-meeting-18',
+    reviewerId: DEV_ACCOUNT_IDS.hostA,
+    gameRating: 5,
+    difficulty: 'hard',
+    comment: '[예시] 마지막 장면에서 범인이 밝혀질 때 소름이 돋았어요. 단서가 처음부터 있었어요.',
+    hasSpoiler: true,
+    hostTags: ['good_vibes', 'want_again'],
+    writtenHoursAfterEnd: 2,
+  },
+  {
+    id: 'seed-review-05',
+    meetingId: 'seed-meeting-18',
+    reviewerId: DEV_ACCOUNT_IDS.userB,
+    gameRating: 4,
+    difficulty: 'normal',
+    comment: '[예시] 몰입감이 좋았어요. 처음이라면 시간을 넉넉히 잡으세요.',
+    hostTags: ['newbie_friendly'],
+    writtenHoursAfterEnd: 10,
+  },
+  {
+    id: 'seed-review-06',
+    meetingId: 'seed-meeting-19',
+    reviewerId: DEV_ACCOUNT_IDS.hostA,
+    gameRating: 3,
+    difficulty: 'normal',
+    comment: '[예시] 교역이 활발해서 좋았지만 한 판이 길었어요.',
+    hostTags: ['clear_notice'],
+    writtenHoursAfterEnd: 20,
+  },
+  {
+    id: 'seed-review-07',
+    meetingId: 'seed-meeting-19',
+    reviewerId: 'seed-guest-01',
+    gameRating: 5,
+    difficulty: 'hard',
+    comment: '[예시] 전략을 세우는 재미가 있어요.',
+    hostTags: [],
+    writtenHoursAfterEnd: 30,
+  },
+  {
+    id: 'seed-review-08',
+    meetingId: 'seed-meeting-20',
+    reviewerId: 'seed-guest-01',
+    gameRating: 4,
+    difficulty: 'easy',
+    comment: '[예시] 정체를 숨기는 긴장감이 좋았어요.',
+    hostTags: ['clear_notice'],
+    writtenHoursAfterEnd: 4,
+  },
+];
+
+/** 예시 후기. 기준 모임이 없거나(테스트가 다른 모임을 넘긴 경우) 확정 참가자가 아니면 만들지 않는다 */
+function createSeedReviews(
+  meetings: readonly MockMeetingRecord[],
+  participants: readonly MockParticipantRecord[],
+): MockReviewRecord[] {
+  return SEED_REVIEWS.flatMap((spec): MockReviewRecord[] => {
+    const meeting = meetings.find((item) => item.id === spec.meetingId);
+    const confirmed = participants.some(
+      (row) => row.meetingId === spec.meetingId && row.userId === spec.reviewerId && row.status === 'confirmed',
+    );
+    if (!meeting || !confirmed) return [];
+    const hasGame = Boolean(meeting.gameId);
+    const at = new Date(Date.parse(meeting.endAt) + spec.writtenHoursAfterEnd * HOUR_MS).toISOString();
+    return [
+      {
+        id: spec.id,
+        meetingId: spec.meetingId,
+        reviewerId: spec.reviewerId,
+        gameId: meeting.gameId ?? null,
+        gameRating: hasGame ? spec.gameRating : null,
+        difficulty: hasGame ? spec.difficulty : null,
+        comment: hasGame ? spec.comment : null,
+        hasSpoiler: Boolean(hasGame && spec.comment && spec.hasSpoiler),
+        hostTags: meeting.hostId === spec.reviewerId ? [] : [...spec.hostTags],
+        isHidden: false,
+        hiddenReason: null,
+        hiddenAt: null,
+        hiddenBy: null,
+        createdAt: at,
+        updatedAt: at,
+      },
+    ];
+  });
+}
+
 /**
  * 개발용 mock 저장소 초기 상태: 예시 모임 + 테스트 계정·예시 사용자 + 인원 수와 일치하는 참가 행
  * + 예시 공간·카테고리·신고. meetings를 넘기면 그 모임으로 만든다(테스트용). 같은 now면 항상 같은 결과.
@@ -907,9 +1288,10 @@ export function createSeedDb(now: Date, meetings: readonly MockMeetingRecord[] =
   const specById = new Map(SPECS.map((spec) => [spec.id, spec]));
   const ownMeetings = meetings.map((meeting) => ({ ...meeting }));
   const profiles = createSeedProfiles(now, ownMeetings);
+  const participants = ownMeetings.flatMap((meeting) => createRoster(meeting, specById.get(meeting.id), now));
   return {
     meetings: ownMeetings,
-    participants: ownMeetings.flatMap((meeting) => createRoster(meeting, specById.get(meeting.id), now)),
+    participants,
     profiles,
     venues: createSeedVenues(now),
     // 대상·신고자 프로필이 있는 신고만(테스트가 다른 모임을 넘긴 경우 대비)
@@ -919,6 +1301,8 @@ export function createSeedDb(now: Date, meetings: readonly MockMeetingRecord[] =
         (report.targetUserId === null || profiles.some((profile) => profile.id === report.targetUserId)),
     ),
     categories: createSeedCategories(),
+    games: createSeedGames(now),
+    reviews: createSeedReviews(ownMeetings, participants),
     seq: 1,
   };
 }

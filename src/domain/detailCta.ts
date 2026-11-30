@@ -1,5 +1,6 @@
-import type { DataMode, Meeting, MyParticipation, SessionUser } from '../data/types';
+import type { DataMode, Meeting, MyParticipation, MyReviewState, SessionUser } from '../data/types';
 import { getMeetingPhase, type MeetingPhase } from './meetingPhase';
+import { REVIEW_INELIGIBLE_MESSAGE, formatReviewDeadline } from './reviews';
 
 /**
  * 모임 상세 CTA 상태 (docs/UI_SPEC.md §4.2 상세 CTA 상태표).
@@ -10,6 +11,7 @@ export type DetailCtaKind =
   | 'host'
   | 'cancelled'
   | 'finished'
+  | 'review'
   | 'in_progress'
   | 'login'
   | 'confirmed'
@@ -32,13 +34,18 @@ export interface DetailCta {
    * button: 누를 수 있는 Primary(action 참고) / status: 버튼이 아닌 현재 상태 표시 / disabled: 비활성 버튼 + 사유
    */
   display: 'button' | 'status' | 'disabled';
-  action: 'login' | 'onboarding' | 'apply' | 'manage' | null;
+  action: 'login' | 'onboarding' | 'apply' | 'manage' | 'review' | null;
   /** 안내 문구(사유·설명). 비활성 버튼의 aria-describedby로도 쓴다 */
   note: string | null;
   /** 보조 '신청 취소' */
   canCancel: boolean;
   /** 보조 '모임 수정'(모임장, 시작 전·취소 전) */
   canEdit: boolean;
+  /**
+   * 보조 후기 버튼(모임장: 끝난 모임에서 게임 별점을 남길 수 있을 때). 게스트는 kind 'review'의 Primary로 보여 준다.
+   * label: '후기 남기기' | '후기 수정'
+   */
+  review: { label: string } | null;
 }
 
 export interface DetailCtaInput {
@@ -47,6 +54,17 @@ export interface DetailCtaInput {
   participation: MyParticipation | null;
   user: SessionUser | null;
   now: Date;
+  /** 끝난 모임의 내 후기 상태(getMyMeetingReview). 없으면(비로그인·불러오기 실패·종료 전) 후기 안내를 하지 않는다 */
+  review?: MyReviewState | null;
+}
+
+function reviewLabel(review: MyReviewState): string {
+  return review.review ? '후기 수정' : '후기 남기기';
+}
+
+/** 모임장이 후기로 남길 수 있는 것이 있는지(모임장은 칭찬 태그가 없으므로 게임이 연결된 모임만) */
+function hostCanReview(review: MyReviewState | null | undefined): review is MyReviewState {
+  return Boolean(review && review.eligibility.canReview && review.isHost && review.meetingHasGame);
 }
 
 const HOST_NOTE: Record<MeetingPhase, string> = {
@@ -63,7 +81,7 @@ function make(
   phase: MeetingPhase,
   label: string,
   display: DetailCta['display'],
-  options: Partial<Pick<DetailCta, 'action' | 'note' | 'canCancel' | 'canEdit'>> = {},
+  options: Partial<Pick<DetailCta, 'action' | 'note' | 'canCancel' | 'canEdit' | 'review'>> = {},
 ): DetailCta {
   return {
     kind,
@@ -74,6 +92,7 @@ function make(
     note: options.note ?? null,
     canCancel: options.canCancel ?? false,
     canEdit: options.canEdit ?? false,
+    review: options.review ?? null,
   };
 }
 
@@ -90,7 +109,7 @@ function closedCta(phase: MeetingPhase, meeting: Meeting): DetailCta | null {
   return null;
 }
 
-export function getDetailCta({ mode, meeting, participation, user, now }: DetailCtaInput): DetailCta {
+export function getDetailCta({ mode, meeting, participation, user, now, review }: DetailCtaInput): DetailCta {
   const phase = getMeetingPhase(meeting, now);
 
   if (mode === 'unconfigured') {
@@ -100,10 +119,12 @@ export function getDetailCta({ mode, meeting, participation, user, now }: Detail
   }
 
   if (user && meeting.hostId === user.id) {
+    const reviewable = phase === 'finished' && hostCanReview(review);
     return make('host', phase, '참가자 관리', 'button', {
       action: 'manage',
-      note: HOST_NOTE[phase],
+      note: reviewable ? `${HOST_NOTE[phase]} 게임 별점은 ${formatReviewDeadline(review.eligibility.deadline)}` : HOST_NOTE[phase],
       canEdit: phase === 'open' || phase === 'full' || phase === 'closed',
+      review: reviewable ? { label: reviewLabel(review) } : null,
     });
   }
 
@@ -114,6 +135,23 @@ export function getDetailCta({ mode, meeting, participation, user, now }: Detail
   }
   const status = participation?.role === 'guest' ? participation.status : null;
   if (phase === 'finished') {
+    // 후기: 자격이 있으면 Primary '후기 남기기/수정'(+ 마감일), 참가했지만 자격이 없으면 짧은 이유만(버튼 없음)
+    if (review && status === 'confirmed') {
+      if (review.eligibility.canReview) {
+        return make('review', phase, reviewLabel(review), 'button', {
+          action: 'review',
+          note: formatReviewDeadline(review.eligibility.deadline),
+        });
+      }
+      const reason = review.eligibility.reason;
+      const note =
+        review.review && reason === 'window_closed'
+          ? '후기를 남겼어요. 작성 기간이 지나 더 고칠 수 없어요.'
+          : reason && reason !== 'not_participant'
+            ? REVIEW_INELIGIBLE_MESSAGE[reason]
+            : '참가가 확정됐던 모임이에요.';
+      return make('finished', phase, '종료된 모임', 'disabled', { note });
+    }
     return make('finished', phase, '종료된 모임', 'disabled', {
       note: status === 'confirmed' ? '참가가 확정됐던 모임이에요.' : null,
     });

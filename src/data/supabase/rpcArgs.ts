@@ -11,10 +11,14 @@ import { DataAdapterError, normalizePageRequest } from '../adapter';
 import type {
   AdminMeetingQuery,
   AdminReportQuery,
+  AdminReviewQuery,
+  GameFilters,
+  GameInput,
   MeetingFilters,
   MeetingInput,
   PageRequest,
   ProfileUpdate,
+  ReviewInput,
   VenueFilters,
   VenueInput,
 } from '../types';
@@ -137,5 +141,55 @@ export function toVenueRow(input: VenueInput): Record<string, unknown> {
     description: input.description,
     is_public: input.isPublic,
     info_verified_at: input.infoVerifiedAt === null ? null : toOffsetIso(input.infoVerifiedAt, 'info_verified_at'),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 게임·후기 (마이그레이션 10)                                           */
+/* ------------------------------------------------------------------ */
+
+/** list_public_games 인자. 빈 값·모르는 카테고리는 보내지 않는다 */
+export function toListGamesArgs(filters: GameFilters): Record<string, unknown> {
+  const args: Record<string, unknown> = {};
+  const q = normalizeQuery(filters.q);
+  if (q) args.p_q = q;
+  if (filters.category && isCategoryId(filters.category)) args.p_category = filters.category;
+  return args;
+}
+
+/** list_game_reviews 인자(limit 1~50 보정) */
+export function toGameReviewArgs(gameId: string, page: PageRequest): Record<string, unknown> {
+  const { limit, offset } = normalizePageRequest(page);
+  return { p_game_id: gameId, p_limit: limit, p_offset: offset };
+}
+
+/** upsert_meeting_review의 p(jsonb, snake_case). 항상 다섯 키를 모두 보낸다 */
+export function toReviewPayload(input: ReviewInput): Record<string, unknown> {
+  return {
+    game_rating: input.gameRating,
+    difficulty: input.difficulty,
+    comment: input.comment,
+    has_spoiler: input.hasSpoiler,
+    host_tags: [...input.hostTags],
+  };
+}
+
+/** admin_list_reviews 인자 */
+export function toAdminReviewArgs(query: AdminReviewQuery, page: PageRequest): Record<string, unknown> {
+  const { limit, offset } = normalizePageRequest(page);
+  return { p_hidden_only: query.hiddenOnly === true, p_limit: limit, p_offset: offset };
+}
+
+/** games insert/update 행(snake_case 컬럼, 전체 필드). id·created_at은 보내지 않는다(트리거가 유지) */
+export function toGameRow(input: GameInput): Record<string, unknown> {
+  return {
+    name: input.name,
+    category_id: input.categoryId,
+    min_players: input.minPlayers,
+    max_players: input.maxPlayers,
+    play_minutes: input.playMinutes,
+    is_story: input.isStory,
+    description: input.description,
+    is_active: input.isActive,
   };
 }

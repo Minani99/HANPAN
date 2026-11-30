@@ -1,8 +1,10 @@
 import { useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { AdminCategoriesTab } from '../components/admin/AdminCategoriesTab';
+import { AdminGamesTab } from '../components/admin/AdminGamesTab';
 import { AdminMeetingsTab } from '../components/admin/AdminMeetingsTab';
 import { AdminReportsTab } from '../components/admin/AdminReportsTab';
+import { AdminReviewsTab } from '../components/admin/AdminReviewsTab';
 import { AdminUsersTab } from '../components/admin/AdminUsersTab';
 import { AdminVenuesTab } from '../components/admin/AdminVenuesTab';
 import { PageContainer } from '../components/layout/PageContainer';
@@ -12,13 +14,15 @@ import { ButtonLink } from '../components/ui/Button';
 import { Tabs, tabId, tabPanelId, type TabItem } from '../components/ui/Tabs';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
-export type AdminTab = 'reports' | 'meetings' | 'users' | 'venues' | 'categories';
+export type AdminTab = 'reports' | 'meetings' | 'reviews' | 'users' | 'venues' | 'games' | 'categories';
 
 const TABS: readonly TabItem<AdminTab>[] = [
   { value: 'reports', label: '신고' },
   { value: 'meetings', label: '모임' },
+  { value: 'reviews', label: '후기' },
   { value: 'users', label: '사용자' },
   { value: 'venues', label: '공간' },
+  { value: 'games', label: '게임' },
   { value: 'categories', label: '카테고리' },
 ];
 
@@ -75,8 +79,10 @@ export function AdminPage() {
       >
         {tab === 'reports' ? <AdminReportsTab /> : null}
         {tab === 'meetings' ? <AdminMeetingsTab /> : null}
+        {tab === 'reviews' ? <AdminReviewsTab /> : null}
         {tab === 'users' ? <AdminUsersTab /> : null}
         {tab === 'venues' ? <AdminVenuesTab /> : null}
+        {tab === 'games' ? <AdminGamesTab /> : null}
         {tab === 'categories' ? <AdminCategoriesTab /> : null}
       </div>
     </PageContainer>

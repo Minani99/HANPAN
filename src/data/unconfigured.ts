@@ -93,5 +93,39 @@ export function createUnconfiguredAdapter(): DataAdapter {
       return [];
     },
     adminSetCategoryActive: unconfigured,
+    // 게임·후기: 조회는 없음/빈 결과, 쓰기는 SERVICE_UNCONFIGURED
+    async getGame() {
+      return null;
+    },
+    async listGames() {
+      return [];
+    },
+    async listGameReviews() {
+      return { items: [], total: 0 };
+    },
+    async getHostPraise() {
+      return { total: 0, tags: [] };
+    },
+    async hasPlayedGame() {
+      return false;
+    },
+    async getMyMeetingReview() {
+      return null;
+    },
+    saveMeetingReview: unconfigured,
+    deleteMyMeetingReview: unconfigured,
+    async listMyReviewedMeetingIds() {
+      return [];
+    },
+    submitReviewReport: unconfigured,
+    async adminListReviews() {
+      return { items: [], total: 0 };
+    },
+    adminSetReviewHidden: unconfigured,
+    async adminListGames() {
+      return [];
+    },
+    adminSaveGame: unconfigured,
+    adminSetGameActive: unconfigured,
   };
 }

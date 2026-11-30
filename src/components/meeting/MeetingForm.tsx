@@ -1,7 +1,8 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import type { MeetingInput, Venue } from '../../data/types';
+import type { Game, MeetingInput, Venue } from '../../data/types';
 import { CATEGORIES } from '../../domain/categories';
+import { STORY_GAME_BADGE, formatPlayTime, formatPlayers } from '../../domain/games';
 import { getErrorMessage } from '../../domain/errorMessages';
 import { MEETING_LIMITS as L, charLength } from '../../domain/limits';
 import {
@@ -51,6 +52,14 @@ const APPROVAL_OPTIONS: readonly ChoiceOption<ApprovalMode>[] = [
 const DURATION_OPTIONS = durationOptions();
 const PARTICIPANT_OPTIONS = participantOptions();
 
+/** 게임 선택 칸의 '목록에 없어요 — 직접 입력' 값 */
+export const CUSTOM_GAME_OPTION = '__custom__';
+
+/** 게임 선택 칸 도움말: 인원·시간·스토리형 */
+function gameHint(game: Game): string {
+  return [formatPlayers(game), formatPlayTime(game), game.isStory ? STORY_GAME_BADGE : null].filter(Boolean).join(' · ');
+}
+
 export interface MeetingFormProps {
   mode: 'create' | 'edit';
   initialValues: MeetingFormValues;
@@ -66,6 +75,11 @@ export interface MeetingFormProps {
   venuesUnavailable?: boolean;
   /** 활성 카테고리(listCategories). 비활성 카테고리는 새로 고를 수 없다(기존 값은 유지). 없으면 전체 */
   activeCategoryIds?: ReadonlySet<string>;
+  /**
+   * 활성 게임(listGames). 고른 장르의 게임만 선택지로 보여 준다. 그 장르에 게임이 없으면(또는 목록을 못 불러오면)
+   * 게임명 직접 입력 칸만 보인다.
+   */
+  games?: readonly Game[];
   /** 서버 요청. 실패하면 throw → 필드/폼 오류로 보여준다 */
   onSubmit: (input: MeetingInput) => Promise<void>;
   /** 취소 링크 경로 */
@@ -105,6 +119,7 @@ export function MeetingForm({
   venues = [],
   venuesUnavailable = false,
   activeCategoryIds,
+  games = [],
   onSubmit,
   cancelTo,
   intro,
@@ -115,6 +130,13 @@ export function MeetingForm({
     mode === 'edit' && initialValues.venueId && initialValues.regionCode
       ? { venueId: initialValues.venueId, regionCode: initialValues.regionCode }
       : undefined;
+  // 수정: 원래 연결된 게임(공개 목록에 없으면 비활성으로 바뀐 게임 — 그대로 두는 것은 서버도 허용)
+  const originalGame =
+    mode === 'edit' && initialValues.gameId && initialValues.linkedGame && initialValues.categoryId
+      ? { id: initialValues.gameId, name: initialValues.linkedGame.name, categoryId: initialValues.categoryId }
+      : undefined;
+  // '직접 입력'을 고른 상태(게임명 칸 표시). 처음부터 직접 입력 이름이 있으면 그 상태로 시작한다
+  const [gameCustom, setGameCustom] = useState(() => initialValues.gameId === null && initialValues.gameName.trim() !== '');
   const categoryOptions = activeCategoryIds
     ? CATEGORY_OPTIONS.filter((option) => activeCategoryIds.has(option.value) || option.value === initialValues.categoryId)
     : CATEGORY_OPTIONS;
@@ -190,6 +212,36 @@ export function MeetingForm({
     }
   };
 
+  /** 장르를 바꾸면 그 장르가 아닌 게임 선택은 풀어 준다(서버 규칙: 게임 카테고리 = 모임 카테고리) */
+  const changeCategory = (categoryId: MeetingFormValues['categoryId']) => {
+    set('categoryId', categoryId);
+    setValues((prev) => {
+      if (!prev.gameId) return prev;
+      const game = games.find((item) => item.id === prev.gameId);
+      const keepsOriginal = originalGame?.id === prev.gameId && originalGame.categoryId === categoryId;
+      if ((game && game.categoryId === categoryId) || keepsOriginal) return prev;
+      return { ...prev, gameId: null };
+    });
+    setErrors((prev) => {
+      if (!prev.gameId) return prev;
+      const next = { ...prev };
+      delete next.gameId;
+      return next;
+    });
+  };
+
+  /** 게임 선택: '' 미정 / 게임 id / 직접 입력 */
+  const changeGame = (value: string) => {
+    if (value === CUSTOM_GAME_OPTION) {
+      setGameCustom(true);
+      set('gameId', null);
+      return;
+    }
+    setGameCustom(false);
+    set('gameId', value === '' ? null : value);
+    set('gameName', '');
+  };
+
   /** 권역을 바꾸면 그 권역에 없는 공간 선택은 풀어 준다(서버 규칙: 공간-권역 일치) */
   const changeRegion = (regionCode: RegionCode | '') => {
     set('regionCode', regionCode);
@@ -212,6 +264,15 @@ export function MeetingForm({
   const showOriginalVenueOption =
     originalVenue !== undefined && !venues.some((venue) => venue.id === originalVenue.venueId) && values.regionCode === originalVenue.regionCode;
   const selectedVenue = venues.find((venue) => venue.id === values.venueId) ?? null;
+
+  const categoryGames = values.categoryId ? games.filter((game) => game.categoryId === values.categoryId) : [];
+  const showOriginalGameOption =
+    originalGame !== undefined && !categoryGames.some((game) => game.id === originalGame.id) && values.categoryId === originalGame.categoryId;
+  // 장르에 등록된 게임이 있거나 이미 게임이 선택돼 있으면 게임 선택 칸, 아니면 직접 입력 칸만
+  const showGameSelect = categoryGames.length > 0 || showOriginalGameOption || values.gameId !== null;
+  const gameSelectValue = values.gameId ?? (gameCustom || values.gameName.trim() !== '' ? CUSTOM_GAME_OPTION : '');
+  const showGameNameField = !showGameSelect || gameSelectValue === CUSTOM_GAME_OPTION;
+  const selectedGame = games.find((game) => game.id === values.gameId) ?? null;
 
   const isHoldem = values.categoryId === HOLDEM_CATEGORY_ID;
   const startMs = startMsFromForm(values.date, values.time);
@@ -236,7 +297,7 @@ export function MeetingForm({
           name="categoryId"
           options={categoryOptions}
           value={values.categoryId}
-          onChange={(value) => set('categoryId', value)}
+          onChange={changeCategory}
           error={errors.categoryId}
           fieldName="categoryId"
           required
@@ -256,17 +317,46 @@ export function MeetingForm({
             />
           </div>
         ) : null}
-        <TextField
-          data-field="gameName"
-          label="게임명 (선택)"
-          value={values.gameName}
-          onChange={(event) => set('gameName', event.target.value)}
-          maxLength={L.gameNameMax}
-          placeholder="예: 아발론, 코드네임"
-          hint={`${counter(values.gameName, L.gameNameMax)} · 정하지 않았다면 비워 두세요.`}
-          error={errors.gameName}
-          autoComplete="off"
-        />
+        {showGameSelect ? (
+          <Select
+            data-field="gameId"
+            label="게임 선택 (선택)"
+            value={gameSelectValue}
+            onChange={(event) => changeGame(event.target.value)}
+            hint={
+              selectedGame
+                ? gameHint(selectedGame)
+                : gameSelectValue === CUSTOM_GAME_OPTION
+                  ? '아래에 게임명을 직접 적어 주세요.'
+                  : '등록된 게임을 고르면 게임 페이지에 후기와 평점이 모여요.'
+            }
+            error={errors.gameId}
+          >
+            <option value="">게임 미정</option>
+            {showOriginalGameOption && originalGame ? (
+              <option value={originalGame.id}>{originalGame.name} (현재 연결된 게임)</option>
+            ) : null}
+            {categoryGames.map((game) => (
+              <option key={game.id} value={game.id}>
+                {game.name}
+              </option>
+            ))}
+            <option value={CUSTOM_GAME_OPTION}>목록에 없어요 — 직접 입력</option>
+          </Select>
+        ) : null}
+        {showGameNameField ? (
+          <TextField
+            data-field="gameName"
+            label="게임명 (선택)"
+            value={values.gameName}
+            onChange={(event) => set('gameName', event.target.value)}
+            maxLength={L.gameNameMax}
+            placeholder="예: 아발론, 코드네임"
+            hint={`${counter(values.gameName, L.gameNameMax)} · 정하지 않았다면 비워 두세요.`}
+            error={errors.gameName}
+            autoComplete="off"
+          />
+        ) : null}
         <TextField
           data-field="title"
           label="모임 제목"

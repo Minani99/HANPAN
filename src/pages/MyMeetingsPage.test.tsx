@@ -47,7 +47,33 @@ describe('MyMeetingsPage', () => {
     const badges = screen.getAllByTestId('my-status-badge').map((element) => element.textContent);
     expect(badges.sort()).toEqual(['거절됨', '모임 취소']);
     await user.click(screen.getByRole('button', { name: /^완료/ }));
-    expect(screen.getByText('출석: 참석')).toBeInTheDocument();
+    // 끝난 예시 모임이 여러 개라(후기 확인용, v3) 출석 배지도 여러 개다
+    expect(screen.getAllByText('출석: 참석').length).toBeGreaterThan(0);
+  });
+
+  it('완료 탭: 후기를 쓴 모임은 "후기 작성함", 기간 안이고 아직 안 쓴 모임은 "후기 남기기"(상세로), 결석·기간 지남은 없음', async () => {
+    const user = userEvent.setup();
+    renderPage(DEV_ACCOUNT_IDS.hostA, '/my/meetings?tab=done');
+    await screen.findByTestId('my-meeting-list');
+    const rowOf = (title: string) => {
+      const link = screen.getAllByTestId('meeting-row').find((row) => row.textContent?.includes(title));
+      if (!link) throw new Error(title);
+      return link.closest('li')!;
+    };
+    // 이미 쓴 후기(기간 안·기간 지남 모두)
+    expect(within(rowOf('[예시] 저택의 마지막 밤 시나리오 모임')).getByTestId('my-review-badge')).toHaveTextContent('후기 작성함');
+    expect(within(rowOf('[예시] 카탄 주말 리그 (지난 모임)')).getByTestId('my-review-badge')).toBeInTheDocument();
+    // 아직 안 쓴, 기간 안인 모임: 상세로 가는 링크
+    const pending = rowOf('[예시] 지난 주말 코드네임 번개');
+    expect(within(pending).queryByTestId('my-review-badge')).not.toBeInTheDocument();
+    expect(within(pending).getByTestId('my-review-link')).toHaveAttribute('href', '/meetings/seed-meeting-17');
+    // 결석 처리된 모임: 배지·링크 없음
+    const absent = rowOf('[예시] 아발론 평일 번개 (결석 처리)');
+    expect(within(absent).queryByTestId('my-review-link')).not.toBeInTheDocument();
+    expect(within(absent).queryByTestId('my-review-badge')).not.toBeInTheDocument();
+    // 다른 탭(예정)에는 후기 표시가 없다
+    await user.click(screen.getByRole('button', { name: /^예정/ }));
+    expect(screen.queryByTestId('my-review-link')).not.toBeInTheDocument();
   });
 
   it('탭 전환(클릭·화살표 키): 내가 연 모임에는 "참가자 관리" 링크', async () => {

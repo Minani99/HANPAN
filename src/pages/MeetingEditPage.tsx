@@ -82,6 +82,7 @@ export function MeetingEditPage() {
         venues={options.data?.venues ?? []}
         venuesUnavailable={options.data?.venuesUnavailable ?? true}
         activeCategoryIds={options.data?.activeCategoryIds ?? undefined}
+        games={options.data?.games ?? []}
         onSubmit={handleSubmit}
         cancelTo={meetingPath(meeting.id)}
         intro={

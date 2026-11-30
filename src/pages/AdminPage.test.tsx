@@ -45,11 +45,20 @@ describe('AdminPage 접근', () => {
 });
 
 describe('AdminPage 관리자', () => {
-  it('탭 5개(키보드 이동), 기본은 신고 탭(접수 상태)', async () => {
+  it('탭 7개(키보드 이동), 기본은 신고 탭(접수 상태)', async () => {
     const user = userEvent.setup();
     const { router } = renderAdmin(DEV_ACCOUNT_IDS.admin);
     const tablist = await screen.findByRole('tablist', { name: '관리 항목' });
-    expect(within(tablist).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['신고', '모임', '사용자', '공간', '카테고리']);
+    // 마이그레이션 10: 후기·게임 탭 추가
+    expect(within(tablist).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      '신고',
+      '모임',
+      '후기',
+      '사용자',
+      '공간',
+      '게임',
+      '카테고리',
+    ]);
     expect(within(tablist).getByRole('tab', { name: '신고' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByTestId('admin-report-list')).toHaveTextContent('[예시] 칩만 쓰는 비금전 홀덤 친목 모임');
 
@@ -87,6 +96,88 @@ describe('AdminPage 관리자', () => {
     expect(confirm).toBeEnabled();
     await user.click(confirm);
     expect(await screen.findByText('모임을 숨겼어요.')).toBeInTheDocument();
+  });
+
+  it('게임 탭: 비활성 포함 목록, 등록(검증·첫 오류 포커스·이름 중복), 비활성 전환은 확인 대화상자', async () => {
+    const user = userEvent.setup();
+    const { adapter } = renderAdmin(DEV_ACCOUNT_IDS.admin, '/admin?tab=games');
+    const rows = await screen.findAllByTestId('admin-game');
+    expect(rows.some((row) => row.textContent?.includes('[예시] 안개 낀 기차역') && row.textContent.includes('비활성'))).toBe(true);
+    expect(rows.find((row) => row.textContent?.includes('[예시] 저택의 마지막 밤'))).toHaveTextContent('스토리형 · 한 번만 플레이');
+
+    await user.click(screen.getByRole('button', { name: '새 게임 등록' }));
+    const editor = screen.getByTestId('game-editor');
+    await user.click(within(editor).getByTestId('game-save'));
+    expect(within(editor).getByLabelText('게임 이름')).toHaveFocus();
+    expect(within(editor).getByLabelText('게임 이름')).toHaveAccessibleDescription(expect.stringContaining('게임 이름을 1~60자로 적어 주세요.'));
+
+    await user.type(within(editor).getByLabelText('게임 이름'), '코드네임');
+    await user.selectOptions(within(editor).getByLabelText('게임 장르'), 'party');
+    await user.click(within(editor).getByTestId('game-save'));
+    expect(await within(editor).findByText('같은 이름의 게임이 이미 있어요.')).toBeInTheDocument();
+
+    await user.clear(within(editor).getByLabelText('게임 이름'));
+    await user.type(within(editor).getByLabelText('게임 이름'), '  [[테스트] 새 시나리오  ');
+    await user.selectOptions(within(editor).getByLabelText('게임 장르'), 'murder_mystery');
+    await user.type(within(editor).getByLabelText('최소 인원 (선택)'), '6');
+    await user.type(within(editor).getByLabelText('최대 인원 (선택)'), '4');
+    await user.click(within(editor).getByTestId('game-save'));
+    expect(within(editor).getByLabelText('최소 인원 (선택)')).toHaveFocus();
+    await user.clear(within(editor).getByLabelText('최대 인원 (선택)'));
+    await user.type(within(editor).getByLabelText('최대 인원 (선택)'), '7');
+    await user.click(within(editor).getByLabelText(/스토리형/));
+    await user.click(within(editor).getByTestId('game-save'));
+    expect(await screen.findByText('게임을 등록했어요.')).toBeInTheDocument();
+    const mock = adapter as ReturnType<typeof createMockAdapter>;
+    expect(mock.snapshot().games.find((game) => game.name === '[테스트] 새 시나리오')).toMatchObject({
+      categoryId: 'murder_mystery',
+      minPlayers: 6,
+      maxPlayers: 7,
+      isStory: true,
+      isActive: true,
+    });
+
+    const codenames = (await screen.findAllByTestId('admin-game')).find((row) => row.textContent?.includes('코드네임'))!;
+    await user.click(within(codenames).getByRole('button', { name: '코드네임 비활성으로 전환' }));
+    const dialog = screen.getByRole('dialog', { name: '비활성으로 바꿀까요?' });
+    await user.click(within(dialog).getByRole('button', { name: '비활성으로 전환' }));
+    expect(await screen.findByText('게임을 비활성으로 바꿨어요.')).toBeInTheDocument();
+    expect(mock.snapshot().games.find((game) => game.id === 'seed-game-01')?.isActive).toBe(false);
+  });
+
+  it('후기 탭: 전체/숨김만, 숨김은 사유 필수(확인 대화상자) → 숨김만 목록에 나오고 해제할 수 있다', async () => {
+    const user = userEvent.setup();
+    const { adapter } = renderAdmin(DEV_ACCOUNT_IDS.admin, '/admin?tab=reviews');
+    const rows = await screen.findAllByTestId('admin-review');
+    const spoiler = rows.find((row) => row.textContent?.includes('마지막 장면에서 범인이'));
+    if (!spoiler) throw new Error('스포일러 후기 행 없음');
+    expect(spoiler).toHaveTextContent('[예시] 저택의 마지막 밤');
+    expect(spoiler).toHaveTextContent('[예시] 저택의 마지막 밤 시나리오 모임');
+    expect(spoiler).toHaveTextContent('작성자 예시사용자A');
+    expect(spoiler).toHaveTextContent('칭찬: 분위기를 잘 이끌어요 · 또 같이 하고 싶어요');
+    expect(within(spoiler).getByRole('img', { name: '별점 5점' })).toBeInTheDocument();
+
+    await user.click(within(spoiler).getByRole('button', { name: '숨기기' }));
+    const dialog = screen.getByRole('dialog', { name: '이 후기를 숨길까요?' });
+    const confirm = within(dialog).getByRole('button', { name: '숨기기' });
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('숨김 사유 (필수)'), '스포일러 표시 확인 필요');
+    await user.click(confirm);
+    expect(await screen.findByText('후기를 숨겼어요.')).toBeInTheDocument();
+    const mock = adapter as ReturnType<typeof createMockAdapter>;
+    expect(mock.snapshot().reviews.find((review) => review.id === 'seed-review-04')).toMatchObject({
+      isHidden: true,
+      hiddenReason: '스포일러 표시 확인 필요',
+      hiddenBy: DEV_ACCOUNT_IDS.admin,
+    });
+
+    await user.click(screen.getByRole('button', { name: '숨김만' }));
+    const hidden = await screen.findAllByTestId('admin-review');
+    expect(hidden).toHaveLength(1);
+    expect(hidden[0]).toHaveTextContent('숨김 사유: 스포일러 표시 확인 필요');
+    await user.click(within(hidden[0]!).getByRole('button', { name: '숨김 해제' }));
+    await user.click(within(screen.getByRole('dialog', { name: '숨김을 해제할까요?' })).getByRole('button', { name: '숨김 해제' }));
+    expect(await screen.findByText('숨긴 후기가 없어요.')).toBeInTheDocument();
   });
 
   it('사용자 탭: 본인은 바꿀 수 없고, 제한은 영구 제재가 아니라는 안내', async () => {

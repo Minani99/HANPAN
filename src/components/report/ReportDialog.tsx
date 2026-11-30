@@ -20,7 +20,11 @@ import { Textarea } from '../ui/Textarea';
 import { useToast } from '../ui/Toast';
 
 export interface ReportTarget {
-  type: ReportTargetType;
+  /**
+   * 'review': 후기 작성자 신고(게임 페이지). 공개 화면에는 작성자 id가 없으므로 후기 id로 접수한다
+   * (submitReviewReport — 서버가 작성자 user 신고로 접수하고 어떤 후기인지 남긴다)
+   */
+  type: ReportTargetType | 'review';
   id: string;
   /** 선택지 문구(예: '이 모임', '모임장 예시모임장A') */
   label: string;
@@ -80,12 +84,15 @@ function ReportDialogBody({ open, onClose, targets, onSubmitted }: ReportDialogP
     setErrors({});
     setBusy(true);
     try {
-      const reportId = await adapter.submitReport({
-        targetType: target.type,
-        targetId: target.id,
-        reason: result.reason,
-        body: result.body,
-      });
+      const reportId =
+        target.type === 'review'
+          ? await adapter.submitReviewReport({ reviewId: target.id, reason: result.reason, body: result.body })
+          : await adapter.submitReport({
+              targetType: target.type,
+              targetId: target.id,
+              reason: result.reason,
+              body: result.body,
+            });
       toast.show(REPORT_SUCCESS_MESSAGE, { tone: 'success' });
       onSubmitted?.(reportId);
       onClose();

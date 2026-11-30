@@ -125,7 +125,7 @@ test.describe('mock 빌드(--mode e2e)', () => {
     expect(watch.violations.some((v) => v.includes('style-src'))).toBe(true);
   });
 
-  test('비로그인: 홈·탐색 필터·지역 선택·상세·공간 목록/상세·정책·로그인·404 @mock', async ({ page }) => {
+  test('비로그인: 홈·탐색 필터·지역 선택·상세·공간 목록/상세·게임 페이지·정책·로그인·404 @mock', async ({ page }) => {
     const watch = await watchCsp(page);
     await visit(page, '/');
     await expect(page.getByTestId('meeting-row').first()).toBeVisible();
@@ -143,6 +143,13 @@ test.describe('mock 빌드(--mode e2e)', () => {
     await visit(page, '/venues');
     await expect(page.getByTestId('venue-row').first()).toBeVisible();
     await visit(page, '/venues/seed-venue-01');
+    // 게임 페이지: 난이도 막대 폭은 React style prop(CSSOM)이라 style-src에 막히지 않아야 한다. 스포일러 펼침까지
+    await visit(page, '/games/seed-game-06');
+    await expect(page.getByTestId('game-difficulty')).toBeVisible();
+    await page.getByTestId('game-review-spoiler').getByRole('button', { name: '보기' }).click();
+    await expect(page.getByTestId('game-review-comment').first()).toBeVisible();
+    await visit(page, '/games/seed-game-08');
+    await expect(page.getByRole('heading', { level: 1, name: '게임을 찾을 수 없어요.' })).toBeVisible();
     for (const slug of ['terms', 'privacy', 'operations']) await visit(page, `/policies/${slug}`);
     await visit(page, '/login');
     await expect(page.getByTestId('dev-account').first()).toBeVisible();
@@ -187,13 +194,13 @@ test.describe('mock 빌드(--mode e2e)', () => {
     expectClean(watch);
   });
 
-  test('관리자: 탭 5개(마우스·화살표 키)·공간 등록 폼 검증 @mock', async ({ page }) => {
+  test('관리자: 탭 7개(마우스·화살표 키)·공간 등록 폼 검증 @mock', async ({ page }) => {
     const watch = await watchCsp(page);
     await visit(page, '/login');
     await loginAs(page, '예시관리계정');
     await visit(page, '/admin');
     await expect(page.getByTestId('admin-report').first()).toBeVisible();
-    for (const tab of ['모임', '사용자', '공간', '카테고리', '신고']) {
+    for (const tab of ['모임', '후기', '사용자', '공간', '게임', '카테고리', '신고']) {
       await page.getByRole('tab', { name: tab }).click();
       await expect(page.getByRole('tabpanel').getByRole('list').first()).toBeVisible();
     }
@@ -229,6 +236,7 @@ test.describe('운영 빌드 + 가짜 Supabase env', () => {
       let body: unknown = [];
       if (url.pathname.endsWith('/rpc/list_public_meetings')) body = { items: [], total: 0 };
       if (url.pathname.endsWith('/rpc/get_meeting')) body = null;
+      if (url.pathname.endsWith('/rpc/get_game')) body = null;
       return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
     });
 
@@ -239,6 +247,8 @@ test.describe('운영 빌드 + 가짜 Supabase env', () => {
 
     await visit(page, '/venues', FAKE_SUPABASE_ORIGIN);
     await visit(page, '/meetings/00000000-0000-4000-8000-000000000000', FAKE_SUPABASE_ORIGIN);
+    await visit(page, '/games/00000000-0000-4000-8000-000000000000', FAKE_SUPABASE_ORIGIN);
+    await expect(page.getByRole('heading', { level: 1, name: '게임을 찾을 수 없어요.' })).toBeVisible();
     await visit(page, '/policies/privacy', FAKE_SUPABASE_ORIGIN);
     await visit(page, '/login', FAKE_SUPABASE_ORIGIN);
     expectClean(watch);

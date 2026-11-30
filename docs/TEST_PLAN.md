@@ -1,6 +1,6 @@
 # 테스트 계획
 
-상태: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 배포 사이트 수동 확인 §4.2, GitHub Actions CI 첫 실행 결과 §11). 이전: 개발용 Supabase 첫 수동 확인 반영 (2026-11-26 — 실서버 수동 확인 기록 §4.2, `.env.local`이 단위 테스트에 주는 영향 §1). 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
+상태: 모임 후기·평점 반영 (2026-11-30 — DB `reviews.test.ts`·`adapter-contract-reviews.test.ts`, E2E `reviews.spec.ts`, 결과 §12). 이전: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 배포 사이트 수동 확인 §4.2, GitHub Actions CI 첫 실행 결과 §11). 이전: 개발용 Supabase 첫 수동 확인 반영 (2026-11-26 — 실서버 수동 확인 기록 §4.2, `.env.local`이 단위 테스트에 주는 영향 §1). 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
 
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [SECURITY](./SECURITY.md) · [UI_SPEC](./UI_SPEC.md) · [ARCHITECTURE](./ARCHITECTURE.md)
 
@@ -99,6 +99,7 @@
 | RLS·GRANT 실환경 재확인 | 개발용 프로젝트 | anon 키로 PostgREST 직접 호출(수정·삭제·관리자 데이터 조회 시도) | **일부 통과**(SQL Editor): RLS 없는 테이블 0개, `has_table_privilege('anon','public.meetings','INSERT')` false. PostgREST 직접 호출은 미확인 |
 | CSP·보안 헤더 | Cloudflare Pages 프리뷰 | 빌드 결과 + 생성 헤더로는 확인함(`npm run test:csp`). 실제 Pages 응답 헤더·SPA 딥링크·콘솔 CSP 위반은 [DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인) | **대부분 통과**(2026-11-26 Pages 배포, §4.2): 보안 헤더 7종·CSP connect-src·`/assets/*` 캐시·SPA 딥링크, 홈·로그인 왕복·내 모임 콘솔 CSP 위반 0건. 상세·만들기·관리자 화면 콘솔, SUIT 글꼴, 빌드 로그 Node 버전은 미확인 |
 | 실기기 Safari | iPhone 등 | 안전 영역, 하단 고정 요소, 입력 확대 | 미실행 |
+| 후기·평점(마이그레이션 10) | 개발 프로젝트에 마이그레이션 10 적용, 두 번째 계정, 끝난 실제 모임 | [DEPLOYMENT §3.2.1](./DEPLOYMENT.md#321-새-마이그레이션-적용--push자동-배포-순서-마이그레이션-10-2026-11-30) 확인 SQL → publishable 키로 `meeting_reviews` 직접 조회 거부·공개 RPC 응답에 작성자 id 없음 → 끝난 모임에 두 계정으로 후기 → 게임 페이지·칭찬 → 관리자 숨김 → `REVIEW_NOT_ELIGIBLE` 오류의 `details` | 미실행(마이그레이션 10 미적용 — 2026-11-30) |
 
 ### 4.1 동시 신청 경쟁 테스트 실행 절차 (개발용 Supabase)
 
@@ -194,8 +195,10 @@
 | `participation.test.ts` | 28 | 신청 결정(auto/manual × 자리 × 대기), **1자리 남은 모임 순차 신청 → 1명 confirmed·나머지 waitlisted / MEETING_FULL**, pending은 자리 미점유·승인 시 재검사, 중복 `ALREADY_APPLIED`(3상태), 직접 insert 거부·unique, `OWN_MEETING`·`MEETING_CANCELLED`·`MEETING_NOT_OPEN`·`MEETING_STARTED`(진행 중·과거)·`NOT_FOUND`(숨김·없음)·`APPLICATION_REJECTED`·재신청 행 재사용·restricted·온보딩 전·메시지 길이 / **함수 정의의 모임 행 `for update`와 잠금 순서**, **check 제약이 초과 확정 거부** / 본인 취소: 카운트 감소·**대기자 자동 승격 없음**·거부 조건·restricted 허용 / 승인·거절 상태 전이·시작 후·취소·restricted / 출석 기간 전·중·7일 이내·이후, 대상 상태, 권한 / get_my_participation·list_meeting_participants·list_my_meetings 모양 / **여러 동작 후 카운트 불변식** |
 | `profile-account.test.ts` | 14 | 온보딩 필수 조건·동의 시각 1회 기록, sub 없는 authenticated → `AUTH_REQUIRED`, 닉네임 형식·예약어(포함 금지: `관리자김` 거부 / 완전 일치 금지: `한판` 거부·`한판승부` 허용, 프론트 `isReservedNickname`과 결과 비교)·중복(대소문자 무시)·audit, 관심 장르·권역·소개, restricted / 탈퇴 요청: 상태·비식별화·미래 신청 취소·주최 모임 취소·지난 기록 유지·"탈퇴한 사용자" 표시·audit·불변식, 멱등·이후 쓰기 RPC `ACCOUNT_DELETION_REQUESTED`, 탈퇴자 여러 명 같은 표시명·옛 닉네임 재사용 |
 | `reports-admin.test.ts` | 12 | 신고 접수·본인 신고만 조회, 자기 신고, 대상 없음·숨김, 미처리 중복·처리 후 재신고, reason=other 본문, 24시간 11번째, restricted 허용·온보딩 전·탈퇴 요청 거부, 대상 삭제 시 기록 유지 / admin_list_reports 전체 컬럼·필터·페이지, admin_update_report 처리자·audit, 숨김 사유 필수·노출 변화·해제, 이용 제한 효과·모임 자동 취소 없음·거부 조건·audit note, 사용자 검색(이스케이프·id·최근 신고 수) |
+| `reviews.test.ts` | 31 | 마이그레이션 10: 후기 테이블 RLS·직접 접근 42501(신고자의 `target_review_id` 컬럼 포함), check 제약 13종·unique, 칭찬 태그 허용 목록 = 프론트 `HOST_PRAISE_TAGS`, 자격 매트릭스(확정·출석 unknown 가능·모임장 별점 / 비참가·pending·waitlisted·rejected·cancelled → not_participant / absent / 진행 중·시작 전 → not_ended / 15일 → window_closed·13일 가능 / 취소(게스트 meeting_cancelled 포함) → cancelled / 숨김 → hidden·무관한 사람 NOT_FOUND / restricted·deletion_requested가 모임 검사보다 먼저 / anon 42501), 입력 검증(별점 0·6·3.5·문자열, 난이도, 201자, 스포일러 타입, 태그 허용 목록·중복·타입, 별점 필수, empty, input) + 경계값(200자·태그 6개·공백 한 줄 평 null·한 줄 평 없는 스포일러 false), 모임장 자기 칭찬·탈퇴한 모임장 칭찬 거부, 게임 없는 모임의 게임 필드, 수정 경로(id·created_at 유지·audit fields만·내용 미기록), 삭제(기간·NOT_FOUND·이용 제한 허용·window_closed·탈퇴 요청), `get_my_meeting_review` 모양·마감 = 종료+14일·계정 사유 먼저, `list_my_review_meeting_ids`, 집계(평균 소수 1자리·개수·난이도, 한 줄 평 있는 후기만 목록·페이지·보정), 숨김 후기·숨긴 모임 제외 후 복구, 모임장 칭찬(많은 순 → 허용 목록 순, 자기 행 제외), 비활성·없는 게임·이름·카테고리 필터·이스케이프, 공개 출력 키 목록·사용자 id·hidden 미포함, `has_played_game`(결석·취소·종료 전·다른 게임·anon), 관리자 RPC `NOT_ADMIN`(일반·이용 제한·탈퇴 요청 관리자)·anon 42501, 후기 숨김(사유 필수·200자·hidden null·NOT_FOUND·audit·작성자에게 사유)·비활성 포함 게임 목록, 후기 신고(user 신고 + target_review_id·관리자 목록 reviewId·reviewComment·중복·자기·본문·없음·한 줄 평 없음·숨김·후기 삭제 후 set null·하루 10건 공유), games 트리거(공백 제거·설명 null → ''·id·created_at 유지·감사 meta 필드 이름만·공백만 다른 수정 미기록·일반 사용자 거부·23514·23505), 모임 게임 검증(비활성·카테고리 불일치·동시 지정, 수정 시 둘 다 그대로면 통과·카테고리 변경 시 재검사), 교체한 두 함수 = 원본 + 표시 줄 |
+| `adapter-contract-reviews.test.ts` | 1 | §6 — 같은 시나리오(사용자 9·게임 3·모임 6)를 실제 SQL과 mock에서 실행해 기록 전체가 같은지(새 어댑터 메서드 15개) |
 | `seed.test.ts` | 3 | seed.sql 첫 줄 주석·마커, 마이그레이션 위 적용·두 번 실행 멱등·카운트 불변식, 예시 데이터 `[예시]` 표시 |
-| `bundle.test.ts` | 1 | `scripts/bundle-migrations.mjs` 출력: 파일명 순서, seed 미포함, 빈 DB(스텁)에 한 번에 적용 후 기준 데이터·예약어 함수 동작 |
+| `bundle.test.ts` | 4 | `scripts/bundle-migrations.mjs` 출력: 파일명 순서, seed 미포함, 빈 DB(스텁)에 한 번에 적용 후 기준 데이터·예약어 함수·후기 테이블 / `--after 20261124000900`: 그 뒤 파일만·begin … commit·마이그레이션 1~9를 적용한 DB에 한 번에 적용 / 새 마이그레이션들을 명시적 한 트랜잭션으로 이어 적용 / 인자 검증(형식·이후 파일 없음) |
 | `venues-admin.test.ts` | 21 | Phase 4 마이그레이션: 공개 공간 목록(공개만·관리자도·권역 정렬·필터·모르는 값 0건)·응답 모양(실시간 영업 키 없음)·비공개 `get_venue` null(anon·사용자·관리자)·테이블 직접 조회 RLS / `list_public_meetings(p_venue_id)`·기존 9개 인자 호출 호환·오버로드 1개 / 관리자 조회 RPC 4종 `NOT_ADMIN`·anon 42501, `admin_list_meetings`(숨김·취소·종료 포함·검색·이스케이프·숨김만·페이지), `admin_list_report_items`(대상 이름·신고자·메모·상태 필터), 신고 흐름(중복·자기 신고·처리 후 `admin_note` 비노출·재신고)·24시간 11번째 `RATE_LIMITED`, 비공개·비활성 포함 목록 / 공간·카테고리·게임 직접 쓰기: 일반 사용자 insert 42501·update/delete 0행·감사 없음, 관리자 insert 공백 정리·`created_by` 요청자 고정·audit, update 시 `created_by`·`created_at` 유지·`updated_at` 갱신·audit에 필드 이름만(값 없음), 변화 없는 update 미기록, 카테고리·게임 audit, check 제약 23514, 비공개 전환 후 모임 공간 이름 anon null / 예약어 `운영진`(DB = 프론트) / 관리자 모임 취소(진행 중 허용·종료 후 `MEETING_STARTED`/ended·by_admin) |
 | `adapter-contract.test.ts` | 28 | §6 |
 | `account-status.test.ts` | 14 | Phase 5 역할×동작 매트릭스 보강([SECURITY §3.1](./SECURITY.md#31-역할--동작-매트릭스와-근거-테스트-phase-5)): 이용 제한·탈퇴 요청 계정도 공개 목록·상세·내 프로필·내 모임 조회 가능, 이용 제한 모임장의 참가자 목록 조회, 이용 제한 모임장 출석 체크 `ACCOUNT_RESTRICTED`·시작 전 취소 허용, 이용 제한 → 탈퇴 요청 가능, 이용 제한·탈퇴 요청의 관리자 기능 `NOT_ADMIN`, 탈퇴 요청 후 시작 전 주최 모임 자동 취소·진행 중 모임 유지·모임장 RPC 5종(수정·마감·취소·승인·출석) `ACCOUNT_DELETION_REQUESTED`, 관리자 행(일반 규칙으로 생성·신청·신고, 남의 모임 수정·마감·승인·출석 `NOT_HOST`, 관리자 취소 허용), **관리자 계정의 상태(마이그레이션 9)**: 이용 제한·탈퇴 요청 상태 관리자는 관리자 조회·쓰기 RPC `NOT_ADMIN`, 관리자 취소 불가, venues·categories update 0행, 숨김 모임·비공개 공간·신고·감사 로그 조회 0행, `get_my_profile().isAdmin` false, admin_roles 행은 남음 / active로 되돌리면 바로 복구 / 관리자가 아닌 active 계정과 같은 결과(대조) / 관리자는 자기 계정을 이용 제한할 수 없음 |
@@ -226,6 +229,8 @@ Phase 2 스파이크(`@electric-sql/pglite` 0.6.0)에서 확인한 내용. `pgli
 
 ## 6. 어댑터 계약 테스트 (PGlite)
 
+`supabase/tests/adapter-contract-reviews.test.ts`(2026-11-30) — 게임·후기 메서드 15개 전부를 하나의 시나리오로 (1) 실제 Supabase 어댑터 + PGlite, (2) 같은 모양의 MockDb를 쓴 mock 어댑터에서 실행해 결과(정규화한 값, 오류 `code:detail`)를 기록하고 `expect(mock).toEqual(real)`로 비교한다. 실제 SQL 결과를 먼저 단언해 규칙 회귀도 막는다. 범위: 자격 14가지(`getMyMeetingReview`), 저장 24가지(자격·계정·입력 검증·게임 없는 모임·모임장 태그), 수정 경로·내 후기, 내가 쓴 모임 id, 게임·평점 요약·후기 목록(키 목록)·페이지·게임 목록(전체·장르·검색)·칭찬, 플레이 여부, 후기 신고(접수·중복·자기·본문·한 줄 평 없음·비로그인)와 관리자 신고 목록의 reviewComment, 관리자 메서드 6개의 `NOT_ADMIN`(일반·이용 제한)·비로그인 `AUTH_REQUIRED`, 후기 숨김(사유·없음·숨김 후 목록·집계·칭찬·작성자에게 사유·해제), 게임 등록(이름 중복·대소문자·빈 이름·설명 301자·인원 순서·시간 0분)·수정·없는 게임·비활성 전환, 모임 만들기의 게임 연결(장르 불일치·비활성·연결 후 gameName), 삭제(다시·남의·없는 모임·비로그인, 삭제 후 신고의 reviewId null). 가짜 클라이언트는 `table('games')`를 지원하도록 넓혔다.
+
 `supabase/tests/adapter-contract.test.ts` — **실제** `createSupabaseAdapter`(src/data/supabase/adapter.ts)에 가짜 Supabase 클라이언트(`supabase/tests/fake-supabase-client.ts`)를 주입해 어댑터 → 실제 SQL 함수 경로를 검증한다.
 
 가짜 클라이언트가 하는 일(PostgREST 흉내):
@@ -253,7 +258,8 @@ Phase 2 스파이크(`@electric-sql/pglite` 0.6.0)에서 확인한 내용. `pgli
 8. 6개 뷰포트 오버플로·겹침 검사 + 스크린샷.
 9. (Phase 4, `e2e/phase4.spec.ts` 18개) 공간 목록 → 권역·유형 필터(URL·새로고침 유지) → 상세 → 외부 링크 https·`target=_blank`·`rel="noopener noreferrer"` / 모임 상세 장소명 → 공간 상세·예약 링크 / 로그인 사용자 모임 신고 → "신고가 접수됐어요" → 같은 대상 재신고 중복 안내 / 비로그인 신고 → 로그인 → 복귀 / 관리자 dev 계정: 프로필 → 관리자 도구 → 신고 상태·메모 저장 → 모임 숨김 → 탐색 목록에서 사라짐 → 해제 → 다시 보임 / 일반 계정 `/admin` 권한 없음·관리자 메뉴 없음 / 비로그인 `/admin` → 로그인 / 정책 3개 + 초안 배너 + 없는 slug 404 / 320px 공간 찾기 필터 줄 라벨(권역·유형) 보임·칩 높이 42px 이상·라벨과 칩 같은 줄 / 공간 목록·공간 상세·정책 3개·관리자 5개 탭·공간 등록 폼을 6개 뷰포트에서 가로 오버플로 없음.
 10. (Phase 5, `e2e/a11y.spec.ts` 17개) axe 390·1280px × (비로그인 화면 / 로그인 화면 / 관리자 화면) 6개, `region`·`heading-order` 0건 390·1280px 2개(홈 개발용 안내 띠·내 모임 두 탭·공간 등록 폼·이용 제한된 관리자의 계정 상태 안내 띠와 `/admin` 권한 없음), 키보드 7개(건너뛰기 링크 2, 헤더 Tab 순서 1280·390, 지역 선택·신청 대화상자 포커스 트랩·ESC·복귀, 관리자 탭 화살표 키), 글자 200% 390·1280px 2개. 결과는 §3.
-11. (Phase 5, `e2e/csp.spec.ts` 5개 — `npm run test:csp`, 빌드 결과 필요) [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp).
+11. (Phase 5, `e2e/csp.spec.ts` 5개 — `npm run test:csp`, 빌드 결과 필요) [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp). 2026-11-30: 게임 페이지(난이도 막대 style prop·스포일러 펼침·404)와 관리자 탭 7개를 기존 테스트에 추가, 가짜 Supabase 빌드에서 `/games/<id>`(get_game null → 404 안내).
+13. (후기·평점, `e2e/reviews.spec.ts` 8개, 2026-11-30) 예시사용자A: 내 모임 완료 탭 "후기 남기기" 링크 → 끝난 모임 상세(CTA `review`·마감 안내·칭찬 3) → 빈 후기 오류 → 별점 키보드(Space·→) → 난이도·한 줄 평·칭찬 2개 → 저장 토스트 → 칭찬 4·"후기 수정"·새로고침 유지 → 게임 링크 → 게임 페이지에 내 한 줄 평·후기 4개 → 완료 탭 "후기 작성함" / 결석 모임은 이유만 / 스포일러 가림·"보기"(aria-expanded) / 관리자 후기 숨김(사유 필수) → 게임 페이지 목록·후기 수에서 빠짐 → 해제하면 돌아옴 / 비활성 게임 404 / 게임 페이지·관리자 게임·후기 탭 6개 뷰포트 가로 넘침 없음 / 모임 만들기 게임 선택(장르 바꾸면 해제) → 상세 게임 링크·평점 → 게임 페이지 / 스토리형 이미 플레이 안내(A·B). `e2e/a11y.spec.ts`의 axe 대상에 게임 페이지(스포일러 가림·펼침·후기 없음), 내 모임 완료 탭, 끝난 모임 상세, 후기 대화상자(오류 상태 포함), 관리자 후기·게임 탭·게임 등록 폼을 추가. 기존 `meetings.spec.ts` 모임 만들기는 게임 선택 칸에서 "직접 입력"을 고른 뒤 게임명을 쓴다.
 12. (출시 전 마무리, `e2e/timezone.spec.ts` 6개 = 3개 × 브라우저 시간대 America/Los_Angeles·UTC) 브라우저 시간대와 `Intl` 결과가 정말 바뀌었는지 먼저 확인 →
     - KST 자정 직후(UTC 11-27 15:10 = KST 11-28 00:10, 기기 날짜는 11-27): 날짜 칸의 "오늘"이 토 11.28이고 금 11.27 칸이 없음, 날짜 필터 11.28 = 3시간 뒤 모임 1개(KST 03:30), 11.29 = 19:00·20:00 모임 2개(목록 행의 `time[datetime]`이 모두 그 KST 날짜), 목록·상세 시각 글자(`11.29 (일) · 19:00`, `2026년 11월 29일 (일)`, `오후 7:00 ~ 오후 9:30`).
     - KST 자정 직전(UTC 14:58) → `page.clock.fastForward` 5분 → 다시 열기: 오늘이 금 11.27 → 토 11.28로 바뀜, 기기 날짜로는 11-27인 KST 새벽 모임이 11.28 필터에 들어감.
@@ -318,3 +324,19 @@ CI 워크플로·시간대 테스트·mock 관리자 취소 순서 수정 뒤 �
 - E2E 4분 20초는 로컬에서 `CI=true`·`--workers=2`로 잰 3.9분(§10)과 비슷하다.
 - **미확인**: 단계별 개별 테스트 수(단위 438·DB 232·E2E 69·CSP 5·빌드 변형 15/15가 CI에서도 같은지), flaky(재시도 후 통과) 여부, 로그에 찍힌 Node 버전 — 로그를 열어 보려면 로그인이 필요해 확인하지 못했다.
 - `.github/workflows/ci.yml`의 주석(예상 약 20분, actions 버전 "첫 실행 때 확인")은 고치지 않았다(워크플로 파일 변경 없음).
+
+## 12. 결과 (모임 후기·평점, 2026-11-30 실제 실행)
+
+| 명령 | 결과 |
+|---|---|
+| `npm run verify` | 통과 — typecheck·lint 0건, test **58개 파일 494개**(+56: StarRating 9(평균 별 반 칸 5 포함)·ReviewDialog 7·GamePage 8·MeetingFormGame 6·도메인 reviews 6·Supabase reviews 6, 기존 파일에 detailCta +4·MeetingDetailPage +4·AdminPage +2·MyMeetingsPage +1·seed +3), test:db **15개 파일 267개**(+35: reviews 31, adapter-contract-reviews 1, bundle +3), build(+ `_headers`), check:seed, check:dist |
+| `npm run test:tz` | 494개 통과(America/Los_Angeles) |
+| `npm run test:e2e` | **77개 통과**(+8 `reviews.spec.ts`; a11y는 대상 화면만 늘어 개수 그대로) |
+| `npm run test:csp` | 5개 통과, 위반 0건(게임 페이지·관리자 탭 7개 포함) |
+| `npm run check:builds` | 15/15 통과 |
+| `npm run screenshots` | 35장(+6 `docs/screenshots/reviews/`: review-dialog-390, game-390, game-1280, finished-detail-390, admin-games-1280, admin-reviews-1280) |
+| `npm run db:bundle -- --after 20261124000900` | `supabase/.bundle/migrations-after-20261124000900.sql`에 `20261130000100_meeting_reviews.sql` 1개만, begin … commit |
+
+- 기존 테스트에서 바꾼 기대값(동작이 바뀐 곳만): `schema.test.ts`(마이그레이션 10개·테이블·함수 허용 목록), `meetings.test.ts`(게임 연결 테스트가 장르가 같은 게임을 쓰도록 — 장르 불일치는 이제 거부), `seed.test.ts`(예시 모임 상한 16 → 22), `AdminPage.test.tsx`(탭 7개), `MyMeetingsPage.test.tsx`(끝난 모임이 늘어 "출석: 참석" 배지가 여러 개), `adapter.test.ts`(저장 키 v3), `e2e/meetings.spec.ts`(게임 선택 칸에서 직접 입력).
+- 기존 스크린샷 23장이 다시 찍혔다. 이미지 크기가 바뀐 것은 2장뿐이고 이유는 글자다: `phase4/policy-390`(운영정책 §10 후기 운영 기준 추가로 길어짐), `phase5/detail-390-text200`(예시 날짜가 11-29 → 12-04로 바뀌어 글자 200%의 날짜 줄바꿈이 한 줄 줄어 48px 짧아짐). 나머지 21장은 크기가 같고 예시 날짜(오늘 기준 상대값)·로그인 화면의 예시사용자B 설명·관리자 탭 이름·내 모임 완료 개수 같은 글자만 바뀌었다. 탐색 목록·상세(seed-meeting-06·07)·모임 만들기 화면의 배치는 그대로다(06·07은 게임 연결을 하지 않았다).
+- 실제 Supabase에서 확인하지 않은 것: §4 표의 '후기·평점' 행.

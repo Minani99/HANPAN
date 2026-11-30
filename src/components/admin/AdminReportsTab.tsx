@@ -134,10 +134,17 @@ function ReportItem({ report, onSaved }: { report: AdminReport; onSaved: () => v
       <p className="flex flex-wrap items-center gap-2">
         <Badge tone={STATUS_TONE[report.status]}>{REPORT_STATUS_LABEL[report.status]}</Badge>
         <Badge tone="genre">{REPORT_TARGET_LABEL[report.targetType]}</Badge>
+        {report.reviewId ? <Badge tone="status">후기 신고</Badge> : null}
         <span className="text-md font-bold text-ink">{REPORT_REASON_LABEL[report.reason]}</span>
         {report.targetHidden ? <Badge tone="status">숨김 중인 모임</Badge> : null}
       </p>
       <p className="mt-2 text-base leading-relaxed text-text">대상: {target}</p>
+      {report.reviewId ? (
+        <p className="mt-1 text-md leading-relaxed text-text text-wrap-ko" data-testid="admin-report-review">
+          신고된 후기: {report.reviewComment ? `“${report.reviewComment}”` : '(한 줄 평 없음)'}
+          <span className="block text-sm text-muted">숨기려면 &lsquo;후기&rsquo; 탭에서 이 작성자의 후기를 찾아 숨겨 주세요.</span>
+        </p>
+      ) : null}
       <p className="mt-2 text-md leading-relaxed whitespace-pre-wrap text-text text-wrap-ko" data-testid="admin-report-body">
         {report.body ? report.body : <span className="text-muted">상세 내용 없음</span>}
       </p>

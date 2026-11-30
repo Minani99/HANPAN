@@ -1,6 +1,7 @@
 /**
  * mock 저장소의 레코드 형태 (개발 전용).
- * DB 테이블(meetings, meeting_participants, profiles + user_private + admin_roles, venues, reports, categories)을
+ * DB 테이블(meetings, meeting_participants, profiles + user_private + admin_roles, venues, reports, categories,
+ * games, meeting_reviews)을
  * 단순화해 흉내 낸다.
  * 이 파일은 mock 어댑터와 함께 동적 import 된다. 정적 import 금지.
  */
@@ -8,6 +9,7 @@ import type {
   AccountStatus,
   AttendanceStatus,
   CategoryId,
+  HostPraiseTag,
   Meeting,
   ParticipantRole,
   ParticipantStatus,
@@ -15,6 +17,7 @@ import type {
   ReportReason,
   ReportStatus,
   ReportTargetType,
+  ReviewDifficulty,
   Venue,
 } from '../types';
 
@@ -75,6 +78,8 @@ export interface MockReportRecord {
   handledBy: string | null;
   handledAt: string | null;
   createdAt: string;
+  /** 후기 신고면 그 후기 id(마이그레이션 10 reports.target_review_id). 후기를 지우면 null */
+  targetReviewId?: string | null;
 }
 
 /** categories 테이블 흉내(활성 여부만 바뀐다) */
@@ -86,6 +91,40 @@ export interface MockCategoryRecord {
   isActive: boolean;
 }
 
+/** games 테이블 흉내(관리자가 등록, 삭제 대신 비활성) */
+export interface MockGameRecord {
+  id: string;
+  name: string;
+  categoryId: CategoryId;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  playMinutes: number | null;
+  isStory: boolean;
+  description: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+/** meeting_reviews 테이블 흉내(모임 하나·사람 하나에 1개) */
+export interface MockReviewRecord {
+  id: string;
+  meetingId: string;
+  reviewerId: string;
+  /** 작성할 때 모임의 gameId를 복사한다 */
+  gameId: string | null;
+  gameRating: number | null;
+  difficulty: ReviewDifficulty | null;
+  comment: string | null;
+  hasSpoiler: boolean;
+  hostTags: HostPraiseTag[];
+  isHidden: boolean;
+  hiddenReason: string | null;
+  hiddenAt: string | null;
+  hiddenBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface MockDb {
   meetings: MockMeetingRecord[];
   participants: MockParticipantRecord[];
@@ -93,6 +132,9 @@ export interface MockDb {
   venues: MockVenueRecord[];
   reports: MockReportRecord[];
   categories: MockCategoryRecord[];
+  /** v3(마이그레이션 10): 게임·후기 */
+  games: MockGameRecord[];
+  reviews: MockReviewRecord[];
   /** 새 id 발급용 일련번호 */
   seq: number;
 }

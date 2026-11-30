@@ -1,6 +1,6 @@
 # 로드맵
 
-상태: 개발용 Supabase 연결·Cloudflare Pages 첫 배포 반영 (2026-11-26). 이전: Phase 5 반영 (2026-11-25)
+상태: 모임 후기·평점 코드 반영 (2026-11-30 — 아래 '후기·평점'. 개발 프로젝트에는 마이그레이션 10 미적용). 이전: 개발용 Supabase 연결·Cloudflare Pages 첫 배포 반영 (2026-11-26), Phase 5 반영 (2026-11-25)
 
 **현재: Phase 1~5의 코드·문서 작업 완료. 2026-11-26 개발용 Supabase 프로젝트 연결·Google OAuth 왕복을 확인했고, 그 프로젝트에 연결된 공유용 사이트를 Cloudflare Pages에 배포했다(운영 출시 아님). 동시 신청 경쟁 테스트, 두 번째 계정 흐름은 미실행이고 운영 배포는 `BLOCKED:`(사용자 결정·콘솔 설정·승인 필요 — [NEXT_STEPS](./NEXT_STEPS.md) 출시 체크리스트).** 체크박스는 실제로 끝나고 검증된 항목만 표시한다(검증 수단을 함께 적음). 일정(날짜)은 약속하지 않는다.
 관련 문서: [PRD](./PRD.md) · [TEST_PLAN](./TEST_PLAN.md) · [NEXT_STEPS](./NEXT_STEPS.md) · [BACKLOG](./BACKLOG.md) · [CHANGELOG](./CHANGELOG.md)
@@ -59,9 +59,9 @@
 - [x] 참가 신청·취소·승인·거절·대기·출석 체크 (어댑터·계약 테스트, mock·E2E)
 - [x] 내 모임 탭, 참가자 관리 화면 (컴포넌트·E2E, `list_my_meetings`·`list_meeting_participants` 계약 테스트)
 - [x] 홀덤 비금전 동의 흐름 (폼·RPC·계약 테스트)
-- [x] `scripts/race-test.ts` 작성 — **실행은 `BLOCKED:`**(실제 Postgres 필요)
+- [x] `scripts/race-test.ts` 작성 — 실행은 개발 프로젝트 준비됨, 미실행(직접 연결 문자열 필요)
 - [x] Phase 2 후속: `Meeting.hostId`·`hostNickname` nullable("탈퇴한 사용자"), 닉네임 예약어 완화(SQL·프론트 동일), 정렬값 DB와 일치, typecheck·lint 범위에 DB 테스트·scripts 포함, 상세의 대형 플레이스홀더 제거, `npm run db:bundle`
-- [ ] `BLOCKED:` 실제 DB 연결 환경에서 핵심 흐름 수동 검증
+- [ ] 실제 DB 연결 환경에서 핵심 흐름 수동 검증 — 개발 프로젝트 준비됨, 미실행(2026-11-26에 한 계정 흐름 일부만 확인 — [DEPLOYMENT §6.1](./DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트). 두 번째 계정이 필요한 신청·승인·출석은 아직)
 
 완료 조건
 - 필수 테스트 #5~#9 DB·컴포넌트·E2E 레벨 통과.
@@ -90,13 +90,27 @@
 - [x] `npm run verify` 전체 통과 — test 52개 파일 438개, test:db 13개 파일 232개, build(+ `_headers`), check:seed, check:dist. 미해결 실패 없음
 - [x] 주요 E2E(63개), 스크린샷 비교(29장 — 바뀐 PNG는 mock 시각 글자만), 접근성 점검표([TEST_PLAN §3](./TEST_PLAN.md#3-뷰포트접근성-점검표)): axe 390·1280px serious·critical 0건, 키보드(건너뛰기·Tab 순서·포커스 링·대화상자 트랩·탭 화살표), 글자 200%, 색 대비 단위 테스트(알려진 예외 3쌍 기록). 스크린리더·실기기는 미실행
 - [x] RLS·권한 재점검: 역할(비로그인·일반·모임장·관리자·이용 제한·탈퇴 요청) × 동작 매트릭스와 근거 테스트([SECURITY §3.1](./SECURITY.md#31-역할--동작-매트릭스와-근거-테스트-phase-5)), 빈 칸은 `account-status.test.ts`(14개)로 채움. 발견한 문서와 다른 동작 1건(관리자 권한이 계정 상태를 보지 않음)은 검수 결정으로 마이그레이션 9(`is_admin()` = admin_roles + active) 반영, mock도 같은 규칙
-- [ ] 동시 신청 경쟁 테스트 — `BLOCKED:` 실DB 필요(실행 절차 보강: [TEST_PLAN §4.1](./TEST_PLAN.md#41-동시-신청-경쟁-테스트-실행-절차-개발용-supabase))
+- [ ] 동시 신청 경쟁 테스트 — 개발 프로젝트 준비됨, 미실행(실행 절차: [TEST_PLAN §4.1](./TEST_PLAN.md#41-동시-신청-경쟁-테스트-실행-절차-개발용-supabase))
 - [x] `_headers`(CSP 등) 빌드 생성(`scripts/write-headers.mjs`, 단위 테스트), CSP 스모크(`npm run test:csp` 5개, 위반 0건 — Zod JIT eval 위반을 찾아 고침), SPA 폴백 확정(`_redirects` 삭제 → Pages 기본 동작, `404.html` 생성 방지 검사), 빌드 변형 검증(`npm run check:builds` 15/15), `.nvmrc`, `robots.txt`
 - [x] 프리뷰 배포 확인 — 2026-11-26 개발용 Supabase에 연결된 공유용 사이트를 Cloudflare Pages에 배포(운영 출시 아님): 보안 헤더 7종·CSP connect-src·`/assets/*` 캐시, SPA 딥링크 200 `text/html`(`_redirects` 없이), 배포 번들 seed 마커 0건, 배포 사이트 Google 로그인 왕복·콘솔 CSP 위반 0건(수동 — `curl -I`·브라우저). 남은 확인(빌드 로그의 Node 버전 등)은 [DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인)
 - [x] DEPLOYMENT 최종 정리(env 표·Supabase·Auth URL·Google·Kakao·Pages 빌드 설정·스모크·롤백·배포 전 체크리스트), OPERATIONS 보강(백업·장애·사고 체크리스트·모니터링 후보), 코드·산출물 감사([SECURITY §14](./SECURITY.md#14-코드산출물-감사-phase-5-2026-11-25))
-- [ ] 백업 시험 — `BLOCKED:` 실DB 필요([OPERATIONS §8](./OPERATIONS.md#8-백업))
+- [ ] 백업 시험 — 개발 프로젝트 준비됨, 미실행([OPERATIONS §8](./OPERATIONS.md#8-백업))
 - [ ] 정책 문서 운영자·법률 검토 요청(`BLOCKED:`)
 
 완료 조건
 - 실패·미실행 테스트가 숨김 없이 기록되어 있다 — [TEST_PLAN §3·§9](./TEST_PLAN.md#9-최종-결과-phase-5-2026-11-25-실제-실행), [CHANGELOG](./CHANGELOG.md).
 - 사용자 승인 없이는 운영 배포하지 않는다 — 배포하지 않았다. 출시 순서는 [NEXT_STEPS](./NEXT_STEPS.md).
+
+## 후기·평점 (2026-11-30)
+
+작업
+- [x] 마이그레이션 10(`20261130000100_meeting_reviews.sql`): `meeting_reviews`(RLS·권한 없음, RPC만), games `is_story`·`description`·쓰기 보정 트리거, 칭찬 태그 허용 목록, 후기·게임 RPC 13개, `reports.target_review_id`, `_meeting_input`(게임 활성·카테고리 일치)·`admin_list_report_items` 교체 (DB 테스트 `reviews.test.ts` 31개, 마이그레이션 1~9 뒤 한 트랜잭션 적용 `bundle.test.ts` 4개)
+- [x] 어댑터 메서드 15개(mock·Supabase·unconfigured), mock 게임 8개·끝난 예시 모임 4개·예시 후기 8개(저장 키 v3) (계약 테스트 `adapter-contract-reviews.test.ts` — mock = 실제 SQL)
+- [x] 화면: 후기 대화상자(StarRating), 게임 페이지 `/games/:id`, 상세 게임 링크·평점·모임장 칭찬·후기 CTA·스토리형 안내, 모임 폼 게임 선택, 내 모임 완료 탭 배지, 관리자 후기·게임 탭, 신고 탭 후기 신고 표시 (컴포넌트·E2E 8개·axe·CSP 스모크)
+- [x] 운영정책 §10 후기 운영 기준, 개인정보처리방침 초안의 공개 범위, `db:bundle -- --after <타임스탬프>`
+- [ ] 개발 프로젝트에 마이그레이션 10 적용 → main push(자동 배포) → 두 계정으로 후기 작성·게임 페이지·관리자 숨김 확인 — 미실행([NEXT_STEPS](./NEXT_STEPS.md), [DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용))
+
+나중(이번 범위 아님)
+- 공개 게임 목록 화면(`/games` — 검색·장르 필터·평점순). 지금은 모임 상세의 게임 줄과 관리자 게임 탭에서만 게임 페이지로 들어간다.
+- 관리자 후기 탭의 작성자·게임 검색, 신고에서 해당 후기로 바로 가기.
+- 프로필에서 내가 쓴 후기 모아 보기.

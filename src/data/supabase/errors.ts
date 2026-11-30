@@ -114,11 +114,11 @@ export function toDataAdapterError(error: unknown, context: { status?: number } 
 }
 
 /* ------------------------------------------------------------------ */
-/* 관리자 테이블 직접 쓰기(venues·categories) 오류                        */
+/* 관리자 테이블 직접 쓰기(venues·categories·games) 오류                  */
 /* ------------------------------------------------------------------ */
 
-/** 입력값 문제로 보는 SQLSTATE: check·not null·FK 위반, 잘못된 enum/형식, 문자열 길이 */
-const TABLE_VALIDATION_STATES: ReadonlySet<string> = new Set(['23514', '23502', '23503', '22P02', '22001', '22007', '22008']);
+/** 입력값 문제로 보는 SQLSTATE: check·not null·FK·unique 위반, 잘못된 enum/형식, 문자열 길이 */
+const TABLE_VALIDATION_STATES: ReadonlySet<string> = new Set(['23514', '23502', '23503', '23505', '22P02', '22001', '22007', '22008']);
 
 /** check 제약 이름 → 입력 필드(snake_case, 폼이 detail로 필드를 찾는다) */
 const CONSTRAINT_FIELDS: Readonly<Record<string, string>> = {
@@ -129,10 +129,19 @@ const CONSTRAINT_FIELDS: Readonly<Record<string, string>> = {
   venues_description_length: 'description',
   categories_name_length: 'name',
   categories_description_length: 'description',
+  // games(마이그레이션 1·10). 이름 중복(lower(name) unique)은 길이 오류와 구분한다
+  games_name_length: 'name',
+  games_name_lower_key: 'name_taken',
+  games_min_players_range: 'min_players',
+  games_max_players_range: 'max_players',
+  games_players_order: 'min_players',
+  games_play_minutes_range: 'play_minutes',
+  games_description_length: 'description',
+  games_category_id_fkey: 'category_id',
 };
 
 /**
- * venues·categories 직접 쓰기 실패 → DataAdapterError.
+ * venues·categories·games 직접 쓰기 실패 → DataAdapterError.
  * - 제약 위반·형식 오류 → VALIDATION_FAILED. detail은 오류 메시지의 제약/컬럼 '이름'에서만 뽑는다
  *   (details에는 입력 행 값이 들어 있으므로 쓰지 않는다).
  * - 권한 오류(42501: RLS with check 거부 등) → NOT_ADMIN(관리자 전용 기능이므로)

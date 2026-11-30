@@ -1,6 +1,6 @@
 # 배포·설정 가이드 (Supabase + Cloudflare Pages)
 
-상태: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·Kakao·운영 배포는 `BLOCKED:`
+상태: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·Kakao·운영 배포는 `BLOCKED:`
 
 > **현재 상태(2026-11-26):** **개발용** Supabase 프로젝트와 Google OAuth 클라이언트(게시 상태 "테스트 중")를 만들고, 로컬 개발 서버(`.env.local`)에서 로그인 왕복과 핵심 흐름 일부를 확인했다(§6.1). 같은 날 **개발용 Supabase에 연결된 공유·체험용 사이트**를 Cloudflare Pages에 배포했다(§7·§8). **운영 출시가 아니다**(§8.1). 두 번째 계정이 필요한 흐름·동시 신청 경쟁·Kakao는 아직 확인하지 않았다. **운영** Supabase 프로젝트, Kakao 앱, 운영 도메인은 아직 없다(`BLOCKED:`).
 > 아래 외부 콘솔 단계는 모두 **사용자가 직접** 수행한다. 실제 운영 배포는 사용자 승인 후에만 한다.
@@ -83,12 +83,20 @@
 두 방법 중 하나로 통일한다. 섞어 쓰면 적용 이력이 어긋난다. **`supabase/seed.sql`(개발용 예시 데이터)은 운영 프로젝트에서 절대 실행하지 않는다.**
 
 **A. SQL Editor(도구 설치 불필요, 권장)**
-1. 빈 프로젝트에 처음 적용할 때: `npm run db:bundle` → `supabase/.bundle/all-migrations.sql`(Git 제외)을 열어 전체를 SQL Editor에 붙여 넣고 실행한다. 마이그레이션 파일(`supabase/migrations/*.sql`, 현재 9개)을 파일명 순서로 이어 붙인 것이며 seed는 들어 있지 않다(DB 테스트 `bundle.test.ts`가 빈 DB에 한 번에 적용되는지 확인).
+1. 빈 프로젝트에 처음 적용할 때: `npm run db:bundle` → `supabase/.bundle/all-migrations.sql`(Git 제외)을 열어 전체를 SQL Editor에 붙여 넣고 실행한다. 마이그레이션 파일(`supabase/migrations/*.sql`, 현재 10개)을 파일명 순서로 이어 붙인 것이며 seed는 들어 있지 않다(DB 테스트 `bundle.test.ts`가 빈 DB에 한 번에 적용되는지 확인).
    - **2026-11-26 개발 프로젝트**: 이 묶음(9개, seed 없음)을 SQL Editor에서 한 번에 실행해 성공했다. 아래 확인 SQL 결과도 모두 기대값이었다.
    - 실무 팁: Claude 데스크톱 앱의 내장 브라우저에서는 SQL Editor에 붙여 넣기가 되지 않았다. 일반 브라우저에서 대시보드를 열어 붙여 넣고 실행했다.
-2. 이미 적용한 프로젝트에 새 마이그레이션이 추가됐을 때: 묶음 전체를 다시 실행하지 말고(테이블 생성 등이 실패한다) **새 파일만** 파일명 순서대로 실행한다. 예: Phase 3까지(5개) 적용한 프로젝트는 `20261124000600_venues_read.sql` → `20261124000700_admin_tools.sql` → `20261124000800_nickname_rules_v2.sql` → `20261124000900_admin_requires_active.sql`, Phase 4까지(8개) 적용한 프로젝트는 `20261124000900_admin_requires_active.sql`만.
+2. 이미 적용한 프로젝트에 새 마이그레이션이 추가됐을 때: 묶음 전체를 다시 실행하지 말고(테이블 생성 등이 실패한다) **새 파일만** 파일명 순서대로 실행한다. 마지막으로 적용한 파일의 타임스탬프를 주면 그 뒤 파일만 묶어 준다(2026-11-30 추가):
+   ```bash
+   npm run db:bundle -- --after 20261124000900
+   # → supabase/.bundle/migrations-after-20261124000900.sql (Git 제외)
+   ```
+   - 그 타임스탬프보다 **뒤의** 파일만 들어가고(포함 파일 목록이 맨 위 주석과 콘솔에 나온다), 전체를 `begin; … commit;`으로 감싼다 — 중간에 실패하면 모두 되돌아간다. 새 마이그레이션들을 마이그레이션 1~9 뒤에 한 트랜잭션으로 적용해도 성공하는지는 DB 테스트(`supabase/tests/bundle.test.ts`)가 확인한다(새 enum 값을 같은 트랜잭션에서 쓰는 등의 문제 없음).
+   - 타임스탬프 형식이 틀리면(14자리 아님) 실패하고, 그 뒤 파일이 없으면 "이후의 마이그레이션 파일이 없습니다"로 실패한다. 그 타임스탬프의 파일이 없으면 경고만 낸다.
+   - 출력 경로를 직접 주려면 `node scripts/bundle-migrations.mjs --after 20261124000900 <경로>`. 예: Phase 3까지(5개) 적용한 프로젝트는 `20261124000600_venues_read.sql` → `20261124000700_admin_tools.sql` → `20261124000800_nickname_rules_v2.sql` → `20261124000900_admin_requires_active.sql`, Phase 4까지(8개) 적용한 프로젝트는 `20261124000900_admin_requires_active.sql`만.
    - 마이그레이션 6은 `list_public_meetings`를 drop 후 다시 만든다. 새 프로젝트에 1~9를 한 번에 적용한 경우(2026-11-26 개발 프로젝트)는 해당 없다. **기존 프로젝트에 6을 추가 적용**했을 때 PostgREST 스키마 캐시가 바로 갱신되는지는 `미확인:` — 적용 직후 탐색 목록이 뜨는지 확인한다.
-3. 적용한 파일명과 날짜를 운영 기록에 남긴다(SQL Editor는 이력을 관리하지 않는다).
+3. 적용한 파일명과 날짜를 운영 기록에 남긴다(SQL Editor는 이력을 관리하지 않는다). 개발 프로젝트 기록: 2026-11-26 마이그레이션 1~9.
+   - 다음에 적용할 파일(2026-11-30 기준): `20261130000100_meeting_reviews.sql`(모임 후기·평점) — 순서는 아래 §3.2.1.
 4. 운영 프로젝트에 새 마이그레이션을 적용하기 **직전에 백업**(`pg_dump`)을 받는다([OPERATIONS §8](./OPERATIONS.md#8-백업)). 마이그레이션은 앞으로만 진행한다(§10).
 
 **B. Supabase CLI**
@@ -120,6 +128,40 @@ select has_table_privilege('anon', 'public.meetings', 'INSERT');   -- false (쓰
 ```
 
 2026-11-26 개발 프로젝트 결과(모두 기대값): public 테이블 11개·RLS 없는 테이블 0개, regions 6행, categories 6행, meetings 0행, `_is_reserved_nickname('운영진모임')` true·`('한판승부')` false, `is_admin()` 본문에 active 조건 있음, `on_auth_user_created` 트리거 1개, anon의 `public.meetings` INSERT 권한 false.
+
+### 3.2.1 새 마이그레이션 적용 → push(자동 배포) 순서 (마이그레이션 10, 2026-11-30)
+
+Pages는 main push마다 자동 배포된다(§7.1). 새 화면(게임 페이지·후기·관리자 후기/게임 탭·모임 폼 게임 선택)은 새 RPC를 부르므로 **DB를 먼저, 코드를 나중에** 올린다. 코드가 먼저 배포되면 상세의 게임 평점·칭찬, 내 모임 후기 배지, 모임 폼 게임 선택은 조용히 빠지고(부가 정보라 실패를 삼킨다), 게임 페이지·관리자 후기/게임 탭은 오류 화면이 된다.
+
+1. 로컬에서 `npm run verify` 통과 확인(커밋 전).
+2. `npm run db:bundle -- --after 20261124000900` → `supabase/.bundle/migrations-after-20261124000900.sql`에 `20261130000100_meeting_reviews.sql` **한 파일만** 들어 있는지 맨 위 주석으로 확인. (또는 `supabase/migrations/20261130000100_meeting_reviews.sql`을 그대로 붙여 넣어도 된다 — 이 경우 begin/commit 없이 실행된다.)
+3. **개발 프로젝트** SQL Editor에 붙여 넣고 실행 → 아래 확인 SQL. 실패하면 begin/commit 덕분에 아무것도 바뀌지 않는다 — 오류 메시지를 기록하고 멈춘다.
+4. PostgREST가 새 함수를 바로 보는지: Supabase는 DDL 뒤 스키마 캐시를 자동으로 다시 읽는다고 안내하지만 `미확인:` — 화면에서 `/games/<id>`가 "불러오지 못했어요"로 나오면 SQL Editor에서 `notify pgrst, 'reload schema';`를 한 번 실행한다.
+5. 적용 기록(파일명·날짜)을 남긴다.
+6. 그다음 커밋·**main push** → Pages 자동 배포(CI와 별개) → 배포가 끝나면 공유용 사이트에서 확인: 관리자 게임 탭에서 게임 1개 등록 → 그 장르로 모임 만들기(게임 선택) → (끝난 모임이 필요하므로) 지난 모임 후기는 실제 모임이 끝난 뒤 두 번째 계정으로 확인. 지금 바로 확인할 수 있는 것: 게임 페이지(평점 없음 상태)·관리자 후기 탭(빈 상태)·모임 상세 게임 링크.
+7. 운영 프로젝트(출시 후)도 같은 순서: 백업(`pg_dump`) → 새 파일 적용 → 확인 SQL → 코드 배포.
+
+확인 SQL(마이그레이션 10, 개발 프로젝트):
+```sql
+select to_regclass('public.meeting_reviews') is not null as reviews_table,           -- true
+       (select relrowsecurity from pg_class where oid = 'public.meeting_reviews'::regclass) as reviews_rls,  -- true
+       has_table_privilege('anon', 'public.meeting_reviews', 'SELECT') as anon_select,             -- false
+       has_table_privilege('authenticated', 'public.meeting_reviews', 'SELECT') as auth_select;    -- false
+select column_name from information_schema.columns
+where table_schema = 'public' and table_name = 'games' and column_name in ('is_story', 'description');  -- 2행
+select column_name from information_schema.columns
+where table_schema = 'public' and table_name = 'reports' and column_name = 'target_review_id';          -- 1행
+select array_agg(tag order by sort_order) from public._review_host_tags();
+-- {punctual,clear_rules,good_vibes,clear_notice,newbie_friendly,want_again}
+select p.proname, has_function_privilege('anon', p.oid, 'EXECUTE') as anon
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname in ('get_game', 'list_public_games', 'list_game_reviews', 'get_host_praise',
+  'upsert_meeting_review', 'has_played_game', 'admin_list_reviews')
+order by 1;  -- get_game·get_host_praise·list_game_reviews·list_public_games만 anon true
+select count(*) from pg_trigger where tgname = 'games_before_write' and not tgisinternal;   -- 1
+select count(*) from public.meeting_reviews;                                               -- 0(새로 적용 직후)
+```
+추가 확인(publishable 키로 직접 — 브라우저 개발자 도구나 curl, 키·주소를 문서에 적지 않는다): `GET /rest/v1/meeting_reviews?select=id`가 권한 오류(401/403, 42501)인지, `POST /rest/v1/rpc/list_game_reviews` 응답 원소에 `authorNickname`만 있고 사용자 id가 없는지.
 
 ### 3.3 Auth URL 설정
 

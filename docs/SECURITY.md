@@ -1,6 +1,6 @@
 # 보안 설계
 
-상태: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 키 형식(publishable/secret) 확인, 실환경 확인 범위 §13). 이전: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase는 개발 프로젝트에서 일부만 재확인했고(§13), Cloudflare Pages 재확인은 `BLOCKED:`.
+상태: 모임 후기·평점 반영 (2026-11-30 — 후기 악용·개인정보·익명 집계·긍정 태그·작성자 id 결정 §3.2, 마이그레이션 10). 실제 Cloudflare Pages 응답 헤더 7종과 Redirect URL 허용 목록 밖 origin 동작을 2026-11-26 배포에서 확인한 결과를 §2·§7·§8·§13에 반영. 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 키 형식(publishable/secret) 확인, 실환경 확인 범위 §13). 이전: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase는 개발 프로젝트에서 일부만 재확인했고(§13), Cloudflare Pages는 개발 프로젝트에 연결된 공유용 배포에서 응답 헤더를 확인했다(§7).
 
 이 문서는 설계 의도와 점검 계획이다. 보안이 "검증 완료"되었다는 뜻이 아니다. 실제 점검 결과는 [TEST_PLAN](./TEST_PLAN.md)과 [CHANGELOG](./CHANGELOG.md)에 기록한다.
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [ARCHITECTURE](./ARCHITECTURE.md) · [DEPLOYMENT](./DEPLOYMENT.md) · [OPERATIONS](./OPERATIONS.md)
@@ -19,13 +19,15 @@
 | 정원 초과·중복 신청 | 동시 요청, 재전송, 직접 insert | 모임 행 `for update` 잠금, `unique (meeting_id, user_id)`, `confirmed_count <= max` check | 순차·제약은 DB 테스트 통과. 진짜 동시성은 실DB 필요(`scripts/race-test.ts` 미실행 — 개발 프로젝트 준비됨) |
 | 관리자 권한 탈취 | 클라이언트에서 role 값 조작, admin_roles insert | admin_roles에 anon/authenticated 권한·정책 없음, `is_admin()`(admin_roles 행 + active 계정)만 사용, 부여는 SQL Editor | DB 테스트 통과(JWT claim·`is_admin` 키로 불가) |
 | 개인정보 노출 | 참가자 목록·이메일·계정 상태·신고 내용 조회 | profiles는 공개 컬럼만 grant(`status` 제외 — 본인은 `get_my_profile`), 참가자 행은 본인·모임장·관리자만, 이메일은 auth.users에만, reports는 신고자·관리자만(`admin_note`·`handled_by` 제외) | DB 테스트 통과 |
-| XSS | 모임 소개에 스크립트·악성 링크 | React 기본 이스케이프, `dangerouslySetInnerHTML` 금지, 사용자 텍스트 자동 링크 없음, CSP(`script-src 'self'`, unsafe-inline·unsafe-eval 없음) | 소스 감사 단위 테스트(§14), 빌드 결과 CSP 스모크 위반 0건(§7). 실제 Pages 헤더는 `미확인` |
+| XSS | 모임 소개에 스크립트·악성 링크 | React 기본 이스케이프, `dangerouslySetInnerHTML` 금지, 사용자 텍스트 자동 링크 없음, CSP(`script-src 'self'`, unsafe-inline·unsafe-eval 없음) | 소스 감사 단위 테스트(§14), 빌드 결과 CSP 스모크 위반 0건(§7). 실제 Pages 응답에 CSP를 포함한 헤더 7종이 설계대로 붙는 것을 확인(2026-11-26, [DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인)) |
 | 세션 탈취 | XSS로 localStorage 토큰 탈취 | XSS 방지 + CSP. supabase-js 기본 저장소가 localStorage임을 위험으로 기록 | 잔여 위험 |
 | Open redirect | `returnTo=//evil.example` | 내부 경로 검증(`src/lib/returnTo.ts`), OAuth `redirectTo`는 `{현재 origin}/auth/callback` 고정, Supabase Redirect URL 허용 목록 | 단위 테스트 통과. 개발 프로젝트 Redirect URLs는 정확한 로컬 주소 2개만 등록(2026-11-26, 와일드카드 없음). 운영은 `BLOCKED:` |
 | 스팸·남용 | 모임·신고 대량 생성 | RPC 레이트 리밋(§10), 목록 페이지 크기 제한(1~50) | DB 테스트 통과 |
 | 개발 데이터 유출 | 예시 데이터가 운영에 노출 | mock 동적 import, `check:seed`(`scripts/seed-needles.json`의 마커 검색), seed.sql 운영 적용 금지, `db:bundle`은 seed 제외 | `npm run verify`에 포함, Supabase env를 넣은 빌드에서도 통과 확인 |
 | 비밀키 유출 | service role 키를 `VITE_` 변수나 Git에 넣음 | §4 규칙, `.gitignore`, 키 가드(빌드 중단 + 런타임 거부) | 키 가드 단위 테스트 통과. Git·운영 규칙은 사람이 지킴 |
-| 클릭재킹 | iframe에 서비스 삽입 | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | 빌드 때 `_headers` 생성(§7), 미리보기 응답 헤더 확인(CSP 스모크). 실제 Pages는 `미확인` |
+| 클릭재킹 | iframe에 서비스 삽입 | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | 빌드 때 `_headers` 생성(§7), 미리보기 응답 헤더 확인(CSP 스모크). 실제 Pages 응답에서도 두 헤더 확인(2026-11-26) |
+| 후기 악용(마이그레이션 10) | 참가하지 않은 모임에 후기, 같은 모임에 여러 개, 보복성 낮은 점수로 모임장 공격, 비방·연락처·광고 한 줄 평 | 자격(확정·결석 아님·종료 후 14일·취소/숨김 아님·active)을 RPC가 검사, `unique (meeting_id, reviewer_id)`, **사람에게 숫자 평점 없음**(모임장은 긍정 태그 익명 집계만), 운영자 숨김(사유 필수·감사 기록), 후기 작성자 신고(§3.2) | DB 테스트(`reviews.test.ts` 자격 매트릭스·입력 검증·숨김 집계), 계약 테스트 |
+| 후기 작성자 식별·역추적 | 공개 응답에서 작성자 user id를 모아 다른 활동과 연결, 칭찬 태그를 남긴 사람 추적 | 후기 테이블 grant 없음(RPC만), 공개 RPC 출력에 작성자 id 없음(닉네임만), 칭찬은 개수만 공개, 신고는 후기 id로 접수(§3.2) | DB 테스트(공개 출력 키·id 미포함 검사) |
 | 관리자 화면 우회 | `/admin` 직접 접근, SessionUser.isAdmin을 개발자 도구로 바꿈, 관리자 RPC·테이블 직접 호출 | 화면 확인은 사용성용. 모든 관리자 조회 RPC(`admin_*`)는 `is_admin()` 아니면 `NOT_ADMIN`, 공간·카테고리 쓰기는 RLS `is_admin()`(insert 42501, update 0행). 관리자 메뉴는 헤더·내비에 노출하지 않음 | DB 테스트·계약 테스트 통과(`venues-admin.test.ts`, 계약 '관리자'). E2E로 일반 계정 권한 없음 화면 확인 |
 | 관리자 쓰기 추적 누락 | 공간·카테고리를 테이블 직접 DML로 바꿔 기록이 남지 않음 | after 트리거 `_audit_admin_table_change`(security definer)가 actor·바뀐 필드 이름을 audit_logs에 기록(SQL Editor 수정도 actor null로 기록). `created_by`는 before 트리거가 요청자로 고정 | DB 테스트 통과 |
 | 외부 링크 악용 | 공간 링크에 `javascript:`·피싱 주소, 새 창의 `window.opener` 악용 | DB check `^https://`, 관리자 폼 Zod(https만), 응답 검증에서 https 아닌 링크 버림, 렌더 직전 `safeExternalUrl`(https·호스트 필수·user:pass 거부·500자), `target="_blank" rel="noopener noreferrer"` | 단위·컴포넌트·E2E 통과 |
@@ -58,6 +60,11 @@
 | 공간·카테고리·게임 쓰기 | X | X(RLS 거부: insert 42501, update·delete 0행) | X | O(직접 DML, RLS, 감사 트리거) | `is_admin()` 정책 + `venues_before_write`·`*_audit` 트리거 |
 | 권역(regions) 쓰기 | X | X | X | X(마이그레이션·SQL Editor만) | grant 없음 |
 | 감사 로그 조회 | X | X(0행) | X | O | audit_logs RLS |
+| 게임 페이지·평점·후기 목록·모임장 칭찬(마이그레이션 10) | O | O | O | O | `get_game`·`list_public_games`·`list_game_reviews`·`get_host_praise`(definer + 숨김·비활성 명시 필터, 작성자 id 없음) |
+| 후기 작성·수정 | X | 자격 있을 때(확정·결석 아님·종료 후 14일, active) | 본인 모임은 게임 별점만(칭찬 태그 불가) | 일반 사용자 규칙 | `upsert_meeting_review` |
+| 후기 삭제 | X | 자기 후기, 기간 안(restricted도 허용) | 같음 | 같음 | `delete_my_meeting_review` |
+| 후기 테이블 직접 select·DML | X(42501) | X(42501) | X | X(RPC만) | meeting_reviews grant·정책 없음 |
+| 후기 숨김·관리자 후기 목록·비활성 포함 게임 목록 | X(42501) | X(`NOT_ADMIN`) | X | O | `admin_set_review_hidden`·`admin_list_reviews`·`admin_list_games` |
 | 관리자 지정·해제 | X | X | X | X(SQL Editor만) | admin_roles grant·정책 없음 |
 | 테이블 직접 insert/update/delete(모임·참가·프로필·신고) | X | X | X | X(RPC만) | grant 없음 → 42501 |
 
@@ -83,6 +90,24 @@ PGlite DB 테스트(`supabase/tests/`) 기준. O = 허용, X = 거부(괄호는 
 - 이용 제한 계정은 탈퇴 요청을 할 수 있다(`account-status › 탈퇴 요청은 할 수 있다`). 프로필 수정은 이용 제한·탈퇴 요청 모두 불가(`profile-account › 이용 제한 계정은 프로필을 바꿀 수 없다`, `멱등이며 …`).
 - 프론트 어댑터 경로(실제 어댑터 → SQL)는 계약 테스트(`adapter-contract.test.ts`)가 비로그인·일반·관리자·탈퇴 요청을 다시 확인한다. 이용 제한·탈퇴 요청 상태 관리자는 Supabase 어댑터와 mock이 같은 결과(관리자 메서드 `NOT_ADMIN`, 세션 `isAdmin` false, 숨김 모임 null)인지 단언한다.
 - **관리자 계정의 상태(Phase 5 검수에서 결정·반영)**: Phase 5 점검에서 관리자 RPC·관리자 테이블 쓰기가 `admin_roles` 행만 보고 계정 상태를 보지 않는 것을 발견했다(이용 제한·탈퇴 요청 상태 관리자도 관리자 기능 사용 가능). 새 마이그레이션 `20261124000900_admin_requires_active.sql`이 `is_admin()`을 "admin_roles 행 + `profiles.status = 'active'`"로 바꿨다(기존 파일은 그대로, `create or replace` — 정책은 함수를 OID로 참조하므로 다시 만들 필요 없음). 이 함수를 쓰는 모든 곳이 따라 바뀐다: 관리자 RPC → `NOT_ADMIN`, venues·categories·games 쓰기 RLS 거부, 숨김 모임·비공개 공간·남의 신고·감사 로그 조회 불가, 관리자 취소 불가, `get_my_profile().isAdmin` false. active로 되돌리면 `admin_roles` 행이 그대로라 바로 복구된다. mock도 같은 규칙(`hasAdminPower`). 관리자는 자기 계정을 이용 제한할 수 없으므로(`admin_set_user_status`가 본인 대상 거부 — `VALIDATION_FAILED`/`user_id`) 실수로 자기 권한을 잃지 않는다. 테스트: `account-status › 관리자 계정의 상태`(DB), `adapter-contract › … 상태인 관리자`(Supabase 어댑터 = mock), `src/data/mock/phase4.test.ts`, E2E(`e2e/a11y.spec.ts` — 이용 제한된 관리자 `/admin` 권한 없음).
+
+### 3.2 후기·평점 (마이그레이션 10)
+
+- **사람에게 숫자 평점을 매기지 않는다.** 모임장에게는 긍정 칭찬 태그(허용 목록 6개 — 시간 약속·룰 설명·분위기·공지·초보 배려·또 함께)만 고를 수 있고, 공개되는 것은 모임장별 "칭찬 N"과 태그별 개수뿐이다. 이유:
+  - 보복 평점: 신고·거절·출석 처리에 대한 앙갚음으로 낮은 점수를 주는 일을 구조적으로 막는다(낮은 점수 자체가 없다).
+  - 명예훼손: 사람에 대한 부정 평가는 사실 확인이 어렵고, 공개되면 운영자가 진위를 판단하기 전에 피해가 생긴다. 부정 경험은 **신고**(운영자만 확인, 신고자 비공개)로 받는다 — 후기 대화상자에 "불편했던 점은 신고로 알려 주세요(운영자만 확인)"와 신고 버튼을 둔다.
+  - 신규 모임장 진입 장벽: 점수가 없으면 "0점·별점 없음"이 처음 모임을 여는 사람에게 불리하게 보이지 않는다. 칭찬이 없으면 표시하지 않는다.
+- **익명 집계**: 칭찬 태그는 누가 남겼는지 공개 RPC가 내보내지 않는다(`get_host_praise`는 개수만). 모임장 본인의 자기 칭찬은 RPC가 거부하고, 소유자 권한으로 넣은 행이 있어도 집계에서 뺀다(`reviewer_id <> host_id`). 표본이 아주 적은 모임장(칭찬 1~2개)은 같은 모임 참가자 수가 적으면 누가 남겼는지 추측될 수 있다 — 개수만 보이고 태그가 긍정뿐이라 피해가 작다고 판단했다(잔여 위험으로 기록).
+- **게임 평가만 공개**: 별점·난이도·한 줄 평은 게임(시나리오)에 대한 평가로 게임 페이지에 공개된다. 공개 목록은 한 줄 평이 있는 후기만, 집계는 별점이 있는 모든 비숨김 후기. 숨긴 후기·숨긴 모임의 후기는 목록과 집계(평점·칭찬) 모두에서 빠진다. 스포일러 표시 후기는 화면이 가려 두고 사용자가 펼친다(가림은 사용성 기능이지 접근 제어가 아니다 — 응답에는 본문이 들어 있다).
+- **작성자 id 노출 결정 — 안 2(후기 id로 신고)를 택했다.** 공개 출력(`list_game_reviews`)에는 `reviewer_id`를 넣지 않고 닉네임만 넣는다. 신고는 `submit_review_report(p_review_id, …)`가 후기 id를 받아 서버에서 작성자를 찾는다.
+  - 안 1(공개 출력에 작성자 id 포함)은 닉네임이 이미 공개라 위험이 낮지만, 사용자 id는 닉네임과 달리 바뀌지 않는 식별자라 여러 후기·다른 화면의 활동을 기계적으로 묶는 데 쓰일 수 있다. 신고 한 기능을 위해 모든 방문자에게 id를 줄 이유가 없다.
+  - 안 2의 걱정(reports 스키마 변경 — enum 추가)은 **enum을 늘리지 않는 방식**으로 피했다: 신고는 기존 `target_type = 'user'`(대상 = 작성자)로 접수하고, 어떤 후기인지는 새 nullable 컬럼 `reports.target_review_id`(FK, on delete set null)에 남긴다. 같은 트랜잭션에서 새 enum 값을 쓰면 실패하는 문제가 아예 생기지 않고, 마이그레이션 10을 마이그레이션 1~9 뒤에 한 트랜잭션으로 적용해도 성공한다(`bundle.test.ts`). 접수 규칙은 내부에서 기존 `submit_report`를 그대로 호출해 같다(이용 제한 허용·자기 신고 거부·하루 10건 공유·같은 작성자 미처리 신고 중복 거부). 숨긴·한 줄 평 없는(공개되지 않은) 후기는 `NOT_FOUND`.
+  - 신고자에게는 `target_review_id` 컬럼 grant가 없다. 관리자 신고 목록(`admin_list_report_items`)에만 `reviewId`·`reviewComment`가 나온다.
+  - 모임장 신고(후기 대화상자의 신고 버튼)는 모임장 id가 이미 모임 상세에 공개돼 있으므로 기존 `submit_report('user', hostId)`를 쓴다.
+- **후기 테이블 권한**: RLS 켬, anon·authenticated grant 없음(`revoke all` 명시) — 직접 select·insert·update·delete는 모두 42501. 공개 조회 RPC는 그래서 security definer이고, 함수 안에서 숨김·비활성 필터와 출력 키를 고정한다(DB 테스트가 키 목록과 id 미포함을 검사).
+- **개인정보**: 후기에 이메일·실명은 없다. 한 줄 평에 연락처를 쓰지 않도록 입력란 안내와 운영정책(§10 후기 운영 기준)으로 알리고, 들어 있으면 운영자가 숨긴다. 감사 로그 meta에는 한 줄 평·태그 내용을 남기지 않는다(`review.update`는 바뀐 필드 이름만). 계정 삭제 시 후기는 cascade로 지워지고, 탈퇴 요청 단계에서는 닉네임이 "탈퇴한 사용자"로 바뀐 채 남는다([PRIVACY_DRAFT](./policies/PRIVACY_DRAFT.md) §3에 공개 범위 추가).
+- **자격과 남용**: 작성 자격은 RPC가 다시 검사한다(확정·결석 아님·종료 후 14일·취소/숨김 아님·active). 출석 체크(모임장 입력, 종료 7일까지)로 결석 처리된 사람은 후기를 쓸 수 없다 — 모임장이 출석 기록을 악용해 불리한 후기를 막을 수는 있지만 사람 평점이 없으므로 얻는 것이 작고, 출석 악용은 기존 노쇼 규정(운영정책 §3)으로 다룬다.
+- **스토리형 안내**: `has_played_game`은 로그인 사용자 본인의 참가 기록만 본다(다른 사람의 플레이 여부는 알 수 없다).
 
 ## 4. 비밀키 관리
 
@@ -178,17 +203,17 @@ Phase 5에서 확정(2026-11-25). `_headers`는 저장소에 두지 않고 **빌
 
 CSP 스모크 테스트 — `npm run test:csp`(`playwright.csp.config.ts`, `e2e/csp.spec.ts`, 5개):
 - `scripts/csp-preview.mjs`가 빌드 2종을 임시 폴더(`node_modules/.tmp/hanpan-csp/`, 끝나면 삭제)에 만들고 `vite preview`로 띄운다. `vite.config.ts`의 미리보기 플러그인이 생성된 `_headers`를 Cloudflare Pages처럼 응답에 붙인다(`npm run preview`도 같음). 개발 서버는 HMR 인라인 스크립트가 있어 쓰지 않는다.
-  - mock 빌드(`--mode e2e`): 홈·탐색(필터·검색)·지역 선택·상세·신청 대화상자(신청까지)·모임 만들기(검증 오류 → 생성)·내 모임·참가자 관리·프로필 저장·공간 목록/상세·관리자 탭 5개(마우스·화살표)·공간 등록 폼·정책 3개·로그인·404.
-  - 운영 빌드 + 가짜 env(`https://example-ref.supabase.co`, 가짜 anon JWT): 헤더의 connect-src에 그 origin, `list_public_meetings` 요청이 막히지 않음(테스트가 가로채 응답 — 외부로 나가지 않음), 공간·상세·정책·로그인, Google 버튼 → 전체 페이지 이동.
+  - mock 빌드(`--mode e2e`): 홈·탐색(필터·검색)·지역 선택·상세·신청 대화상자(신청까지)·모임 만들기(검증 오류 → 생성)·내 모임·참가자 관리·프로필 저장·공간 목록/상세·게임 페이지(난이도 막대·스포일러 펼침·404)·관리자 탭 7개(마우스·화살표)·공간 등록 폼·정책 3개·로그인·404.
+  - 운영 빌드 + 가짜 env(`https://example-ref.supabase.co`, 가짜 anon JWT): 헤더의 connect-src에 그 origin, `list_public_meetings` 요청이 막히지 않음(테스트가 가로채 응답 — 외부로 나가지 않음), 공간·상세·게임 페이지(404)·정책·로그인, Google 버튼 → 전체 페이지 이동.
 - 위반 감지: `securitypolicyviolation` 이벤트(문서마다 init script) + 콘솔 "Refused to …". 대조군이 감지 장치를 먼저 확인한다. SUIT 글꼴 CSS·woff2가 경로를 좁힌 정책 안에서 200으로 받아지는 것도 확인(글꼴 CDN에 접속할 수 없으면 그 확인만 건너뛰고 표시).
 - 결과(2026-11-25): **5개 통과, 위반 0건**. Zod jitless를 끈 상태로 돌리면 5개 중 3개가 위반으로 실패하는 것을 확인했다(검출력 확인).
-- 남은 확인: 실제 Cloudflare Pages가 `_headers`를 그대로 붙이는지, 실제 Supabase·OAuth 공급자 화면에서의 동작 — 첫 프리뷰 배포 때([DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인)).
+- 실제 Cloudflare Pages(2026-11-26, 개발 프로젝트에 연결된 공유용 배포): 생성된 `_headers`가 그대로 붙어 보안 헤더 7종(CSP, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-Frame-Options, Cross-Origin-Opener-Policy, Strict-Transport-Security)이 설계대로 응답에 있었고 CSP connect-src = `'self'` + 개발 Supabase origin이었다([DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인)). 브라우저 콘솔 CSP 위반은 홈 목록·Google 로그인 왕복·내 모임에서 0건(같은 날). 남은 확인: 상세·모임 만들기·관리자·게임 페이지 화면의 콘솔 기록, 딥링크 응답의 CSP 헤더(기록 없음).
 
 ## 8. 인증·세션·리디렉션
 
 - Supabase Auth, OAuth PKCE. 콜백 경로는 `/auth/callback` 하나로 고정한다.
 - Supabase Redirect URLs 허용 목록에는 운영 도메인과 로컬 주소만 정확히 등록한다. 프리뷰 도메인 와일드카드는 개발용 프로젝트에서만 쓴다.
-- `redirectTo`는 `window.location.origin + '/auth/callback'`이다(`VITE_SITE_URL` 미사용). 허용 목록에 없는 origin이면 Supabase가 Site URL로 돌려보낸다(`미확인:` 실제 동작은 콘솔 설정 후 확인).
+- `redirectTo`는 `window.location.origin + '/auth/callback'`이다(`VITE_SITE_URL` 미사용). 허용 목록에 없는 origin이면 Supabase가 Site URL로 돌려보낸다 — 2026-11-26 Pages 배포 주소를 Redirect URLs에 넣기 전에 확인했다(Site URL `http://localhost:5173/?code=…`로 돌아감, [DEPLOYMENT §3.3](./DEPLOYMENT.md#33-auth-url-설정)). 그 code는 PKCE라 로그인을 시작한 origin이 아니면 세션으로 교환되지 않는다.
 - PKCE: `detectSessionInUrl: false`로 자동 감지를 끄고 콜백 화면에서 `exchangeCodeForSession(code)`를 한 번만 호출한다. 처리 전에 `code`·`error`·토큰류 파라미터를 `history.replaceState`로 주소와 방문 기록에서 지운다. 공급자 오류 설명(`error_description`)은 화면·로그에 그대로 쓰지 않는다.
 - 세션은 supabase-js 기본 저장소(localStorage)에 있다(§2 세션 탈취 잔여 위험).
 - `returnTo`: `sessionStorage`에만 저장. `/`로 시작하고 `//`로 시작하지 않으며, 백슬래시·제어문자가 없고, `/login`·`/auth/callback`이 아닌 경우만 허용. 그 외는 `/`. 사용 즉시 삭제.
@@ -248,8 +273,9 @@ CSP 스모크 테스트 — `npm run test:csp`(`playwright.csp.config.ts`, `e2e/
 - RLS·GRANT: PGlite DB 테스트로 확인(§3). 실제 Supabase 개발 프로젝트(2026-11-26, SQL Editor): public 테이블 11개 모두 RLS 켜짐, `has_table_privilege('anon','public.meetings','INSERT')` false. publishable 키로 PostgREST를 직접 호출해 수정·삭제·관리자 데이터 조회가 거부되는지는 미확인([DEPLOYMENT §6](./DEPLOYMENT.md#6-첫-연결-확인-순서-개발용-프로젝트에서-먼저) 8단계).
 - 어댑터 ↔ PostgREST 계층: 계약 테스트는 SQL 함수까지만 검증한다. 개발 프로젝트에서 화면이 부른 RPC의 인자 직렬화·정상 응답은 확인했다(2026-11-26). 오류 응답 필드(`code`/`message`/`details`)·JWT 오류 코드·테이블 insert/update 응답은 아직 확인하지 않았다.
 - 동시 신청 경쟁: 미실행. 개발용 프로젝트는 준비됨(`scripts/race-test.ts`, 직접 연결 문자열 필요).
-- 실제 OAuth 흐름: Google 왕복은 개발 프로젝트에서 확인(2026-11-26 — 콜백 뒤 주소창에 code 남지 않음). Kakao, 프리뷰 origin이 허용 목록 밖일 때의 동작은 미확인.
-- CSP: 빌드 결과 + 생성 헤더로 주요 화면 위반 0건(§7, `npm run test:csp`). 실제 Cloudflare Pages가 `_headers`를 그대로 적용하는지, 실제 Supabase·OAuth 화면 왕복에서의 위반 여부는 첫 프리뷰 배포 때 확인(`미확인`).
+- 실제 OAuth 흐름: Google 왕복은 개발 프로젝트에서 확인(2026-11-26 — 콜백 뒤 주소창에 code 남지 않음). 허용 목록 밖 origin에서 로그인하면 Site URL로 돌아가는 동작도 같은 날 Pages 배포에서 확인(§8). Kakao는 미확인.
+- CSP: 빌드 결과 + 생성 헤더로 주요 화면 위반 0건(§7, `npm run test:csp`). 실제 Cloudflare Pages가 `_headers`를 그대로 적용하는 것은 2026-11-26 첫 배포에서 확인(헤더 7종). 콘솔 CSP 위반은 홈·Google 왕복·내 모임에서 0건, 그 밖의 화면은 기록 없음.
+- 후기·평점(마이그레이션 10): PGlite DB 테스트·계약 테스트로만 확인. 개발 프로젝트에 마이그레이션 10을 적용한 뒤 publishable 키로 `meeting_reviews` 직접 select가 거부되는지, 공개 RPC 응답에 작성자 id가 없는지, 두 계정으로 후기 작성 → 게임 페이지 반영 → 관리자 숨김을 확인해야 한다([NEXT_STEPS](./NEXT_STEPS.md)).
 - (해결, Phase 5 검수) 관리자 권한이 계정 상태를 보지 않던 문제 — 마이그레이션 9로 active 계정만 관리자(§3.1). 개발 프로젝트에 적용하고 `is_admin()` 본문의 active 조건을 확인했다(2026-11-26). 이용 제한한 관리자의 권한 정지를 실서버에서 시험하지는 않았다.
 - (해결) `profiles.status`는 공개 grant에서 빠졌다(Phase 2). 본인은 `get_my_profile`, 관리자는 `admin_search_users`로만 본다.
 - Supabase 대시보드의 보안 점검 기능(Advisors 등)으로 RLS 누락 경고 확인: 프로젝트 생성 후 수행(개발 프로젝트의 결과는 아직 기록 없음). 참고: SQL Editor가 실행 전에 띄우는 RLS 경고는 테이블을 만들지 않는 insert에도 뜨는 오탐이 있었다([DEPLOYMENT §3.4](./DEPLOYMENT.md#34-최초-관리자-지정)).

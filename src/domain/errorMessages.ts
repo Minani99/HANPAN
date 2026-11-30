@@ -31,6 +31,7 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   CANNOT_REPORT_SELF: '나 자신이나 내 모임은 신고할 수 없어요.',
   DUPLICATE_REPORT: '이미 접수된 신고가 처리 중이에요.',
   RATE_LIMITED: '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',
+  REVIEW_NOT_ELIGIBLE: '이 모임에는 지금 후기를 남길 수 없어요.',
   SERVICE_UNCONFIGURED: '서비스 연결 설정이 아직 완료되지 않았어요.',
   NETWORK_ERROR: '연결이 불안정해요. 잠시 후 다시 시도해 주세요.',
   UNKNOWN: '문제가 생겼어요. 잠시 후 다시 시도해 주세요.',

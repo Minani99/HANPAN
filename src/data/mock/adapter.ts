@@ -2,8 +2,8 @@
  * 개발 전용 mock 어댑터.
  * src/data/index.ts에서 `import.meta.env.DEV || MODE === 'e2e'`일 때만 동적 import 된다. 정적 import 금지.
  *
- * - 규칙은 ./rules.ts(DB RPC 흉내), 초기 데이터는 ./seed.ts.
- * - 브라우저에서는 상태(모임·신청·프로필·로그인 계정)를 localStorage `hanpan.mock.v1`에 저장해
+ * - 규칙은 ./rules.ts·./reviewRules.ts(DB RPC 흉내), 초기 데이터는 ./seed.ts.
+ * - 브라우저에서는 상태(모임·신청·프로필·로그인 계정·게임·후기)를 localStorage `hanpan.mock.v3`에 저장해
  *   새로고침·라우트 이동 후에도 유지한다. 단위 테스트(MODE=test)에서는 메모리에만 둔다.
  * - 로그인은 실제 OAuth가 아니라 개발용 테스트 계정 선택이다(auth.listDevAccounts / signInAsDev).
  */
@@ -14,6 +14,7 @@ import { DataAdapterError, type AuthAdapter, type DataAdapter } from '../adapter
 import type { Category, DevAccount, ErrorCode, SessionUser } from '../types';
 import { queryMeetings } from './query';
 import { cloneJson, type MockDb, type MockMeetingRecord } from './records';
+import * as reviewRules from './reviewRules';
 import * as rules from './rules';
 import { DEV_SEED_MARKER, createSeedDb } from './seed';
 
@@ -51,6 +52,21 @@ export type MockMethod =
   | 'adminSetVenuePublic'
   | 'adminListCategories'
   | 'adminSetCategoryActive'
+  | 'getGame'
+  | 'listGames'
+  | 'listGameReviews'
+  | 'getHostPraise'
+  | 'hasPlayedGame'
+  | 'getMyMeetingReview'
+  | 'saveMeetingReview'
+  | 'deleteMyMeetingReview'
+  | 'listMyReviewedMeetingIds'
+  | 'submitReviewReport'
+  | 'adminListReviews'
+  | 'adminSetReviewHidden'
+  | 'adminListGames'
+  | 'adminSaveGame'
+  | 'adminSetGameActive'
   | 'getSessionUser'
   | 'signInAsDev'
   | 'signOut'
@@ -114,8 +130,9 @@ function consumeFailure(method: MockMethod): void {
 /**
  * localStorage 키. 구조가 바뀌면 버전을 올린다(이전 값은 무시하고 새로 만든다).
  * v2(Phase 4): 공간·신고·카테고리 추가
+ * v3(후기·평점, 마이그레이션 10): 게임·후기·끝난 예시 모임 추가 — 이전(v2) 값은 읽지 않고 새로 만든다
  */
-export const MOCK_STORAGE_KEY = 'hanpan.mock.v2';
+export const MOCK_STORAGE_KEY = 'hanpan.mock.v3';
 
 /** 저장된 예시 데이터가 이보다 오래되면 새로 만든다(예시 일정이 모두 지난 상태를 피하려고) */
 const SEED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -123,7 +140,7 @@ const SEED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 type MockStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 interface PersistedState {
-  version: 2;
+  version: 3;
   seededAt: string;
   sessionUserId: string | null;
   db: MockDb;
@@ -133,7 +150,7 @@ function isPersistedState(value: unknown): value is PersistedState {
   if (typeof value !== 'object' || value === null) return false;
   const state = value as Partial<PersistedState>;
   return (
-    state.version === 2 &&
+    state.version === 3 &&
     typeof state.seededAt === 'string' &&
     (state.sessionUserId === null || typeof state.sessionUserId === 'string') &&
     typeof state.db === 'object' &&
@@ -144,6 +161,8 @@ function isPersistedState(value: unknown): value is PersistedState {
     Array.isArray(state.db.venues) &&
     Array.isArray(state.db.reports) &&
     Array.isArray(state.db.categories) &&
+    Array.isArray(state.db.games) &&
+    Array.isArray(state.db.reviews) &&
     typeof state.db.seq === 'number'
   );
 }
@@ -215,7 +234,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockDataAda
 
   function loadState(): PersistedState {
     const initial = (): PersistedState => ({
-      version: 2,
+      version: 3,
       seededAt: now().toISOString(),
       sessionUserId: options.sessionUserId ?? null,
       db: fresh(),
@@ -277,7 +296,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockDataAda
 
   async function resetDevData(): Promise<void> {
     await wait(delayMs);
-    state = { version: 2, seededAt: now().toISOString(), sessionUserId: null, db: fresh() };
+    state = { version: 3, seededAt: now().toISOString(), sessionUserId: null, db: fresh() };
     save();
     emit();
   }
@@ -493,6 +512,53 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockDataAda
     },
     adminSetCategoryActive(id, isActive) {
       return write('adminSetCategoryActive', (db, actorId) => rules.adminSetCategoryActive(db, actorId, id, isActive));
+    },
+    getGame(id) {
+      return read('getGame', (db) => reviewRules.viewGame(db, id));
+    },
+    listGames(filters) {
+      return read('listGames', (db) => reviewRules.viewGames(db, filters));
+    },
+    listGameReviews(gameId, page) {
+      return read('listGameReviews', (db) => reviewRules.viewGameReviews(db, gameId, page));
+    },
+    getHostPraise(hostId) {
+      return read('getHostPraise', (db) => reviewRules.viewHostPraise(db, hostId));
+    },
+    hasPlayedGame(gameId) {
+      return read('hasPlayedGame', (db, viewerId) => reviewRules.viewHasPlayedGame(db, viewerId, gameId, now()));
+    },
+    getMyMeetingReview(meetingId) {
+      return read('getMyMeetingReview', (db, viewerId) => reviewRules.viewMyMeetingReview(db, viewerId, meetingId, now()));
+    },
+    saveMeetingReview(meetingId, input) {
+      return write('saveMeetingReview', (db, actorId, at) => reviewRules.saveMeetingReview(db, actorId, meetingId, input, at));
+    },
+    deleteMyMeetingReview(meetingId) {
+      return write('deleteMyMeetingReview', (db, actorId, at) => reviewRules.deleteMyMeetingReview(db, actorId, meetingId, at));
+    },
+    listMyReviewedMeetingIds() {
+      return read('listMyReviewedMeetingIds', (db, viewerId) => reviewRules.viewMyReviewedMeetingIds(db, viewerId));
+    },
+    submitReviewReport(input) {
+      return write('submitReviewReport', (db, actorId, at) => reviewRules.submitReviewReport(db, actorId, input, at));
+    },
+    adminListReviews(query, page) {
+      return read('adminListReviews', (db, viewerId) => reviewRules.adminViewReviews(db, viewerId, query, page));
+    },
+    adminSetReviewHidden(reviewId, hidden, reason) {
+      return write('adminSetReviewHidden', (db, actorId, at) =>
+        reviewRules.adminSetReviewHidden(db, actorId, reviewId, hidden, reason, at),
+      );
+    },
+    adminListGames() {
+      return read('adminListGames', (db, viewerId) => reviewRules.adminViewGames(db, viewerId));
+    },
+    adminSaveGame(id, input) {
+      return write('adminSaveGame', (db, actorId, at) => reviewRules.adminSaveGame(db, actorId, id, input, at));
+    },
+    adminSetGameActive(id, isActive) {
+      return write('adminSetGameActive', (db, actorId) => reviewRules.adminSetGameActive(db, actorId, id, isActive));
     },
   };
 }

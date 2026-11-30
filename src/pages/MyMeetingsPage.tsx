@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { PageContainer } from '../components/layout/PageContainer';
 import { PageTitle } from '../components/layout/PageTitle';
 import { MeetingListSkeleton } from '../components/meeting/MeetingList';
-import { MeetingRow } from '../components/meeting/MeetingRow';
+import { MeetingRow, meetingPath } from '../components/meeting/MeetingRow';
 import { meetingParticipantsPath } from '../components/meeting/meetingText';
 import { Badge, type BadgeTone } from '../components/ui/Badge';
 import { ButtonLink } from '../components/ui/Button';
@@ -14,7 +14,7 @@ import { ErrorState } from '../components/ui/ErrorState';
 import { Icon } from '../components/ui/Icon';
 import { Tabs, tabId, tabPanelId } from '../components/ui/Tabs';
 import { useDataAdapter } from '../data';
-import type { Meeting, MyJoinedMeeting, ParticipantStatus } from '../data/types';
+import type { Meeting, MyJoinedMeeting, MyParticipation, ParticipantStatus } from '../data/types';
 import { useAsyncData } from '../data/useAsyncData';
 import {
   MY_MEETINGS_ROLES,
@@ -30,6 +30,7 @@ import {
   type MyMeetingsTab,
 } from '../domain/myMeetings';
 import { ATTENDANCE_LABEL, PARTICIPANT_STATUS_LABEL } from '../domain/participation';
+import { myMeetingReviewStatus, type MyMeetingReviewStatus } from '../domain/reviews';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 const TABS_ID = 'my-meetings';
@@ -80,15 +81,22 @@ function HiddenMeetingRow({ status }: { status: ParticipantStatus }) {
 export function MyMeetingsPage() {
   useDocumentTitle('내 모임');
   const adapter = useDataAdapter();
-  const { userKey } = useAuth();
+  const { userKey, user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const role = parseMyMeetingsRole(searchParams.get('role'));
   const tab = parseMyMeetingsTab(searchParams.get('tab'));
 
-  const data = useAsyncData(`my-meetings:${userKey}`, async () => ({
-    mine: await adapter.listMyMeetings(),
-    loadedAt: new Date(),
-  }));
+  const data = useAsyncData(`my-meetings:${userKey}`, async () => {
+    const [mine, reviewed] = await Promise.all([
+      adapter.listMyMeetings(),
+      // 후기 배지는 부가 정보: 실패하면 배지·링크만 빠진다(null)
+      adapter.listMyReviewedMeetingIds().then(
+        (ids) => new Set(ids),
+        () => null,
+      ),
+    ]);
+    return { mine, reviewed, loadedAt: new Date() };
+  });
 
   const select = (next: { role?: MyMeetingsRole; tab?: MyMeetingsTab }) => {
     const params = new URLSearchParams();
@@ -101,7 +109,7 @@ export function MyMeetingsPage() {
 
   const grouped = useMemo(() => {
     if (!data.data) return null;
-    const { mine, loadedAt } = data.data;
+    const { mine, loadedAt, reviewed } = data.data;
     const joined: Record<MyMeetingsTab, JoinedRowModel[]> = { upcoming: [], waiting: [], done: [], cancelled: [] };
     for (const entry of mine.joined) {
       joined[classifyJoined(entry, loadedAt)].push({ key: entry.participation.id, entry });
@@ -114,7 +122,7 @@ export function MyMeetingsPage() {
       joined[key] = sortForTab(joined[key], key, (row) => row.entry.meeting?.startAt ?? null);
       hosted[key] = sortForTab(hosted[key], key, (meeting) => meeting.startAt);
     }
-    return { joined, hosted, loadedAt };
+    return { joined, hosted, loadedAt, reviewed };
   }, [data.data]);
 
   const counts = grouped
@@ -150,7 +158,7 @@ export function MyMeetingsPage() {
         {data.status === 'error' ? <ErrorState title="내 모임을 불러오지 못했어요." onRetry={data.retry} /> : null}
 
         {grouped ? (
-          <MyMeetingsList role={role} tab={tab} grouped={grouped} />
+          <MyMeetingsList role={role} tab={tab} grouped={grouped} canWriteReviews={user?.status === 'active'} />
         ) : null}
       </div>
     </PageContainer>
@@ -161,9 +169,58 @@ interface GroupedMeetings {
   joined: Record<MyMeetingsTab, JoinedRowModel[]>;
   hosted: Record<MyMeetingsTab, Meeting[]>;
   loadedAt: Date;
+  /** 내가 후기를 쓴 모임 id(불러오지 못했으면 null — 후기 배지·링크를 숨긴다) */
+  reviewed: ReadonlySet<string> | null;
 }
 
-function MyMeetingsList({ role, tab, grouped }: { role: MyMeetingsRole; tab: MyMeetingsTab; grouped: GroupedMeetings }) {
+const HOST_PARTICIPATION: Pick<MyParticipation, 'role' | 'status' | 'attendance'> = {
+  role: 'host',
+  status: 'confirmed',
+  attendance: 'unknown',
+};
+
+/** '완료' 탭: 후기를 쓴 모임에 '후기 작성함' 배지 */
+function ReviewBadge({ status }: { status: MyMeetingReviewStatus }) {
+  return status === 'reviewed' ? (
+    <Badge tone="status" data-testid="my-review-badge">
+      후기 작성함
+    </Badge>
+  ) : null;
+}
+
+/** '완료' 탭: 작성 기간 안이면 '후기 남기기' 링크(상세로 이동 — 상세의 후기 대화상자에서 쓴다) */
+function ReviewLink({ meetingId }: { meetingId: string }) {
+  return (
+    <Link
+      to={meetingPath(meetingId)}
+      className="inline-flex min-h-touch items-center gap-1 text-sm font-bold text-ink underline-offset-4 hover:underline"
+      data-testid="my-review-link"
+    >
+      후기 남기기
+      <Icon name="chevron-right" size="1em" />
+    </Link>
+  );
+}
+
+function MyMeetingsList({
+  role,
+  tab,
+  grouped,
+  canWriteReviews,
+}: {
+  role: MyMeetingsRole;
+  tab: MyMeetingsTab;
+  grouped: GroupedMeetings;
+  canWriteReviews: boolean;
+}) {
+  const reviewStatus = (
+    meeting: Meeting,
+    participation: Pick<MyParticipation, 'role' | 'status' | 'attendance'>,
+  ): MyMeetingReviewStatus => {
+    if (tab !== 'done' || grouped.reviewed === null) return 'none';
+    const status = myMeetingReviewStatus(meeting, participation, grouped.loadedAt, grouped.reviewed.has(meeting.id));
+    return status === 'can_review' && !canWriteReviews ? 'none' : status;
+  };
   const empty = EMPTY_COPY[role][tab];
   const items = role === 'applied' ? grouped.joined[tab] : grouped.hosted[tab];
   if (items.length === 0) {
@@ -190,6 +247,7 @@ function MyMeetingsList({ role, tab, grouped }: { role: MyMeetingsRole; tab: MyM
           if (!meeting) return <HiddenMeetingRow key={key} status={participation.status} />;
           const attendance =
             tab === 'done' && participation.attendance !== 'unknown' ? ATTENDANCE_LABEL[participation.attendance] : null;
+          const review = reviewStatus(meeting, participation);
           return (
             <MeetingRow
               key={key}
@@ -202,8 +260,10 @@ function MyMeetingsList({ role, tab, grouped }: { role: MyMeetingsRole; tab: MyM
                     {PARTICIPANT_STATUS_LABEL[participation.status]}
                   </Badge>
                   {attendance ? <Badge tone="status">출석: {attendance}</Badge> : null}
+                  <ReviewBadge status={review} />
                 </>
               }
+              actions={review === 'can_review' ? <ReviewLink meetingId={meeting.id} /> : undefined}
             />
           );
         })}
@@ -213,30 +273,37 @@ function MyMeetingsList({ role, tab, grouped }: { role: MyMeetingsRole; tab: MyM
 
   return (
     <ul role="list" aria-label={`${MY_MEETINGS_ROLE_LABEL.hosted} · ${MY_MEETINGS_TAB_LABEL[tab]}`} data-testid="my-meeting-list">
-      {grouped.hosted[tab].map((meeting) => (
-        <MeetingRow
-          key={meeting.id}
-          meeting={meeting}
-          now={grouped.loadedAt}
-          headingLevel={2}
-          badges={
-            <>
-              <Badge tone="status">내가 연 모임</Badge>
-              {meeting.pendingCount > 0 ? <Badge tone="warning">승인 대기 {meeting.pendingCount}명</Badge> : null}
-              {meeting.isHidden ? <Badge tone="danger">숨김 처리됨</Badge> : null}
-            </>
-          }
-          actions={
-            <Link
-              to={meetingParticipantsPath(meeting.id)}
-              className="inline-flex min-h-touch items-center gap-1 text-sm font-bold text-ink underline-offset-4 hover:underline"
-            >
-              참가자 관리
-              <Icon name="chevron-right" size="1em" />
-            </Link>
-          }
-        />
-      ))}
+      {grouped.hosted[tab].map((meeting) => {
+        const review = reviewStatus(meeting, HOST_PARTICIPATION);
+        return (
+          <MeetingRow
+            key={meeting.id}
+            meeting={meeting}
+            now={grouped.loadedAt}
+            headingLevel={2}
+            badges={
+              <>
+                <Badge tone="status">내가 연 모임</Badge>
+                {meeting.pendingCount > 0 ? <Badge tone="warning">승인 대기 {meeting.pendingCount}명</Badge> : null}
+                {meeting.isHidden ? <Badge tone="danger">숨김 처리됨</Badge> : null}
+                <ReviewBadge status={review} />
+              </>
+            }
+            actions={
+              <>
+                <Link
+                  to={meetingParticipantsPath(meeting.id)}
+                  className="inline-flex min-h-touch items-center gap-1 text-sm font-bold text-ink underline-offset-4 hover:underline"
+                >
+                  참가자 관리
+                  <Icon name="chevron-right" size="1em" />
+                </Link>
+                {review === 'can_review' ? <ReviewLink meetingId={meeting.id} /> : null}
+              </>
+            }
+          />
+        );
+      })}
     </ul>
   );
 }

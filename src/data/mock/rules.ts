@@ -72,7 +72,7 @@ export interface RuleResult<T> {
 }
 
 const MINUTE_MS = 60 * 1000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
+export const DAY_MS = 24 * 60 * MINUTE_MS;
 
 const ACTIVE_STATUSES: readonly ParticipantStatus[] = ['pending', 'confirmed', 'waitlisted'];
 const SKILL_LEVELS: readonly SkillLevel[] = ['beginner_welcome', 'anyone', 'experienced'];
@@ -81,7 +81,7 @@ const ATTENDANCE_VALUES: readonly AttendanceStatus[] = ['unknown', 'attended', '
 
 export const MEETING_DELETED_HOST_REASON = '모임장 탈퇴';
 
-function fail(code: ErrorCode, detail?: string): never {
+export function fail(code: ErrorCode, detail?: string): never {
   throw new DataAdapterError(code, detail === undefined ? {} : { detail });
 }
 
@@ -89,11 +89,11 @@ function isActive(status: ParticipantStatus): boolean {
   return ACTIVE_STATUSES.includes(status);
 }
 
-function iso(now: Date): string {
+export function iso(now: Date): string {
   return now.toISOString();
 }
 
-function nextId(db: MockDb, prefix: string): string {
+export function nextId(db: MockDb, prefix: string): string {
   const id = `${prefix}-${String(db.seq).padStart(4, '0')}`;
   db.seq += 1;
   return id;
@@ -103,11 +103,11 @@ function nextId(db: MockDb, prefix: string): string {
 /* 조회 보조                                                            */
 /* ------------------------------------------------------------------ */
 
-function findProfile(db: MockDb, userId: string | null): MockProfileRecord | undefined {
+export function findProfile(db: MockDb, userId: string | null): MockProfileRecord | undefined {
   return userId ? db.profiles.find((profile) => profile.id === userId) : undefined;
 }
 
-function findMeeting(db: MockDb, meetingId: string): MockMeetingRecord | undefined {
+export function findMeeting(db: MockDb, meetingId: string): MockMeetingRecord | undefined {
   return db.meetings.find((meeting) => meeting.id === meetingId);
 }
 
@@ -124,24 +124,24 @@ export function hasAdminPower(profile: Pick<MockProfileRecord, 'isAdmin' | 'stat
 }
 
 /** RLS: 숨김 모임은 모임장·관리자만 읽는다 */
-function canSeeMeeting(meeting: MockMeetingRecord, viewer: MockProfileRecord | undefined): boolean {
+export function canSeeMeeting(meeting: MockMeetingRecord, viewer: MockProfileRecord | undefined): boolean {
   if (!meeting.hidden) return true;
   return Boolean(viewer && (viewer.id === meeting.hostId || hasAdminPower(viewer)));
 }
 
 /** 9.0 공통: 로그인 + 탈퇴 요청 계정 거부 */
-function requireActor(db: MockDb, actorId: string | null): MockProfileRecord {
+export function requireActor(db: MockDb, actorId: string | null): MockProfileRecord {
   const actor = findProfile(db, actorId);
   if (!actor) fail('AUTH_REQUIRED');
   if (actor.status === 'deletion_requested') fail('ACCOUNT_DELETION_REQUESTED');
   return actor;
 }
 
-function rejectRestricted(actor: MockProfileRecord): void {
+export function rejectRestricted(actor: MockProfileRecord): void {
   if (actor.status === 'restricted') fail('ACCOUNT_RESTRICTED');
 }
 
-function requireOnboarded(actor: MockProfileRecord): void {
+export function requireOnboarded(actor: MockProfileRecord): void {
   if (!isOnboarded(actor)) fail('PROFILE_INCOMPLETE');
 }
 
@@ -266,7 +266,7 @@ export function viewMyProfile(db: MockDb, viewerId: string | null): MyProfile | 
 /* 모임 입력 검증 (§9.4·§9.5)                                            */
 /* ------------------------------------------------------------------ */
 
-function optionalText(value: unknown): string | null {
+export function optionalText(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
@@ -295,12 +295,19 @@ export function normalizeMeetingInput(
     fail('VALIDATION_FAILED', 'category_id');
   }
 
-  // 게임 연결: mock에는 games 테이블이 없어, 이미 연결된 게임을 유지하는 경우만 허용한다.
+  // 게임 연결(DB _meeting_input — 마이그레이션 10과 같은 순서): 동시 지정 → 게임명 길이 → 활성 게임 → 카테고리 일치.
+  // 수정에서 기존 게임을 그대로 두면 비활성이어도 허용하고, 카테고리도 그대로면 일치 검사를 하지 않는다(기존 값 유지).
   const gameId = optionalText(input.gameId);
   const gameName = optionalText(input.gameName);
   if (gameId !== null && gameName !== null) fail('VALIDATION_FAILED', 'game');
-  if (gameId !== null && (!current || current.gameId !== gameId)) fail('VALIDATION_FAILED', 'game_id');
   if (gameName !== null && charLength(gameName) > L.gameNameMax) fail('VALIDATION_FAILED', 'game_name');
+  if (gameId !== null) {
+    const keepsGame = current !== undefined && current.gameId === gameId;
+    const game = db.games.find((item) => item.id === gameId);
+    if (!keepsGame && (!game || !game.isActive)) fail('VALIDATION_FAILED', 'game_id');
+    const categoryChanged = current === undefined || current.categoryId !== input.categoryId;
+    if ((!keepsGame || categoryChanged) && (!game || game.categoryId !== input.categoryId)) fail('VALIDATION_FAILED', 'game_id');
+  }
 
   const title = typeof input.title === 'string' ? input.title.trim() : '';
   if (charLength(title) < L.titleMin || charLength(title) > L.titleMax) fail('VALIDATION_FAILED', 'title');
@@ -402,8 +409,9 @@ export function createMeeting(db: MockDb, actorId: string | null, input: Meeting
     hostId: actor.id,
     hostNickname: actor.nickname,
     categoryId: value.categoryId,
-    gameId: null,
-    gameName: value.gameName,
+    // 등록된 게임을 고르면 연결(gameName은 게임 이름 — DB meeting_to_json이 games.name을 채우는 것과 같다)
+    gameId: value.gameId ?? null,
+    gameName: value.gameId ? (next.games.find((game) => game.id === value.gameId)?.name ?? null) : value.gameName,
     title: value.title,
     description: value.description,
     notice: value.notice,
@@ -475,12 +483,14 @@ export function updateMeeting(
     fail('HOLDEM_AGREEMENT_REQUIRED', 'holdem_policy_agreed');
   }
 
-  // 게임 연결을 유지하면 이름도 그대로(DB: meeting_to_json이 games.name을 채운다), 아니면 직접 입력 이름
-  const keepGame = value.gameId !== null && value.gameId !== undefined;
+  // 게임에 연결하면 이름은 게임 이름(DB: meeting_to_json이 games.name을 채운다). 게임 레코드가 없는 기존 연결은 이름 유지.
+  // 연결하지 않으면 직접 입력 이름
+  const linkedGameId = value.gameId ?? null;
+  const linkedGame = linkedGameId ? next.games.find((game) => game.id === linkedGameId) : undefined;
   Object.assign(meeting, {
     categoryId: value.categoryId,
-    gameId: keepGame ? value.gameId : null,
-    gameName: keepGame ? meeting.gameName : value.gameName,
+    gameId: linkedGameId,
+    gameName: linkedGameId ? (linkedGame?.name ?? meeting.gameName) : value.gameName,
     title: value.title,
     description: value.description,
     notice: value.notice,
@@ -936,14 +946,14 @@ export function submitReport(db: MockDb, actorId: string | null, input: ReportIn
 /* mock은 보안 경계가 아니다. 실제 경계는 DB(is_admin()·RLS)다.            */
 /* ------------------------------------------------------------------ */
 
-function requireAdmin(db: MockDb, actorId: string | null): MockProfileRecord {
+export function requireAdmin(db: MockDb, actorId: string | null): MockProfileRecord {
   const actor = findProfile(db, actorId);
   if (!actor) fail('AUTH_REQUIRED');
   if (!hasAdminPower(actor)) fail('NOT_ADMIN');
   return actor;
 }
 
-function page<T>(items: readonly T[], request: PageRequest): PageResult<T> {
+export function page<T>(items: readonly T[], request: PageRequest): PageResult<T> {
   const { limit, offset } = normalizePageRequest(request);
   return { items: items.slice(offset, offset + limit), total: items.length };
 }
@@ -965,6 +975,11 @@ function toAdminReport(db: MockDb, report: MockReportRecord): AdminReport {
     reporterNickname: findProfile(db, report.reporterId)?.nickname ?? null,
     handledAt: report.handledAt,
     createdAt: report.createdAt,
+    // 후기 신고(마이그레이션 10 admin_list_report_items): 후기 id·한 줄 평(후기가 지워졌으면 null)
+    reviewId: report.targetReviewId ?? null,
+    reviewComment: report.targetReviewId
+      ? (db.reviews.find((review) => review.id === report.targetReviewId)?.comment ?? null)
+      : null,
   };
 }
 

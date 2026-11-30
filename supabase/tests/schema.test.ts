@@ -27,6 +27,7 @@ const PUBLIC_TABLES = [
   'categories',
   'games',
   'meeting_participants',
+  'meeting_reviews',
   'meetings',
   'profiles',
   'regions',
@@ -36,7 +37,7 @@ const PUBLIC_TABLES = [
 ];
 
 describe('마이그레이션 파일', () => {
-  it('YYYYMMDDHHMMSS_name.sql 9개가 정해진 순서로 있다', () => {
+  it('YYYYMMDDHHMMSS_name.sql 10개가 정해진 순서로 있다', () => {
     expect(migrationFiles().map((file) => basename(file))).toEqual([
       '20261124000100_schema.sql',
       '20261124000200_access_control.sql',
@@ -47,6 +48,7 @@ describe('마이그레이션 파일', () => {
       '20261124000700_admin_tools.sql',
       '20261124000800_nickname_rules_v2.sql',
       '20261124000900_admin_requires_active.sql',
+      '20261130000100_meeting_reviews.sql',
     ]);
   });
 
@@ -111,6 +113,7 @@ describe('기준 데이터', () => {
                 (select count(*)::int from public.meeting_participants) as participants,
                 (select count(*)::int from public.venues) as venues,
                 (select count(*)::int from public.games) as games,
+                (select count(*)::int from public.meeting_reviews) as reviews,
                 (select count(*)::int from public.reports) as reports,
                 (select count(*)::int from public.admin_roles) as admins,
                 (select count(*)::int from public.audit_logs) as logs`,
@@ -220,10 +223,14 @@ describe('RLS·권한 매트릭스', () => {
       ),
     );
     const publicRead = [
+      'get_game',
+      'get_host_praise',
       'get_meeting',
       'get_venue',
       'is_admin',
       'is_meeting_host',
+      'list_game_reviews',
+      'list_public_games',
       'list_public_meetings',
       'list_public_venues',
       'meeting_to_json',
@@ -231,12 +238,15 @@ describe('RLS·권한 매트릭스', () => {
     ];
     const authOnly = [
       'admin_list_categories',
+      'admin_list_games',
       'admin_list_meetings',
       'admin_list_report_items',
       'admin_list_reports',
+      'admin_list_reviews',
       'admin_list_venues',
       'admin_search_users',
       'admin_set_meeting_hidden',
+      'admin_set_review_hidden',
       'admin_set_user_status',
       'admin_update_report',
       'apply_to_meeting',
@@ -244,16 +254,22 @@ describe('RLS·권한 매트릭스', () => {
       'cancel_my_application',
       'create_meeting',
       'decide_participant',
+      'delete_my_meeting_review',
+      'get_my_meeting_review',
       'get_my_participation',
       'get_my_profile',
+      'has_played_game',
       'list_meeting_participants',
       'list_my_meetings',
+      'list_my_review_meeting_ids',
       'mark_attendance',
       'request_account_deletion',
       'set_meeting_recruiting',
       'submit_report',
+      'submit_review_report',
       'update_meeting',
       'update_my_profile',
+      'upsert_meeting_review',
     ];
     const actual = rows.map((r) => `${r.role}:${r.fn}`).sort();
     const expected = [
@@ -287,8 +303,13 @@ describe('RLS·권한 매트릭스', () => {
     expect(definers).not.toContain('venue_to_json');
     // 관리자 조회 RPC와 감사 트리거는 definer(관리자 확인은 함수 안에서 is_admin())
     expect(definers).toEqual(expect.arrayContaining(['admin_list_meetings', 'admin_list_venues', '_audit_admin_table_change']));
-    // 공간 쓰기 보정 트리거는 요청자 권한(invoker)으로 돈다 — RLS가 먼저 거른다
+    // 공간·게임 쓰기 보정 트리거는 요청자 권한(invoker)으로 돈다 — RLS가 먼저 거른다
     expect(definers).not.toContain('_venues_before_write');
+    expect(definers).not.toContain('_games_before_write');
+    // 후기(마이그레이션 10): 후기 테이블에 직접 권한이 없으므로 공개 조회도 definer + 명시 필터(숨김 제외·작성자 id 미노출)
+    expect(definers).toEqual(
+      expect.arrayContaining(['get_game', 'list_public_games', 'list_game_reviews', 'get_host_praise', 'upsert_meeting_review', 'admin_list_reviews']),
+    );
   });
 
   it('스토리지 버킷 등 public 외 스키마에 마이그레이션이 객체를 만들지 않는다', async () => {

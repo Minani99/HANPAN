@@ -14,6 +14,9 @@ import { VIEWPORTS } from './viewports';
  *   : 공간 목록·상세, 관리자 신고 탭(개발용 관리자 계정), 정책(운영정책 초안)
  * - docs/screenshots/phase5/*-text200.png : 글자 200%(루트 글자 32px, e2e/helpers.ts ZOOM_200_CSS) 대표 화면
  *   — 홈·상세(390), 모임 만들기·공간 목록·관리자(1280). 가로 넘침 검사는 e2e/a11y.spec.ts
+ * - docs/screenshots/reviews/{review-dialog-390|game-390|game-1280|finished-detail-390|admin-games-1280|admin-reviews-1280}.png
+ *   : 후기·평점(마이그레이션 10) — 후기 대화상자(예시사용자A, 끝난 모임), 게임 페이지(스토리형·스포일러 가림), 끝난 모임 상세(후기 CTA),
+ *     관리자 게임·후기 탭
  * 고정 요소(하단 내비)가 실제 위치에 찍히도록 뷰포트 높이를 문서 높이에 맞춘 뒤 캡처한다.
  */
 
@@ -59,6 +62,8 @@ interface PageShot {
   path: string;
   /** 글자 200%로 찍는다 */
   textZoom?: boolean;
+  /** 화면을 연 뒤 할 동작(대화상자 열기 등)과 기다릴 요소 */
+  prepare?: (page: Page) => Promise<void>;
 }
 
 const PAGE_SHOTS: readonly PageShot[] = [
@@ -79,6 +84,75 @@ const PAGE_SHOTS: readonly PageShot[] = [
   { name: 'create-1280-text200', phase: 'phase5', width: 1280, as: '예시사용자B', path: '/meetings/new', textZoom: true },
   { name: 'venues-1280-text200', phase: 'phase5', width: 1280, path: '/venues', textZoom: true },
   { name: 'admin-1280-text200', phase: 'phase5', width: 1280, as: '예시관리계정', path: '/admin', textZoom: true },
+  {
+    name: 'review-dialog-390',
+    phase: 'reviews',
+    width: 390,
+    as: '예시사용자A',
+    path: '/meetings/seed-meeting-17',
+    prepare: async (page) => {
+      await page.getByTestId('detail-cta-content').getByRole('button', { name: '후기 남기기' }).click();
+      const dialog = page.getByRole('dialog', { name: '후기 남기기' });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('radio', { name: '별점 4점' }).focus();
+      await page.keyboard.press('Space');
+      await dialog.getByRole('button', { name: '보통' }).click();
+      await dialog.getByLabel('한 줄 평 (선택)').fill('[예시] 팀끼리 단서를 맞추는 재미가 있어요.');
+      await dialog.getByRole('button', { name: '룰 설명이 친절해요' }).click();
+      await dialog.getByRole('button', { name: '또 같이 하고 싶어요' }).click();
+      // 캡처 전에 포커스 링이 화면 가운데 남지 않게 대화상자 제목 쪽으로 옮긴다
+      await dialog.getByRole('button', { name: '닫기' }).first().focus();
+    },
+  },
+  {
+    name: 'game-390',
+    phase: 'reviews',
+    width: 390,
+    path: '/games/seed-game-06',
+    prepare: async (page) => {
+      await expect(page.getByTestId('game-review').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'game-1280',
+    phase: 'reviews',
+    width: 1280,
+    path: '/games/seed-game-06',
+    prepare: async (page) => {
+      await expect(page.getByTestId('game-review').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'finished-detail-390',
+    phase: 'reviews',
+    width: 390,
+    as: '예시사용자A',
+    path: '/meetings/seed-meeting-17',
+    prepare: async (page) => {
+      await expect(page.getByTestId('detail-cta-content')).toHaveAttribute('data-kind', 'review');
+      await expect(page.getByTestId('meeting-host-praise')).toBeVisible();
+    },
+  },
+  {
+    name: 'admin-games-1280',
+    phase: 'reviews',
+    width: 1280,
+    as: '예시관리계정',
+    path: '/admin?tab=games',
+    prepare: async (page) => {
+      await expect(page.getByTestId('admin-game').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'admin-reviews-1280',
+    phase: 'reviews',
+    width: 1280,
+    as: '예시관리계정',
+    path: '/admin?tab=reviews',
+    prepare: async (page) => {
+      await expect(page.getByTestId('admin-review').first()).toBeVisible();
+    },
+  },
 ];
 
 for (const shot of PAGE_SHOTS) {
@@ -99,6 +173,7 @@ for (const shot of PAGE_SHOTS) {
     if (shot.path === '/venues') await expect(page.getByTestId('venue-row').first()).toBeVisible();
     if (shot.path.startsWith('/venues/')) await expect(page.getByTestId('meeting-row').first()).toBeVisible();
     if (shot.path === '/admin') await expect(page.getByTestId('admin-report').first()).toBeVisible();
+    if (shot.prepare) await shot.prepare(page);
     await captureFullHeight(page, shot.width, OUT(shot.name, shot.phase));
   });
 }

@@ -52,7 +52,7 @@ for (const width of [390, 1280] as const) {
       await resetMockData(page);
     });
 
-    test('비로그인: 홈·탐색(필터)·지역 선택·상세·공간 목록/상세·정책·로그인·404', async ({ page }) => {
+    test('비로그인: 홈·탐색(필터)·지역 선택·상세·공간 목록/상세·게임 페이지(스포일러 펼침 포함)·정책·로그인·404', async ({ page }) => {
       await go(page, '/');
       await expect(page.getByTestId('meeting-row').first()).toBeVisible();
       await expectNoSeriousAxeViolations(page, '홈');
@@ -69,6 +69,13 @@ for (const width of [390, 1280] as const) {
       await expectNoSeriousAxeViolations(page, '공간 목록');
       await go(page, '/venues/seed-venue-01');
       await expectNoSeriousAxeViolations(page, '공간 상세');
+      await go(page, '/games/seed-game-06');
+      await expect(page.getByTestId('game-review').first()).toBeVisible();
+      await expectNoSeriousAxeViolations(page, '게임 페이지(스토리형·스포일러 가림)');
+      await page.getByTestId('game-review-spoiler').getByRole('button', { name: '보기' }).click();
+      await expectNoSeriousAxeViolations(page, '게임 페이지(스포일러 펼침)');
+      await go(page, '/games/seed-game-02');
+      await expectNoSeriousAxeViolations(page, '게임 페이지(후기 없음)');
       for (const slug of ['terms', 'privacy', 'operations']) {
         await go(page, `/policies/${slug}`);
         await expectNoSeriousAxeViolations(page, `정책 ${slug}`);
@@ -79,7 +86,7 @@ for (const width of [390, 1280] as const) {
       await expectNoSeriousAxeViolations(page, '404');
     });
 
-    test('로그인: 신청 대화상자·모임 만들기(오류 상태 포함)·프로필·내 모임·참가자 관리', async ({ page }) => {
+    test('로그인: 신청 대화상자·모임 만들기(오류 상태 포함)·프로필·내 모임·참가자 관리·후기 대화상자(오류 상태 포함)', async ({ page }) => {
       await go(page, '/login');
       await loginAs(page, '예시사용자B');
       await go(page, '/meetings/seed-meeting-05');
@@ -101,12 +108,24 @@ for (const width of [390, 1280] as const) {
       await expectNoSeriousAxeViolations(page, '내 모임(내가 연 모임)');
       await go(page, '/meetings/seed-meeting-13/participants');
       await expectNoSeriousAxeViolations(page, '참가자 관리');
+      await go(page, '/my/meetings?tab=done');
+      await expect(page.getByTestId('my-review-link').first()).toBeVisible();
+      await expectNoSeriousAxeViolations(page, '내 모임(완료 — 후기 배지·링크)');
+      await go(page, '/meetings/seed-meeting-17');
+      await expectNoSeriousAxeViolations(page, '끝난 모임 상세(후기 CTA)');
+      await page.getByTestId('detail-cta-content').getByRole('button', { name: '후기 남기기' }).click();
+      const dialog = page.getByRole('dialog', { name: '후기 남기기' });
+      await expect(dialog).toBeVisible();
+      await expectNoSeriousAxeViolations(page, '후기 대화상자');
+      await dialog.getByTestId('review-submit').click();
+      await expect(dialog.getByTestId('review-form-error')).toBeVisible();
+      await expectNoSeriousAxeViolations(page, '후기 대화상자(오류)');
     });
 
-    test('관리자: 탭 5개·공간 등록 폼', async ({ page }) => {
+    test('관리자: 탭 7개·공간 등록 폼·게임 등록 폼', async ({ page }) => {
       await go(page, '/login');
       await loginAs(page, '예시관리계정');
-      for (const tab of ['', '?tab=meetings', '?tab=users', '?tab=venues', '?tab=categories']) {
+      for (const tab of ['', '?tab=meetings', '?tab=reviews', '?tab=users', '?tab=venues', '?tab=games', '?tab=categories']) {
         await go(page, `/admin${tab}`);
         await expect(page.getByRole('tabpanel').getByRole('list').first()).toBeVisible();
         await expectNoSeriousAxeViolations(page, `관리자${tab || ' 신고'}`);
@@ -115,6 +134,10 @@ for (const width of [390, 1280] as const) {
       await page.getByRole('button', { name: '새 공간 등록' }).click();
       await expect(page.getByTestId('venue-editor')).toBeVisible();
       await expectNoSeriousAxeViolations(page, '공간 등록 폼');
+      await go(page, '/admin?tab=games');
+      await page.getByRole('button', { name: '새 게임 등록' }).click();
+      await expect(page.getByTestId('game-editor')).toBeVisible();
+      await expectNoSeriousAxeViolations(page, '게임 등록 폼');
     });
   });
 }

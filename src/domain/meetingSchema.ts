@@ -15,6 +15,11 @@ import { validateVenueSelection, type VenueSelectionContext } from './venues';
 /** 폼 입력 상태 (입력란 값 그대로: 문자열·불리언) */
 export interface MeetingFormValues {
   categoryId: CategoryId | '';
+  /**
+   * 등록된 게임 선택(마이그레이션 10): 고른 게임 id. 있으면 gameName은 보내지 않는다(서버가 게임 이름을 채운다).
+   * 없으면 직접 입력(gameName) 또는 게임 미정.
+   */
+  gameId: string | null;
   gameName: string;
   /**
    * 수정 화면: 관리자가 등록한 게임(games)에 연결된 모임이면 그 id와 이름.
@@ -158,6 +163,7 @@ export function createMeetingFormSchema(context: MeetingSchemaContext) {
   return z
     .object({
       categoryId: z.custom<CategoryId>((value) => isCategoryId(value), { message: M.categoryId }),
+      gameId: z.string().min(1).nullable(),
       gameName: maxChars(L.gameNameMax, M.gameName),
       linkedGame: z.object({ id: z.string().min(1), name: z.string() }).nullable(),
       title: z
@@ -192,10 +198,12 @@ export function createMeetingFormSchema(context: MeetingSchemaContext) {
     .transform(
       (value): MeetingInput => ({
         categoryId: value.categoryId,
-        // 게임명을 바꾸지 않았으면 등록된 게임 연결을 유지(game_id), 바꿨으면 직접 입력 이름(game_name)
-        ...(value.linkedGame && value.gameName === value.linkedGame.name.trim()
-          ? { gameId: value.linkedGame.id, gameName: null }
-          : { gameId: null, gameName: value.gameName || null }),
+        // 등록된 게임을 골랐으면 그 게임(game_id). 아니면 게임명을 바꾸지 않은 기존 연결 유지, 그 밖에는 직접 입력 이름(game_name)
+        ...(value.gameId
+          ? { gameId: value.gameId, gameName: null }
+          : value.linkedGame && value.gameName === value.linkedGame.name.trim()
+            ? { gameId: value.linkedGame.id, gameName: null }
+            : { gameId: null, gameName: value.gameName || null }),
         title: value.title,
         description: value.description,
         notice: value.notice || null,
@@ -246,6 +254,7 @@ export function validateMeetingForm(values: MeetingFormValues, context: MeetingS
 export const MEETING_FIELD_ORDER: readonly MeetingFormField[] = [
   'categoryId',
   'holdemPolicyAgreed',
+  'gameId',
   'gameName',
   'title',
   'date',
@@ -287,7 +296,8 @@ const SERVER_FIELD_MAP: Readonly<Record<string, MeetingFormField>> = {
   venue_id: 'venueId',
   venue_note: 'venueNote',
   game: 'gameName',
-  game_id: 'gameName',
+  // 마이그레이션 10: 고른 게임이 비활성이거나 장르와 다르면 game_id → 게임 선택 칸
+  game_id: 'gameId',
   min_participants: 'minParticipants',
   max_participants: 'maxParticipants',
   skill_level: 'skillLevel',
@@ -298,6 +308,7 @@ const SERVER_FIELD_MAP: Readonly<Record<string, MeetingFormField>> = {
 
 const SERVER_FIELD_MESSAGES: Partial<Record<MeetingFormField, string>> = {
   categoryId: M.categoryId,
+  gameId: '선택한 게임을 지금은 고를 수 없어요. 장르에 맞는 다른 게임을 고르거나 직접 입력해 주세요.',
   gameName: M.gameName,
   title: M.titleRange,
   description: M.description,
@@ -338,7 +349,7 @@ export function mapServerErrorToField(
   if (code !== 'VALIDATION_FAILED' || !isDataAdapterError(error) || !error.detail) return null;
   const detail = error.detail.trim();
   const field = SERVER_FIELD_MAP[detail] ?? (toCamel(detail) as MeetingFormField);
-  if ((detail === 'game' || detail === 'game_id') && field === 'gameName') {
+  if (detail === 'game' && field === 'gameName') {
     return { field, message: '게임 정보를 다시 확인해 주세요. 게임명을 직접 입력해도 돼요.' };
   }
   const message = SERVER_FIELD_MESSAGES[field];
@@ -383,6 +394,7 @@ export function participantOptions(): number[] {
 export function createDefaultMeetingValues(now: Date): MeetingFormValues {
   return {
     categoryId: '',
+    gameId: null,
     gameName: '',
     linkedGame: null,
     title: '',
@@ -407,7 +419,9 @@ export function createDefaultMeetingValues(now: Date): MeetingFormValues {
 export function meetingToFormValues(meeting: Meeting): MeetingFormValues {
   return {
     categoryId: meeting.categoryId,
-    gameName: meeting.gameName ?? '',
+    // 등록된 게임에 연결된 모임은 게임 선택 칸에 그 게임을(직접 입력 칸은 비움), 아니면 직접 입력 이름을
+    gameId: meeting.gameId ?? null,
+    gameName: meeting.gameId ? '' : (meeting.gameName ?? ''),
     linkedGame: meeting.gameId && meeting.gameName ? { id: meeting.gameId, name: meeting.gameName } : null,
     title: meeting.title,
     date: toKstDateKey(meeting.startAt),

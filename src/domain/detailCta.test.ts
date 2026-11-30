@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Meeting, MyParticipation, ParticipantStatus, SessionUser } from '../data/types';
+import type { Meeting, MyParticipation, MyReviewState, ParticipantStatus, SessionUser } from '../data/types';
 import { getDetailCta } from './detailCta';
 
 const NOW = new Date('2026-11-23T03:00:00Z');
@@ -136,5 +136,54 @@ describe('domain/detailCta (UI_SPEC 상세 CTA 상태표)', () => {
 
   it('서비스 설정 전 → 서비스 준비 중', () => {
     expect(cta({ mode: 'unconfigured' })).toMatchObject({ kind: 'unconfigured', label: '서비스 준비 중', display: 'disabled' });
+  });
+});
+
+describe('detailCta: 끝난 모임의 후기 상태(마이그레이션 10)', () => {
+  const finished = meeting({ startAt: '2026-11-20T10:00:00Z', endAt: '2026-11-20T12:00:00Z' });
+  const reviewState = (overrides: Partial<MyReviewState['eligibility']> = {}, extra: Partial<MyReviewState> = {}): MyReviewState => ({
+    review: null,
+    eligibility: { canReview: true, reason: null, deadline: '2026-12-04T12:00:00.000Z', ...overrides },
+    meetingHasGame: true,
+    isHost: false,
+    ...extra,
+  });
+  const cta = (review: MyReviewState | null, status: ParticipantStatus = 'confirmed', user: SessionUser = USER, m = finished) =>
+    getDetailCta({ mode: 'mock', meeting: m, participation: participation(status), user, now: NOW, review });
+
+  it('자격이 있으면 Primary "후기 남기기" + KST 마감일 안내, 이미 썼으면 "후기 수정"', () => {
+    const write = cta(reviewState());
+    expect(write).toMatchObject({ kind: 'review', display: 'button', action: 'review', label: '후기 남기기', note: '12월 4일까지 쓸 수 있어요' });
+    const edit = cta(reviewState({}, { review: { id: 'r-1' } as MyReviewState['review'] }));
+    expect(edit).toMatchObject({ kind: 'review', label: '후기 수정' });
+  });
+
+  it('참가했지만 자격이 없으면 버튼 없이 짧은 이유만(결석·기간 지남·작성 후 기간 지남)', () => {
+    expect(cta(reviewState({ canReview: false, reason: 'absent' }))).toMatchObject({
+      kind: 'finished',
+      display: 'disabled',
+      action: null,
+      note: '결석 처리된 모임은 후기를 남길 수 없어요.',
+    });
+    expect(cta(reviewState({ canReview: false, reason: 'window_closed' })).note).toBe('후기는 모임이 끝나고 14일 안에만 쓸 수 있어요.');
+    expect(
+      cta(reviewState({ canReview: false, reason: 'window_closed' }, { review: { id: 'r-1' } as MyReviewState['review'] })).note,
+    ).toBe('후기를 남겼어요. 작성 기간이 지나 더 고칠 수 없어요.');
+    expect(cta(reviewState({ canReview: false, reason: 'account_restricted' })).note).toBe('이용이 제한된 계정은 후기를 남길 수 없어요.');
+  });
+
+  it('확정 참가자가 아니거나 후기 정보가 없으면 기존 종료 안내 그대로', () => {
+    expect(cta(reviewState({ canReview: false, reason: 'not_participant' }), 'rejected')).toMatchObject({ kind: 'finished', note: null });
+    expect(cta(null)).toMatchObject({ kind: 'finished', note: '참가가 확정됐던 모임이에요.' });
+  });
+
+  it('모임장: Primary는 참가자 관리 그대로, 게임이 연결된 끝난 모임이면 보조 "후기 남기기"(칭찬 태그는 없으므로 게임 없는 모임은 없음)', () => {
+    const host: SessionUser = { ...USER, id: 'host' };
+    const withGame = cta(reviewState({}, { isHost: true }), 'confirmed', host);
+    expect(withGame).toMatchObject({ kind: 'host', action: 'manage', review: { label: '후기 남기기' } });
+    expect(withGame.note).toContain('게임 별점은 12월 4일까지 쓸 수 있어요');
+    expect(cta(reviewState({}, { isHost: true, meetingHasGame: false }), 'confirmed', host).review).toBeNull();
+    // 시작 전 모임에는 후기 버튼이 없다
+    expect(cta(reviewState({}, { isHost: true }), 'confirmed', host, meeting()).review).toBeNull();
   });
 });

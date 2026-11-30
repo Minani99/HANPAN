@@ -303,6 +303,12 @@ export interface ReportInput {
 
 /** 관리자 신고 목록의 한 건. 신고자에게는 보이지 않는 adminNote를 포함한다(관리자 전용) */
 export interface AdminReport {
+  /**
+   * 후기 신고(submitReviewReport)면 그 후기 id와 한 줄 평(마이그레이션 10). 대상(targetType)은 'user' — 후기 작성자.
+   * 후기가 지워졌으면 null. (선택 필드: 이전 응답·mock 예시에는 없을 수 있다)
+   */
+  reviewId?: string | null;
+  reviewComment?: string | null;
   id: string;
   targetType: ReportTargetType;
   /** 대상이 삭제됐으면 null */
@@ -361,6 +367,172 @@ export interface AdminCategory {
 
 export type ParticipantDecision = 'approve' | 'reject';
 
+/* ------------------------------------------------------------------ */
+/* 게임·후기 (마이그레이션 10 — docs/DB_SCHEMA.md §2.6·§9.19~§9.22)        */
+/* ------------------------------------------------------------------ */
+
+/** 게임 난이도(후기의 선택 항목) */
+export type ReviewDifficulty = 'easy' | 'normal' | 'hard';
+
+/** 모임장 칭찬 태그(긍정만, 허용 목록은 src/domain/reviews.ts·DB _review_host_tags와 같다) */
+export type HostPraiseTag = 'punctual' | 'clear_rules' | 'good_vibes' | 'clear_notice' | 'newbie_friendly' | 'want_again';
+
+/** 게임 평점 요약(숨긴 후기·숨긴 모임의 후기 제외, 별점이 있는 후기만) */
+export interface GameRatingSummary {
+  /** 평균 별점(소수 1자리). 후기가 없으면 null */
+  average: number | null;
+  /** 별점이 있는 후기 수 */
+  count: number;
+  /** 난이도를 고른 후기 수 */
+  difficulty: Record<ReviewDifficulty, number>;
+}
+
+/** 관리자가 등록한 게임·시나리오(games) */
+export interface Game {
+  id: string;
+  name: string;
+  categoryId: CategoryId;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  playMinutes: number | null;
+  /** 한 번만 즐기는 스토리형(머더미스터리·방탈출형 카드게임 등) */
+  isStory: boolean;
+  /** 300자 이내 소개 */
+  description: string;
+  /** 공개 화면에는 활성 게임만 나온다(관리자 목록은 비활성 포함) */
+  isActive: boolean;
+  createdAt: string;
+  ratingSummary: GameRatingSummary;
+}
+
+export interface GameFilters {
+  /** 이름 부분 일치 */
+  q?: string;
+  category?: CategoryId;
+}
+
+/** 게임 페이지의 공개 후기(한 줄 평이 있는 후기만). 작성자 id는 내보내지 않는다 */
+export interface GameReview {
+  id: string;
+  gameRating: number;
+  difficulty: ReviewDifficulty | null;
+  comment: string;
+  hasSpoiler: boolean;
+  /** 탈퇴 요청한 작성자는 '탈퇴한 사용자' */
+  authorNickname: string;
+  createdAt: string;
+}
+
+/** 모임장 칭찬(익명 집계). total = 칭찬 태그를 1개 이상 남긴 후기 수 */
+export interface HostPraise {
+  total: number;
+  /** 많은 순(같으면 허용 목록 순), 0건인 태그는 없다 */
+  tags: { tag: HostPraiseTag; count: number }[];
+}
+
+/** 내가 쓴 후기(작성자 본인에게만) */
+export interface MyMeetingReview {
+  id: string;
+  meetingId: string;
+  gameId: string | null;
+  gameRating: number | null;
+  difficulty: ReviewDifficulty | null;
+  comment: string | null;
+  hasSpoiler: boolean;
+  hostTags: HostPraiseTag[];
+  /** 운영자가 숨긴 후기(공개 목록·집계에서 빠진다) */
+  isHidden: boolean;
+  hiddenReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * 후기를 쓸 수 없는 이유. 계정 사유(account_*·profile_incomplete)가 먼저, 그다음 모임 기준 사유
+ * (cancelled → hidden → not_participant → not_ended → window_closed → absent — DB와 같은 순서)
+ */
+export type ReviewIneligibleReason =
+  | 'account_deletion_requested'
+  | 'account_restricted'
+  | 'profile_incomplete'
+  | 'cancelled'
+  | 'hidden'
+  | 'not_participant'
+  | 'not_ended'
+  | 'window_closed'
+  | 'absent';
+
+export interface ReviewEligibility {
+  canReview: boolean;
+  reason: ReviewIneligibleReason | null;
+  /** 작성·수정·삭제 마감(모임 종료 + 14일, ISO 8601 UTC) */
+  deadline: string;
+}
+
+/** 이 모임에 대한 내 후기 상태(get_my_meeting_review) */
+export interface MyReviewState {
+  review: MyMeetingReview | null;
+  eligibility: ReviewEligibility;
+  meetingHasGame: boolean;
+  /** 내가 이 모임의 모임장인지(모임장은 칭찬 태그를 남길 수 없다) */
+  isHost: boolean;
+}
+
+/** 후기 저장 입력. 게임이 없는 모임이면 게임 필드는 모두 null/false */
+export interface ReviewInput {
+  gameRating: number | null;
+  difficulty: ReviewDifficulty | null;
+  comment: string | null;
+  hasSpoiler: boolean;
+  hostTags: HostPraiseTag[];
+}
+
+/** 후기 작성자 신고(후기 id로 받는다 — 공개 화면에는 작성자 id가 없다) */
+export interface ReviewReportInput {
+  reviewId: string;
+  reason: ReportReason;
+  /** reason이 other면 필수(1000자 이하) */
+  body: string | null;
+}
+
+/** 관리자 후기 목록의 한 건(숨김 포함) */
+export interface AdminReview {
+  id: string;
+  meetingId: string;
+  meetingTitle: string;
+  gameId: string | null;
+  gameName: string | null;
+  reviewerId: string;
+  /** 작성자 프로필이 없으면 null */
+  reviewerNickname: string | null;
+  gameRating: number | null;
+  difficulty: ReviewDifficulty | null;
+  comment: string | null;
+  hasSpoiler: boolean;
+  hostTags: HostPraiseTag[];
+  isHidden: boolean;
+  hiddenReason: string | null;
+  hiddenAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminReviewQuery {
+  hiddenOnly?: boolean;
+}
+
+/** 관리자 게임 등록·수정 입력(전체 필드) */
+export interface GameInput {
+  name: string;
+  categoryId: CategoryId;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  playMinutes: number | null;
+  isStory: boolean;
+  description: string;
+  isActive: boolean;
+}
+
 /** mock 전용: 로그인 화면의 개발용 테스트 계정 */
 export interface DevAccount {
   id: string;
@@ -403,6 +575,7 @@ export const ERROR_CODES = [
   'CANNOT_REPORT_SELF',
   'DUPLICATE_REPORT',
   'RATE_LIMITED',
+  'REVIEW_NOT_ELIGIBLE',
   'PERMISSION_DENIED',
   'SERVICE_UNCONFIGURED',
   'NETWORK_ERROR',

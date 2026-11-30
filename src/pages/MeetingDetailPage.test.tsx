@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { RouteObject } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -286,3 +286,61 @@ describe('MeetingDetailPage 신청·취소', () => {
     expect(screen.queryByTestId('meeting-venue-booking')).not.toBeInTheDocument();
   });
 });
+
+describe('MeetingDetailPage 후기·게임·칭찬(마이그레이션 10)', () => {
+  it('게임 줄은 게임 페이지 링크 + 평점, 모임장 줄은 칭찬 수·상위 태그', async () => {
+    renderDetail('seed-meeting-01');
+    const gameLink = await screen.findByTestId('meeting-game-link');
+    expect(gameLink).toHaveAttribute('href', '/games/seed-game-01');
+    expect(gameLink).toHaveTextContent('코드네임');
+    // 코드네임 후기 별점: 4·5·4 → 4.3 (3)
+    expect(screen.getByTestId('meeting-game-rating')).toHaveTextContent('4.3 (3');
+    // 예시모임장A 칭찬: 3건(룰 설명 2, 분위기 1, 시간 약속 1)
+    expect(screen.getByTestId('meeting-host-praise')).toHaveTextContent('칭찬 3 · 룰 설명이 친절해요 2 · 시간 약속을 잘 지켜요 1');
+  });
+
+  it('끝난 모임 + 자격 있음: CTA "후기 남기기" + 마감 안내 → 대화상자에서 저장하면 토스트 + 칭찬 수가 늘고 CTA는 "후기 수정"', async () => {
+    const user = userEvent.setup();
+    renderDetail('seed-meeting-17', DEV_ACCOUNT_IDS.hostA);
+    const cta = await findCta();
+    expect(cta).toHaveAttribute('data-kind', 'review');
+    expect(cta).toHaveTextContent(/\d+월 \d+일까지 쓸 수 있어요/);
+    expect(screen.getByTestId('meeting-host-praise')).toHaveTextContent('칭찬 3');
+    await user.click(within(cta).getByRole('button', { name: '후기 남기기' }));
+    const dialog = screen.getByRole('dialog', { name: '후기 남기기' });
+    await user.click(within(dialog).getByRole('radio', { name: '별점 5점' }));
+    await user.click(within(dialog).getByRole('button', { name: '분위기를 잘 이끌어요' }));
+    await user.click(within(dialog).getByTestId('review-submit'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('status')).toHaveTextContent('후기를 남겼어요');
+    expect(screen.getByTestId('meeting-host-praise')).toHaveTextContent('칭찬 4');
+    expect(within(await findCta()).getByRole('button', { name: '후기 수정' })).toBeInTheDocument();
+    expect(screen.getByTestId('detail-cta-content')).toHaveFocus();
+  });
+
+  it('참가했지만 자격이 없으면 이유만(결석·기간 지남 후 작성함), 버튼 없음', async () => {
+    renderDetail('seed-meeting-20', DEV_ACCOUNT_IDS.hostA);
+    let cta = await findCta();
+    expect(cta).toHaveAttribute('data-kind', 'finished');
+    expect(cta).toHaveTextContent('결석 처리된 모임은 후기를 남길 수 없어요.');
+    expect(within(cta).queryByRole('button', { name: /후기/ })).not.toBeInTheDocument();
+    cleanupAndRender('seed-meeting-19', DEV_ACCOUNT_IDS.hostA);
+    cta = await findCta();
+    expect(cta).toHaveTextContent('후기를 남겼어요. 작성 기간이 지나 더 고칠 수 없어요.');
+  });
+
+  it('스토리형 게임을 이미 플레이했으면(시작 전 모임) 안내, 플레이하지 않았으면 없음', async () => {
+    renderDetail('seed-meeting-04', DEV_ACCOUNT_IDS.hostA);
+    expect(await screen.findByTestId('story-played-notice')).toHaveTextContent(
+      '이미 플레이한 스토리 게임이에요. 같은 시나리오라면 내용이 겹칠 수 있어요.',
+    );
+    cleanupAndRender('seed-meeting-04', DEV_ACCOUNT_IDS.newcomer);
+    await findCta();
+    expect(screen.queryByTestId('story-played-notice')).not.toBeInTheDocument();
+  });
+});
+
+function cleanupAndRender(id: string, sessionUserId: string | null) {
+  cleanup();
+  return renderDetail(id, sessionUserId);
+}

@@ -68,6 +68,11 @@ async function loadVenues() {
   return { Component: VenuesPage };
 }
 
+async function loadGame() {
+  const { GamePage } = await import('./pages/GamePage');
+  return { Component: GamePage };
+}
+
 async function loadVenueDetail() {
   const { VenueDetailPage } = await import('./pages/VenueDetailPage');
   return { Component: VenueDetailPage };
@@ -127,6 +132,8 @@ export const routes: RouteObject[] = [
           { path: 'account/deletion-requested', lazy: loadDeletionRequested },
           { path: 'venues', lazy: loadVenues },
           { path: 'venues/:id', lazy: loadVenueDetail },
+          // 게임 페이지(공개). 공개 게임 목록 화면은 아직 없다(docs/ROADMAP.md '나중')
+          { path: 'games/:id', lazy: loadGame },
           // 로그인 + 최초 설정은 가드가, 관리자 여부는 화면이 확인한다. 둘 다 사용성용 — 권한의 경계는 서버(is_admin()·RLS)
           { Component: RequireAuth, children: [{ path: 'admin', lazy: loadAdmin }] },
           { path: 'policies/:slug', lazy: loadPolicy },

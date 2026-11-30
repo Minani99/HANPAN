@@ -1,10 +1,26 @@
 # 변경 기록
 
-상태: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
+상태: 모임 후기·평점(코드·테스트·문서, 커밋 전)까지 기록 (2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따른다. 각 항목에는 실제로 끝난 작업과 실제로 실행한 검증만 적는다.
 
 ## [Unreleased]
+
+### 추가 — 모임 후기·평점 (2026-11-30)
+
+끝난 모임의 확정 참가자(모임장 포함)가 14일 안에 후기를 남긴다. 후기 한 건 = 게임·시나리오 평가(공개) + 모임장 칭찬 태그(긍정만, 익명 집계). **사람에게 숫자 평점은 두지 않는다**(보복 평점·명예훼손·신규 모임장 진입 장벽 — SECURITY §3.2). 개발 프로젝트에는 아직 적용하지 않았다.
+
+- **DB — 마이그레이션 10** `20261130000100_meeting_reviews.sql`(기존 1~9 미수정): `meeting_reviews`(RLS 켬·anon/authenticated 권한 없음 — RPC만, check 제약·unique·인덱스 4개), games `is_story`·`description`(≤300) + before 트리거 `_games_before_write`(공백 제거·id·created_at 유지), 칭찬 태그 허용 목록 `_review_host_tags()`, `reports.target_review_id`, `_meeting_input` 교체(게임 활성 + **게임 카테고리 = 모임 카테고리** → 아니면 `VALIDATION_FAILED`/game_id), `admin_list_report_items` 교체(reviewId·reviewComment). 교체한 두 함수는 원본 본문 + `-- (마이그레이션 10)` 표시 줄만 다르다(DB 테스트가 비교). 새 RPC: `upsert_meeting_review`·`delete_my_meeting_review`·`get_my_meeting_review`·`list_my_review_meeting_ids`·`has_played_game`·`submit_review_report`·`get_game`·`list_public_games`·`list_game_reviews`·`get_host_praise`·`admin_list_reviews`·`admin_set_review_hidden`·`admin_list_games`. 새 오류 코드 `REVIEW_NOT_ELIGIBLE`(detail `not_participant|not_ended|window_closed|cancelled|absent|hidden`). 감사 `review.create|update|delete`, `admin.review_hidden`. enum은 추가하지 않았다 — 마이그레이션 1~9 뒤에 한 트랜잭션으로 적용해도 성공.
+- **후기 작성자 신고**: 공개 출력에 작성자 id를 넣지 않고(닉네임만) 후기 id를 받는 `submit_review_report`로 접수(내부에서 기존 `submit_report('user', 작성자)`를 호출 — 같은 규칙, 어떤 후기인지는 `target_review_id`).
+- **어댑터**: `DataAdapter` 메서드 15개(mock·Supabase·unconfigured). Supabase 어댑터는 `games` 테이블 직접 쓰기(관리자)·제약 이름 → 필드(`games_name_lower_key` → `name_taken` 등)·Zod 응답 검증(모르는 카테고리 게임·모르는 칭찬 태그는 버림). mock 규칙은 `src/data/mock/reviewRules.ts`(DB와 같은 판단 순서).
+- **mock 데이터(저장 키 `hanpan.mock.v3`)**: 게임 8개(스토리형 3 — `[예시] 저택의 마지막 밤`·`[예시] 방탈출 카드 시나리오`·비활성 `[예시] 안개 낀 기차역`), 기존 모임 5개 게임 연결(01·02·04·09·14), 끝난 모임 4개(17 — A가 아직 후기를 안 쓴 E2E 대상, 18 — 스토리형·스포일러 후기, 19 — 기간 지남, 20 — A 결석), 예시 후기 8개. 예시사용자B 설명을 "예정 신청 없음(지난 모임 후기 있음)"으로 바꿨다.
+- **화면**: 후기 대화상자(`ReviewDialog` — 게임 평가 섹션: `StarRating` 라디오 그룹·난이도 칩·한 줄 평 200자·스포일러 체크 / 모임장 칭찬 섹션: 칩 다중 선택·"불편했던 점은 신고로 알려 주세요(운영자만 확인)"·모임장 신고 / 수정 모드 "후기 삭제"(확인 대화상자) / 신고·삭제 확인은 같은 자리에서 바꿔 보여 줌), 게임 페이지 `/games/:id`(VenueDetailPage 구성 — 배지·정보·설명·평점 요약·난이도 분포·한 줄 평 목록·스포일러 가림/보기·더 보기·후기 신고·404), 모임 상세(게임 링크 + "★ 4.3 (12)", 모임장 칭찬 요약, 끝난 모임 CTA "후기 남기기/후기 수정" + KST 마감일, 자격 없음 이유, 모임장 보조 후기 버튼, 스토리형 이미 플레이 안내), 모임 만들기·수정의 게임 선택(장르의 활성 게임 + "목록에 없어요 — 직접 입력", 장르 바꾸면 해제, 수정 시 현재 연결된 게임 유지), 내 모임 완료 탭("후기 작성함" 배지 / "후기 남기기" 링크), 관리자 후기 탭(전체/숨김만, 숨김 사유 필수)·게임 탭(비활성 포함, 등록·수정·활성 전환), 신고 탭의 "후기 신고" 표시. 아이콘 `star`·`star-filled`·`star-half`(ink 단색, 평균 별점은 반 칸까지). 새 색·토큰·의존성 없음.
+- **정책·운영**: 운영정책 §10 "후기 운영 기준"(누가·언제, 스포일러 표시 의무, 금지 내용, 숨김 기준, 칭찬 태그가 긍정만인 이유), 개인정보처리방침 초안(화면·docs)에 후기 공개 범위, OPERATIONS §6.1(후기·게임 탭)·§6.2(후기 숨김 절차·점검 쿼리).
+- **스크립트**: `npm run db:bundle -- --after <타임스탬프>` — 그 뒤 마이그레이션만 `supabase/.bundle/migrations-after-<타임스탬프>.sql`로(begin … commit, Git 제외).
+- **테스트**: DB `reviews.test.ts` 31개·`adapter-contract-reviews.test.ts`(mock = 실제 SQL, 메서드 15개)·`bundle.test.ts` +3, 단위·컴포넌트 +51, E2E `reviews.spec.ts` 8개 + a11y·CSP 대상 추가, 스크린샷 `docs/screenshots/reviews/` 6장.
+- **검증(실제 실행)**: `npm run verify` 통과(단위 494, DB 267, build, check:seed, check:dist), `npm run test:tz` 494, `npm run test:e2e` 77, `npm run test:csp` 5, `npm run check:builds` 15/15, `npm run screenshots` 35장, `npm run db:bundle -- --after 20261124000900`(새 파일 1개만). 기존 스크린샷 23장은 글자(예시 날짜 등)만 바뀌었다 — TEST_PLAN §12.
+- **문서**: PRD(FR-22~27), DB_SCHEMA(§2.1·§2.6·§7·§8·§9.4·§9.19~§9.22·§10·§12·§13·§16·§17), UI_SPEC(§3.3 #14~16·§4.2·§4.3·§4.4·§4.8·§4.11·§6), SECURITY(§3.2·위협 모델·권한 표), OPERATIONS, TEST_PLAN(§4·§5·§6·§7·§12), ROADMAP(후기·평점 절, 공개 게임 목록은 '나중'), DEPLOYMENT(§3.2 `--after`·§3.2.1 적용 → push 순서·확인 SQL), NEXT_STEPS, ARCHITECTURE, README.
+- **옛 문구 정리**: SECURITY의 실제 Pages 헤더·"허용 목록 밖 origin이면 Site URL로" `미확인`을 2026-11-26 배포 확인 결과로, ARCHITECTURE의 "첫 프리뷰 때 확인"(SPA 폴백·CSP)을 확인 결과로, ROADMAP의 실DB 검증·race-test·백업 시험 `BLOCKED: 실DB 필요`를 "개발 프로젝트 준비됨, 미실행"으로.
 
 ### 검증 — Cloudflare Pages 첫 배포 (2026-11-26, 사람이 실제로 확인)
 

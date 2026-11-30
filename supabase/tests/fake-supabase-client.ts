@@ -9,7 +9,7 @@
  * - 결과는 `{ data, error: { code, message, details, hint } | null, status }`. void 함수는 data null.
  *   setof/table을 돌려주는 함수는 PostgREST처럼 행 객체 배열(jsonb_agg(to_jsonb(row)))로 돌려준다.
  * - `.from('categories'|'regions').select(cols).eq(col, v).order(col)`만 지원.
- * - `.table('venues'|'categories')`: insert(row).select(cols) / update(patch).eq(col, v).select(cols) —
+ * - `.table('venues'|'categories'|'games')`: insert(row).select(cols) / update(patch).eq(col, v).select(cols) —
  *   PostgREST와 같이 jsonb_populate_record로 형 변환하고, 현재 역할(RLS 적용)로 실행해 returning 행을 돌려준다.
  *   RLS에 막힌 update는 0행([])이다.
  * - auth는 메모리 세션(signInAs/signOut)과 이벤트만.
@@ -193,7 +193,7 @@ export function createFakeSupabase(db: TestDb): FakeSupabase {
       };
     },
     table(relation) {
-      if (relation !== 'venues' && relation !== 'categories') throw new Error(`fake: 지원하지 않는 테이블 ${String(relation)}`);
+      if (relation !== 'venues' && relation !== 'categories' && relation !== 'games') throw new Error(`fake: 지원하지 않는 테이블 ${String(relation)}`);
       const columnsOf = (values: Record<string, unknown>) => {
         const keys = Object.keys(values);
         if (keys.length === 0 || !keys.every((key) => IDENTIFIER.test(key))) throw new Error('fake: 잘못된 컬럼');

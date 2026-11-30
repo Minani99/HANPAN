@@ -16,6 +16,7 @@ import { meetingPath } from '../components/meeting/MeetingRow';
 import { hostDisplayName } from '../components/meeting/meetingText';
 import { PeopleSummary } from '../components/meeting/PeopleSummary';
 import { ReportDialog, type ReportTarget } from '../components/report/ReportDialog';
+import { ReviewDialog } from '../components/review/ReviewDialog';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
@@ -24,12 +25,15 @@ import { Icon } from '../components/ui/Icon';
 import { Notice } from '../components/ui/Notice';
 import { useToast } from '../components/ui/Toast';
 import { useDataAdapter } from '../data';
-import type { Meeting, MyParticipation, ParticipantStatus, Venue } from '../data/types';
+import type { Game, HostPraise, Meeting, MyParticipation, MyReviewState, ParticipantStatus, Venue } from '../data/types';
 import { useAsyncData } from '../data/useAsyncData';
 import { getCategoryName } from '../domain/categories';
 import { getDetailCta, type DetailCta } from '../domain/detailCta';
+import { gamePath } from '../domain/games';
+import { getMeetingPhase } from '../domain/meetingPhase';
 import { HOLDEM_CATEGORY_ID } from '../domain/meetingSchema';
 import { getRegionName } from '../domain/regions';
+import { STORY_PLAYED_NOTICE, formatRatingAverage, praiseSummaryText } from '../domain/reviews';
 import { getSkillLevelLabel } from '../domain/skillLevels';
 import { VENUE_NOTICE, VENUE_TYPE_LABEL, venuePath } from '../domain/venues';
 import { readPublicEnv } from '../lib/env';
@@ -41,6 +45,14 @@ interface DetailData {
   participation: MyParticipation | null;
   /** 연결된 공개 공간(없거나 비공개면 null). 외부 예약 링크는 여기서만 보여준다 */
   venue: Venue | null;
+  /** 연결된 활성 게임(+ 평점 요약). 없거나 비활성·불러오기 실패면 null */
+  game: Game | null;
+  /** 모임장 칭찬(익명 집계). 불러오기 실패면 null */
+  praise: HostPraise | null;
+  /** 끝난 모임의 내 후기 상태(로그인 + 종료 후만). 실패하면 null — 후기 안내만 빠진다 */
+  review: MyReviewState | null;
+  /** 스토리형 게임을 이미 플레이했는지(시작 전 모임만 확인) */
+  playedStory: boolean;
   /** 상태 계산 기준 시각(응답을 받은 시각) */
   loadedAt: Date;
 }
@@ -71,9 +83,21 @@ export function MeetingDetailPage() {
       adapter.getMeeting(id),
       user ? adapter.getMyParticipation(id) : Promise.resolve(null),
     ]);
-    // 공간 정보는 부가 정보라 실패해도 상세는 보여준다(링크만 빠진다)
-    const venue = meeting?.venueId ? await adapter.getVenue(meeting.venueId).catch(() => null) : null;
-    return { meeting, participation, venue, loadedAt: new Date() };
+    // 공간·게임·칭찬·후기는 부가 정보라 실패해도 상세는 보여준다(그 부분만 빠진다)
+    const loadedAt = new Date();
+    const phase = meeting ? getMeetingPhase(meeting, loadedAt) : null;
+    const [venue, game, praise, review] = await Promise.all([
+      meeting?.venueId ? adapter.getVenue(meeting.venueId).catch(() => null) : Promise.resolve(null),
+      meeting?.gameId ? adapter.getGame(meeting.gameId).catch(() => null) : Promise.resolve(null),
+      meeting?.hostId ? adapter.getHostPraise(meeting.hostId).catch(() => null) : Promise.resolve(null),
+      meeting && user && phase === 'finished' ? adapter.getMyMeetingReview(meeting.id).catch(() => null) : Promise.resolve(null),
+    ]);
+    const beforeStart = phase === 'open' || phase === 'full' || phase === 'closed';
+    const playedStory =
+      meeting && user && game?.isStory && beforeStart && meeting.hostId !== user.id
+        ? await adapter.hasPlayedGame(game.id).catch(() => false)
+        : false;
+    return { meeting, participation, venue, game, praise, review, playedStory, loadedAt };
   });
 
   const meeting = detail.data?.meeting ?? null;
@@ -90,6 +114,10 @@ export function MeetingDetailPage() {
       meeting={meeting}
       participation={detail.data.participation}
       venue={detail.data.venue}
+      game={detail.data.game}
+      praise={detail.data.praise}
+      review={detail.data.review}
+      playedStory={detail.data.playedStory}
       now={detail.data.loadedAt}
       refresh={detail.refresh}
       retry={detail.retry}
@@ -101,12 +129,27 @@ interface MeetingDetailViewProps {
   meeting: Meeting;
   participation: MyParticipation | null;
   venue: Venue | null;
+  game: Game | null;
+  praise: HostPraise | null;
+  review: MyReviewState | null;
+  playedStory: boolean;
   now: Date;
   refresh: () => Promise<DetailData>;
   retry: () => void;
 }
 
-function MeetingDetailView({ meeting, participation, venue, now, refresh, retry }: MeetingDetailViewProps) {
+function MeetingDetailView({
+  meeting,
+  participation,
+  venue,
+  game,
+  praise,
+  review,
+  playedStory,
+  now,
+  refresh,
+  retry,
+}: MeetingDetailViewProps) {
   const adapter = useDataAdapter();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -114,11 +157,12 @@ function MeetingDetailView({ meeting, participation, venue, now, refresh, retry 
   const [applyOpen, setApplyOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const ctaFocusRef = useRef<HTMLDivElement>(null);
   useMobileCtaBar(barRef);
 
-  const cta: DetailCta = getDetailCta({ mode: adapter.mode, meeting, participation, user, now });
+  const cta: DetailCta = getDetailCta({ mode: adapter.mode, meeting, participation, user, now, review });
   const here = meetingPath(meeting.id);
   const isHost = Boolean(user && user.id === meeting.hostId);
 
@@ -144,6 +188,9 @@ function MeetingDetailView({ meeting, participation, venue, now, refresh, retry 
       throw error;
     }
   };
+
+  /** 후기 저장·삭제 후: 최신 상태(평점·칭찬·CTA) 반영 → 대화상자 닫기 → CTA로 포커스 */
+  const handleReviewSettled = () => settleAfterWrite(() => setReviewOpen(false));
 
   const handleCancelApplication = async () => {
     await adapter.cancelMyApplication(meeting.id);
@@ -258,10 +305,22 @@ function MeetingDetailView({ meeting, participation, venue, now, refresh, retry 
               종료된 모임이에요.
             </Notice>
           ) : null}
+          {playedStory ? (
+            <Notice tone="info" className="mt-4" data-testid="story-played-notice">
+              {STORY_PLAYED_NOTICE}
+            </Notice>
+          ) : null}
 
           <MeetingInfoList
             meeting={meeting}
             venueHref={venue ? venuePath(venue.id) : undefined}
+            gameHref={game ? gamePath(game.id) : undefined}
+            gameRating={
+              game && game.ratingSummary.count > 0 && game.ratingSummary.average !== null
+                ? { average: formatRatingAverage(game.ratingSummary.average) ?? '', count: game.ratingSummary.count }
+                : null
+            }
+            hostPraise={meeting.hostId ? praiseSummaryText(praise) : null}
             className="mt-5 border-y border-border md:mt-6"
           />
 
@@ -348,6 +407,7 @@ function MeetingDetailView({ meeting, participation, venue, now, refresh, retry 
               focusRef={ctaFocusRef}
               onApply={() => setApplyOpen(true)}
               onCancelApplication={() => setCancelOpen(true)}
+              onReview={() => setReviewOpen(true)}
               onBeforeAuthNavigate={() => saveReturnTo(here)}
             />
           </div>
@@ -376,6 +436,17 @@ function MeetingDetailView({ meeting, participation, venue, now, refresh, retry 
       </ConfirmDialog>
 
       <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} targets={isHost ? [] : reportTargets} />
+
+      {review ? (
+        <ReviewDialog
+          open={reviewOpen}
+          onClose={() => setReviewOpen(false)}
+          meeting={meeting}
+          state={review}
+          onSaved={handleReviewSettled}
+          onDeleted={handleReviewSettled}
+        />
+      ) : null}
     </PageContainer>
   );
 }

@@ -164,7 +164,8 @@ describe('create_meeting', () => {
       q.value<string>(`insert into public.games (name, category_id) values ('카탄', 'strategy') returning id`),
     );
     await expectRpcError(create(host, { game_id: gameId, game_name: '카탄' }), 'VALIDATION_FAILED', 'game');
-    const meetingId = await create(host, { game_id: gameId });
+    // 마이그레이션 10부터 게임 카테고리 = 모임 카테고리여야 한다(불일치는 reviews.test.ts '모임의 게임 연결 검증')
+    const meetingId = await create(host, { game_id: gameId, category_id: 'strategy' });
     const detail = await db.rpc<{ gameName: string; gameId: string }>(null, 'select public.get_meeting($1)', [meetingId]);
     expect(detail).toMatchObject({ gameId, gameName: '카탄' });
     await expectRpcError(create(host, { game_id: 'not-a-uuid' }), 'VALIDATION_FAILED', 'game_id');

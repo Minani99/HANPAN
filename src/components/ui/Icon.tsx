@@ -118,6 +118,19 @@ const ICONS = {
     </>
   ),
   shield: <path d="M12 3 5 6v5c0 4.5 3 8.4 7 10 4-1.6 7-5.5 7-10V6l-7-3Z" />,
+  /** 별(빈 별 — 선만). 별점·평점 표시는 ink 단색만 쓴다(새 색 없음) */
+  star: <path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.6Z" />,
+  /** 채운 별(currentColor로 채움) */
+  'star-filled': (
+    <path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.6Z" fill="currentColor" />
+  ),
+  /** 반 칸 별(왼쪽 절반만 currentColor로 채움, 테두리는 빈 별과 같은 선). 평균 별점 표시용 */
+  'star-half': (
+    <>
+      <path d="M12 3.6 9.4 8.9l-5.8.8 4.2 4.1-1 5.8 5.2-2.7Z" fill="currentColor" stroke="none" />
+      <path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.6Z" />
+    </>
+  ),
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof ICONS;

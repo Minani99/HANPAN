@@ -193,7 +193,7 @@ describe('createMockAdapter: 인증·저장·동시성', () => {
     const first = createMockAdapter({ delayMs: 0, now: () => NOW, persist: true, storage });
     await first.auth.signInAsDev('dev-user-b');
     expect(await first.applyToMeeting('seed-meeting-01', null)).toBe('confirmed');
-    expect(storage.map.has('hanpan.mock.v2')).toBe(true);
+    expect(storage.map.has('hanpan.mock.v3')).toBe(true);
 
     const second = createMockAdapter({ delayMs: 0, now: () => NOW, persist: true, storage });
     expect((await second.auth.getSessionUser())?.id).toBe('dev-user-b');

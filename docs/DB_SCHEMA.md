@@ -1,7 +1,7 @@
 # DB 스키마 명세 (Supabase Postgres)
 
-상태: Phase 5 반영 (2026-11-25 — `is_admin()`에 계정 상태 반영(마이그레이션 9). Phase 4: 공간 조회 RPC·탐색 목록 공간 필터, 관리자 조회 RPC·관리자 테이블 쓰기 감사 트리거, 닉네임 예약어 '운영진'). Phase 3: 닉네임 예약어 완화 마이그레이션, Supabase 어댑터 매핑. 이 문서와 `supabase/migrations/*.sql`이 일치해야 한다. 스키마를 바꿀 때는 이 문서를 먼저 고친다.
-검증: `npm run test:db`(PGlite) — 결과와 한계는 [TEST_PLAN §5](./TEST_PLAN.md#5-db-테스트-목록-pglite), 어댑터 → SQL 계약은 [TEST_PLAN §6](./TEST_PLAN.md#6-어댑터-계약-테스트-pglite). 실제 Supabase에서의 재확인은 아직 하지 않았다(`BLOCKED:` 개발용 프로젝트 필요).
+상태: 모임 후기·평점 반영 (2026-11-30 — 마이그레이션 10: `meeting_reviews`·게임 확장·후기 RPC·모임의 게임 연결 검증, §2.1·§2.6·§9.19~§9.22). 이전: Phase 5 반영 (2026-11-25 — `is_admin()`에 계정 상태 반영(마이그레이션 9). Phase 4: 공간 조회 RPC·탐색 목록 공간 필터, 관리자 조회 RPC·관리자 테이블 쓰기 감사 트리거, 닉네임 예약어 '운영진'). Phase 3: 닉네임 예약어 완화 마이그레이션, Supabase 어댑터 매핑. 이 문서와 `supabase/migrations/*.sql`이 일치해야 한다. 스키마를 바꿀 때는 이 문서를 먼저 고친다.
+검증: `npm run test:db`(PGlite) — 결과와 한계는 [TEST_PLAN §5](./TEST_PLAN.md#5-db-테스트-목록-pglite), 어댑터 → SQL 계약은 [TEST_PLAN §6](./TEST_PLAN.md#6-어댑터-계약-테스트-pglite). 실제 Supabase(개발 프로젝트, 마이그레이션 1~9 적용)에서는 RLS 활성·일부 권한만 재확인했다(2026-11-26, [DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용)). 마이그레이션 10은 미적용.
 관련 문서: [ARCHITECTURE](./ARCHITECTURE.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md) · [OPERATIONS](./OPERATIONS.md)
 
 ## 0. 공통 규칙
@@ -23,6 +23,7 @@
 | `20261124000700_admin_tools.sql` | 관리자 조회 RPC `admin_list_meetings`·`admin_list_report_items`·`admin_list_venues`·`admin_list_categories`(§9.15), 공간 쓰기 보정 트리거 `_venues_before_write`, 관리자 테이블(venues·categories·games) 쓰기 감사 트리거 `_audit_admin_table_change`(§9.18) |
 | `20261124000800_nickname_rules_v2.sql` | 닉네임 예약어 포함 금지에 `운영진` 추가(§9.12). 함수만 `create or replace` |
 | `20261124000900_admin_requires_active.sql` | `is_admin()`을 "admin_roles 행 + `profiles.status = 'active'`"로 교체(§9.1, Phase 5 검수). 함수만 `create or replace` — 정책은 함수를 OID로 참조하므로 다시 만들지 않는다. 권한 revoke/grant는 마이그레이션 2와 같게 다시 명시 |
+| `20261130000100_meeting_reviews.sql` | 모임 후기·평점(§2.6, §9.19~§9.22): games에 `is_story`·`description` + 쓰기 보정 트리거 `_games_before_write`, 칭찬 태그 허용 목록 `_review_host_tags()`, 테이블 `meeting_reviews`(RLS·권한 없음 — RPC만), `reports.target_review_id`, `_meeting_input` 교체(게임 활성·카테고리 일치 §9.4), `admin_list_report_items` 교체(reviewId·reviewComment), 후기·게임 RPC 13개. enum은 추가하지 않는다(같은 트랜잭션에서 새 enum 값을 쓰면 실패). 교체한 두 함수는 원본 본문 + `-- (마이그레이션 10)` 표시 줄만 다르다(DB 테스트가 비교). 마이그레이션 1~9 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
 
   정책이 `is_admin()`·`is_meeting_host()`를 참조하므로 이 두 함수는 ②에 둔다(처음 제안한 ②권한 ③함수 순서에서 조정).
 - 마이그레이션은 Supabase와 PGlite 테스트 하네스 양쪽에서 돈다. `auth` 스키마·`auth.users`를 만들지 않고(Supabase에 이미 있음, 테스트는 스텁), 확장(extension)을 쓰지 않는다. 스토리지 버킷도 만들지 않는다(§18).
@@ -72,8 +73,12 @@
 | `category_id` | text | **not null**, FK → categories(id) `on delete restrict` |
 | `min_players`, `max_players` | int | null 허용, 1~99, `min_players <= max_players` |
 | `play_minutes` | int | null 허용, 1~1440 |
+| `is_story` | boolean | not null default false (마이그레이션 10). 한 번만 즐기는 스토리형(머더미스터리·방탈출형 카드게임 등) — 이미 플레이한 사람에게 상세에서 안내(§9.20 `has_played_game`) |
+| `description` | text | not null default '', ≤300 (마이그레이션 10, `games_description_length`) |
 | `is_active` | boolean | not null default true |
 | `created_at` | timestamptz | |
+
+트리거(마이그레이션 10): `games_before_write`(`_games_before_write`, before insert/update, security invoker — 이름·설명 앞뒤 공백 제거, 설명 null → '', 수정 때 `id`·`created_at` 유지), `games_audit`(마이그레이션 7 — 바뀐 컬럼 이름만 `fields`에, 공백만 다른 수정은 바뀐 값이 없어 기록하지 않음). 이름 중복(`games_name_lower_key`, 대소문자 무시)은 23505.
 
 ### 2.2 사용자
 
@@ -230,6 +235,34 @@
 
 알림 테이블은 만들지 않는다(알림 미구현).
 
+- **reports.target_review_id**(마이그레이션 10): uuid null, FK → meeting_reviews `on delete set null`. 후기 신고(§9.22 `submit_review_report`)면 그 후기. 대상은 기존대로 `target_type = 'user'` + `target_user_id` = 작성자(enum을 늘리지 않았다). 신고자에게 컬럼 grant 없음. 인덱스 `(target_review_id) where target_review_id is not null`.
+
+### 2.6 후기 (마이그레이션 10)
+
+**meeting_reviews** — 후기 한 건 = (a) 게임·시나리오 평가(공개) + (b) 모임장 칭찬 태그(익명 집계, 긍정만). 사람에게 숫자 평점을 두지 않는다([SECURITY §3.2](./SECURITY.md#32-후기평점-마이그레이션-10)). RLS 켬, **정책·grant 없음** — anon·authenticated는 직접 읽거나 쓸 수 없고 §9.19~§9.22의 RPC로만 다룬다.
+
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| `id` | uuid | PK |
+| `meeting_id` | uuid | not null, FK → meetings `on delete cascade` |
+| `reviewer_id` | uuid | not null, FK → profiles `on delete cascade` |
+| `game_id` | uuid | null, FK → games `on delete set null`. 작성할 때 모임의 `game_id`를 복사 |
+| `game_rating` | smallint | null, 1~5 |
+| `difficulty` | text | null, `easy`·`normal`·`hard` |
+| `comment` | text | null, 1~200자, 앞뒤 공백 없음 |
+| `has_spoiler` | boolean | not null default false. 한 줄 평이 있을 때만 true |
+| `host_tags` | text[] | not null default '{}'. `_review_host_tags_valid()`: 허용 목록 안·중복 없음·0~6개·null 원소 없음 |
+| `is_hidden` | boolean | not null default false |
+| `hidden_reason` | text | null, 1~200자 |
+| `hidden_at` | timestamptz | null |
+| `hidden_by` | uuid | null, FK → `auth.users(id) on delete set null` |
+| `created_at`, `updated_at` | timestamptz | `updated_at`은 `set_updated_at()` 트리거 |
+
+- 제약: `unique (meeting_id, reviewer_id)`(모임 하나·사람 하나에 1개), `meeting_reviews_rating_required`(별점이 없으면 난이도·한 줄 평·스포일러 표시도 없음), `meeting_reviews_spoiler_needs_comment`, `meeting_reviews_not_empty`(별점과 칭찬 태그 중 하나 이상), `meeting_reviews_hidden_consistency`(숨김이면 사유·시각 있음, 해제면 사유·시각·처리자 모두 null).
+- check로 표현하지 않은 규칙(작성 시점의 모임 정보가 필요해 RPC가 강제): 게임이 없는 모임이면 게임 필드는 모두 비어 있음, 모임장 자기 칭찬 금지, 탈퇴한(host_id null) 모임장 칭찬 금지, 자격(§9.19). `game_id`로 check를 걸면 게임 삭제 시 `set null`이 check에 걸리므로 걸지 않았다(게임은 삭제 대신 비활성 — 삭제되면 그 게임의 별점은 연결만 끊기고 집계에서 빠진다).
+- 인덱스: `(game_id, created_at desc) where not is_hidden`(게임 페이지·집계), `(reviewer_id)`(내 후기), `(meeting_id) where not is_hidden and cardinality(host_tags) > 0`(모임장 칭찬 집계 — meetings `(host_id)`와 조인), `(created_at desc, id)`(관리자 목록). `(meeting_id, reviewer_id)` unique가 모임별 조회를 맡는다.
+- 칭찬 태그 허용 목록 `_review_host_tags()`(tag, label, sort_order — immutable): `punctual` 시간 약속을 잘 지켜요 / `clear_rules` 룰 설명이 친절해요 / `good_vibes` 분위기를 잘 이끌어요 / `clear_notice` 공지가 명확해요 / `newbie_friendly` 초보도 편하게 챙겨줘요 / `want_again` 또 같이 하고 싶어요. 프론트 `src/domain/reviews.ts`의 `HOST_PRAISE_TAGS`와 코드·문구·순서가 같다(`reviews.test.ts`가 비교). 태그를 추가할 때는 프론트 상수를 먼저 배포한다(어댑터는 모르는 태그를 버린다).
+
 ## 3. 기준 데이터 (마이그레이션에 포함)
 
 | regions.code | name | sort | categories.id | name | sort |
@@ -305,8 +338,9 @@
 | admin_roles | - | - |
 | meetings | select | select |
 | meeting_participants | - | select |
-| reports | - | `select (id, reporter_id, target_type, target_meeting_id, target_user_id, reason, body, status, created_at, handled_at)` — `admin_note`, `handled_by` 제외. 관리자는 `admin_list_reports()`로 전체 컬럼 조회 |
+| reports | - | `select (id, reporter_id, target_type, target_meeting_id, target_user_id, reason, body, status, created_at, handled_at)` — `admin_note`, `handled_by`, `target_review_id`(마이그레이션 10) 제외. 관리자는 `admin_list_reports()`·`admin_list_report_items()`로 조회 |
 | audit_logs | - | select (RLS로 관리자만) |
+| meeting_reviews | - | - (RPC만 — 마이그레이션 10에서 `revoke all` 명시) |
 
 - regions 쓰기는 마이그레이션·SQL Editor로만 한다(관리자도 API로 불가).
 - 컬럼 단위 grant 때문에 `select *`는 profiles·reports에서 권한 오류(42501)가 난다. 프론트는 컬럼을 명시하거나 RPC를 쓴다.
@@ -315,9 +349,11 @@
 
 | 대상 | anon | authenticated |
 |---|---|---|
-| `is_admin()`, `is_meeting_host(uuid)` (정책 평가용), `list_public_meetings(...)`, `get_meeting(uuid)`, `meeting_to_json(meetings)`(목록·상세가 security invoker로 호출하는 순수 변환 함수), `list_public_venues(...)`, `get_venue(uuid)`, `venue_to_json(venues)` | O | O |
-| `get_my_profile`, `get_my_participation`, `list_my_meetings`, `list_meeting_participants`, 모든 쓰기 RPC, `admin_*`(조회 RPC 포함) | X | O |
-| `_`로 시작하는 내부 함수(트리거 함수 `_venues_before_write`·`_audit_admin_table_change` 포함), `handle_new_user()`, `set_updated_at()` | X | X |
+| `is_admin()`, `is_meeting_host(uuid)` (정책 평가용), `list_public_meetings(...)`, `get_meeting(uuid)`, `meeting_to_json(meetings)`(목록·상세가 security invoker로 호출하는 순수 변환 함수), `list_public_venues(...)`, `get_venue(uuid)`, `venue_to_json(venues)`, (마이그레이션 10) `get_game(uuid)`, `list_public_games(text, text)`, `list_game_reviews(uuid, int, int)`, `get_host_praise(uuid)` | O | O |
+| `get_my_profile`, `get_my_participation`, `list_my_meetings`, `list_meeting_participants`, 모든 쓰기 RPC, `admin_*`(조회 RPC 포함), (마이그레이션 10) `get_my_meeting_review`, `list_my_review_meeting_ids`, `has_played_game` | X | O |
+| `_`로 시작하는 내부 함수(트리거 함수 `_venues_before_write`·`_audit_admin_table_change`·`_games_before_write`, 후기 보조 `_review_*`·`_game_json`·`_game_rating_summary` 포함), `handle_new_user()`, `set_updated_at()` | X | X |
+
+- 후기·게임 공개 RPC는 **security definer**다(후기 테이블에 anon/authenticated 권한이 없으므로). 대신 함수 안에서 숨긴 후기·숨긴 모임·비활성 게임을 명시적으로 거르고, 출력에 `reviewer_id`·사용자 id·숨김 정보를 넣지 않는다(작성자 닉네임만 — `reviews.test.ts`가 키 목록과 id 노출 여부를 검사).
 
 ## 8. RLS 정책 매트릭스
 
@@ -332,6 +368,7 @@
 | meeting_participants | `user_id = (select auth.uid()) or is_meeting_host(meeting_id) or is_admin()` | 정책 없음(RPC만) |
 | reports | `reporter_id = (select auth.uid()) or is_admin()` | 정책 없음(RPC만) |
 | audit_logs | `is_admin()` | 정책 없음 |
+| meeting_reviews | 정책 없음(권한 없음 — RPC만) | 정책 없음(RPC만) |
 
 - 정책은 `to anon, authenticated`(또는 `to authenticated`)로 대상 역할을 명시한다.
 - 공개 화면에는 인원 수만 보인다. 참가자 닉네임 목록은 모임장(과 관리자)만 조회된다(`list_meeting_participants`).
@@ -362,7 +399,7 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 
 ### 9.4 `create_meeting(p jsonb) returns uuid`
 - 키: `category_id`, `game_id?`, `game_name?`, `title`, `description?`, `notice?`, `start_at`(오프셋 포함 ISO 8601), `duration_minutes`, `region_code`, `venue_id?`, `venue_note?`, `min_participants`, `max_participants`, `skill_level`, `approval_mode`, `allow_waitlist?`(기본 true), `holdem_policy_agreed?`
-- 거절: 로그인·active·온보딩 아님. `start_at < now() + 30분` 또는 `> now() + 90일` → `VALIDATION_FAILED`(start_at). 비활성/없는 카테고리·권역·게임. `game_id`와 `game_name` 동시 지정 → `VALIDATION_FAILED`(detail `game`). `venue_id`가 없거나 비공개이거나 권역 불일치 → `VALIDATION_FAILED`(venue_id). 길이·범위 위반 → `VALIDATION_FAILED`(detail=필드). 홀덤인데 동의 없음 → `HOLDEM_AGREEMENT_REQUIRED`. 최근 24시간 생성 5개 이상 → `RATE_LIMITED`(`create_24h`), `status in (open, closed) and start_at > now()`인 주최 모임 10개 이상 → `RATE_LIMITED`(`open_meetings`).
+- 거절: 로그인·active·온보딩 아님. `start_at < now() + 30분` 또는 `> now() + 90일` → `VALIDATION_FAILED`(start_at). 비활성/없는 카테고리·권역·게임. `game_id`와 `game_name` 동시 지정 → `VALIDATION_FAILED`(detail `game`). **게임 카테고리 ≠ 모임 카테고리 → `VALIDATION_FAILED`(game_id)**(마이그레이션 10 — `_meeting_input` 교체. 수정에서는 게임이나 카테고리가 바뀐 경우에만 검사해, 게임 카테고리가 나중에 바뀐 기존 모임도 제목 등은 고칠 수 있다). `venue_id`가 없거나 비공개이거나 권역 불일치 → `VALIDATION_FAILED`(venue_id). 길이·범위 위반 → `VALIDATION_FAILED`(detail=필드). 홀덤인데 동의 없음 → `HOLDEM_AGREEMENT_REQUIRED`. 최근 24시간 생성 5개 이상 → `RATE_LIMITED`(`create_24h`), `status in (open, closed) and start_at > now()`인 주최 모임 10개 이상 → `RATE_LIMITED`(`open_meetings`).
 - 동작: `pg_advisory_xact_lock(hashtext('hanpan.create_meeting'), hashtext(uid))`로 같은 사용자의 동시 생성을 직렬화 → meetings insert(`status=open`, 카운트 1/0/0, `end_at` 계산) → 모임장 참가 행 insert → audit `meeting.create`(category_id, start_at).
 
 ### 9.5 `update_meeting(p_meeting_id uuid, p jsonb) returns void`
@@ -459,6 +496,52 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 - `_audit_admin_table_change()`(after insert/update/delete on venues·categories·games, **security definer** — audit_logs insert 권한): §12의 `admin.venue_*`·`admin.category_*`·`admin.game_*`. meta는 바뀐 컬럼 이름 배열(`fields`, updated_at 제외)과 공개·활성 여부만 — 이름·주소·링크 같은 값은 남기지 않는다. 바뀐 컬럼이 없는 update는 기록하지 않는다. SQL Editor에서 고친 경우에도 actor_id null로 기록된다.
 - 트리거 함수는 EXECUTE 권한이 없어도 실행된다(트리거 발동 시 EXECUTE를 검사하지 않음 — PGlite에서 일반 역할 DML로 확인).
 
+### 9.19 후기 작성자 RPC (마이그레이션 10)
+
+자격(모두 만족해야 작성·수정): 모임이 끝났고(`end_at <= now()`) 끝난 뒤 14일 이내(`now() <= end_at + 14 days`), 취소·숨김 아님, 그 모임의 참가 행이 `status = 'confirmed'`(모임장 포함)이고 `attendance <> 'absent'`, 계정 active.
+판단 순서(mock `src/data/mock/reviewRules.ts`도 같다 — 계약 테스트 `adapter-contract-reviews.test.ts`):
+1. 계정 `_require_actor(true, false)`: `AUTH_REQUIRED` → `PROFILE_INCOMPLETE` → `ACCOUNT_DELETION_REQUESTED` → `ACCOUNT_RESTRICTED`
+2. 모임 없음, 또는 숨긴 모임인데 모임장·관리자·참가 행이 있는 사람이 아님 → `NOT_FOUND`(`_review_meeting_visible`)
+3. `REVIEW_NOT_ELIGIBLE`, detail(`_review_ineligible_reason` 순서): `cancelled` → `hidden` → `not_participant`(확정 참가 행 없음 — 대기·승인 대기·거절·취소 포함) → `not_ended` → `window_closed` → `absent`
+4. 입력 `VALIDATION_FAILED`, detail 순서: `input`(p가 객체 아님) · `game_rating`(정수 1~5, 타입) → `difficulty` → `comment`(공백 제거 후 200자, 빈 값 null) → `has_spoiler`(타입) → `host_tags`(배열·문자열·허용 목록·중복·6개) → 게임 없는 모임에 값이 있는 게임 필드(`game_rating`|`difficulty`|`comment`|`has_spoiler`) → 난이도·한 줄 평이 있는데 별점 없음(`game_rating`) → 모임장 자기 칭찬·탈퇴한 모임장 칭찬(`host_tags`) → 별점·태그 모두 없음(`empty`). 한 줄 평 없이 보낸 `has_spoiler=true`는 false로 저장한다.
+
+| 함수 | 동작 | audit |
+|---|---|---|
+| `upsert_meeting_review(p_meeting_id uuid, p jsonb) returns uuid` | 키 `game_rating?`, `difficulty?`, `comment?`, `has_spoiler?`, `host_tags?`. 사용자·모임 단위 advisory lock 후 있으면 수정(전체 값 교체), 없으면 작성(모임의 `game_id` 복사). 숨김 처리된 후기도 고칠 수 있다(숨김은 유지). 반환: 후기 id | `review.create`(meeting_id, has_rating, tag_count) / `review.update`(meeting_id, fields) — 한 줄 평·태그 내용은 남기지 않는다 |
+| `delete_my_meeting_review(p_meeting_id uuid) returns void` | `_require_actor(false, true)`(이용 제한도 자기 후기 삭제 가능 — 피해 축소) → 모임 없음 `NOT_FOUND` → 내 후기 없음 `NOT_FOUND` → 종료 14일 후 `REVIEW_NOT_ELIGIBLE`(window_closed). 연결된 신고의 `target_review_id`는 null | `review.delete`(meeting_id) |
+| `get_my_meeting_review(p_meeting_id uuid) returns jsonb` | `{ review: MyMeetingReview\|null, eligibility: { canReview, reason, deadline }, meetingHasGame, isHost }`. reason은 계정 사유 먼저(`account_deletion_requested`·`account_restricted`·`profile_incomplete`) 그다음 3의 detail. deadline = `end_at + 14 days`(UTC ISO). 비로그인 `AUTH_REQUIRED`, 모임 없음·볼 수 없음 `NOT_FOUND` | - |
+| `list_my_review_meeting_ids() returns jsonb` | 내가 후기를 쓴 모임 id 배열(최근 500). 내 모임 '완료' 탭 배지용 | - |
+
+`MyMeetingReview` = `{ id, meetingId, gameId|null, gameRating|null, difficulty|null, comment|null, hasSpoiler, hostTags[], isHidden, hiddenReason|null, createdAt, updatedAt }`(작성자 본인에게만 — 숨김 사유 포함).
+
+### 9.20 게임·후기 공개 조회 (마이그레이션 10, anon 가능, security definer + 명시 필터)
+
+| 함수 | 반환 |
+|---|---|
+| `get_game(p_game_id uuid)` | 활성 게임 `Game` 또는 null(없음·비활성) |
+| `list_public_games(p_q text default null, p_category text default null)` | 활성 게임 `Game[]`, 카테고리 정렬 → 이름 → id, 최대 100. `p_q` 이름 부분 일치(공백 제거, 50자, `\`·`%`·`_` 이스케이프), 모르는 카테고리는 0건. 모임 폼의 게임 선택용 |
+| `list_game_reviews(p_game_id uuid, p_limit int default 20, p_offset int default 0)` | `{ items: GameReview[], total }`. 활성 게임만(아니면 빈 목록), 숨긴 후기·숨긴 모임의 후기 제외, **한 줄 평이 있는 후기만**, 최신순(created_at desc, id), limit 1~50 |
+| `get_host_praise(p_host_id uuid)` | `{ total, tags: [{ tag, count }] }`. 그 사람이 모임장인 모임의 후기 중 숨김 제외·숨긴 모임 제외·**작성자 ≠ 모임장**·태그 1개 이상. total = 칭찬 태그를 남긴 후기 수, tags = 많은 순 → 허용 목록 순(0건 제외) |
+| `has_played_game(p_game_id uuid) returns boolean` | **로그인 필요**(anon EXECUTE 없음, sub 없으면 `AUTH_REQUIRED`). 같은 game_id의 끝난(취소 아님) 모임에 확정 참가 + 결석 아님이면 true(숨긴 모임 포함) |
+
+- `Game` = `{ id, name, categoryId, minPlayers|null, maxPlayers|null, playMinutes|null, isStory, description, isActive, createdAt, ratingSummary }`, `ratingSummary` = `{ average(소수 1자리 — round(avg, 1))|null, count, difficulty: { easy, normal, hard } }`. 집계 대상은 **별점이 있는 모든 비숨김 후기**(숨긴 모임의 후기 제외) — 목록(한 줄 평 있는 것만)과 범위가 다르다.
+- `GameReview` = `{ id, gameRating, difficulty|null, comment, hasSpoiler, authorNickname, createdAt }` — `reviewer_id`·사용자 id 없음. 탈퇴 요청한 작성자의 닉네임은 이미 "탈퇴한 사용자"이고, 프로필이 지워지면 후기도 cascade로 지워진다.
+
+### 9.21 관리자 후기·게임 RPC (마이그레이션 10, `is_admin()` 아니면 `NOT_ADMIN`)
+
+| 함수 | 동작 | audit |
+|---|---|---|
+| `admin_list_reviews(p_hidden_only boolean default false, p_limit int default 20, p_offset int default 0) returns jsonb` | `{ items: AdminReview[], total }`, 최신순, limit 1~50. `AdminReview` = `{ id, meetingId, meetingTitle, gameId\|null, gameName\|null, reviewerId, reviewerNickname\|null, gameRating, difficulty, comment, hasSpoiler, hostTags[], isHidden, hiddenReason, hiddenAt, createdAt, updatedAt }` | - |
+| `admin_set_review_hidden(p_review_id uuid, p_hidden boolean, p_reason text default null) returns void` | hidden null `VALIDATION_FAILED`(hidden), 숨길 때 사유 필수 ≤200 `VALIDATION_FAILED`(reason), 없음 `NOT_FOUND`. 해제하면 사유·시각·처리자 null. 숨긴 후기는 공개 목록·평점·칭찬 집계에서 빠지고 작성자는 사유를 본다 | `admin.review_hidden`(hidden) |
+| `admin_list_games() returns jsonb` | 비활성 포함 `Game[]`(평점 요약 포함), 카테고리 정렬 → 이름, 최대 500 | - |
+| `admin_list_report_items(...)`(교체) | 원래 키 + `reviewId`(target_review_id), `reviewComment`(그 후기의 한 줄 평) | - |
+
+게임 등록·수정·활성 전환은 공간과 같이 **테이블 직접 쓰기**(§9.18): `games.insert/update` + RLS `is_admin()`, 보정은 `games_before_write`, 감사는 `games_audit`(`admin.game_create|update|delete`, meta는 바뀐 컬럼 이름·is_active).
+
+### 9.22 후기 신고 `submit_review_report(p_review_id uuid, p_reason report_reason, p_body text default null) returns uuid` (마이그레이션 10)
+
+공개 화면에는 작성자 id가 없으므로 후기 id로 받는다([SECURITY §3.2](./SECURITY.md#32-후기평점-마이그레이션-10) 결정). 순서: `_require_actor(true, true)`(이용 제한 허용) → `p_review_id` null `VALIDATION_FAILED`(target_id) → reason null `VALIDATION_FAILED`(reason) → 본문 ≤1000·기타면 필수 `VALIDATION_FAILED`(body) → 후기 없음·숨김·숨긴 모임·한 줄 평 없음(공개되지 않은 후기) `NOT_FOUND` → 자기 후기 `CANNOT_REPORT_SELF` → 내부에서 `submit_report('user', 작성자, …)`를 그대로 호출(하루 10건 `RATE_LIMITED`/report_24h를 일반 신고와 함께 셈, 같은 작성자에 대한 미처리 신고가 있으면 `DUPLICATE_REPORT`) → 접수 행에 `target_review_id` 기록. 반환: report id.
+
 ## 10. 에러 코드
 
 | 코드 | 의미 | 주로 발생 | detail |
@@ -487,6 +570,7 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | `CANNOT_REPORT_SELF` | 본인·본인 모임 신고 | 신고 | |
 | `DUPLICATE_REPORT` | 같은 대상 미처리 신고 존재 | 신고 | |
 | `RATE_LIMITED` | 횟수 제한 | 생성·신고 | `create_24h`, `open_meetings`, `report_24h` |
+| `REVIEW_NOT_ELIGIBLE` | 후기 자격 없음(마이그레이션 10) | 후기 작성·수정·삭제 | `not_participant`, `not_ended`, `window_closed`, `cancelled`, `absent`, `hidden` (삭제는 `window_closed`만) |
 
 - 위 코드는 모두 SQLSTATE `P0001` + `message = 코드`. supabase-js에서는 `error.code === 'P0001'`, `error.message`가 코드, `error.details`가 detail이다(PostgREST 응답 필드 이름 — 어댑터 구현 시 실제 응답으로 확인).
 - 권한 없는 함수·테이블 접근(anon의 쓰기 RPC 호출, 직접 DML, `select *` on profiles/reports 등)은 SQLSTATE `42501` → 프론트 `PERMISSION_DENIED`.
@@ -521,9 +605,13 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | `admin.venue_create` / `admin.venue_update` / `admin.venue_delete` (트리거) | venue / 공간 id | (update) fields, (insert·update) is_public |
 | `admin.category_create` / `_update` / `_delete` (트리거) | category / 카테고리 id | (update) fields, is_active |
 | `admin.game_create` / `_update` / `_delete` (트리거) | game / 게임 id | (update) fields, is_active |
+| `review.create` (마이그레이션 10) | review / 후기 id | meeting_id, has_rating, tag_count |
+| `review.update` | review | meeting_id, fields(바뀐 필드 이름 배열) |
+| `review.delete` | review | meeting_id |
+| `admin.review_hidden` | review | hidden |
 
 - SQL Editor 수동 기록: `admin.role_grant`, `admin.role_revoke`([DEPLOYMENT §3.4](./DEPLOYMENT.md#34-최초-관리자-지정)).
-- `meta`에는 상태값·필드 이름·시각만 담고 신청 메시지·신고 본문·이메일·닉네임은 넣지 않는다. 예외: `admin.user_status`의 `note`는 관리자가 작성한 처리 메모다(이용자 입력 아님, ≤200). 숨김 사유·취소 사유는 meetings 컬럼에만 저장한다.
+- `meta`에는 상태값·필드 이름·시각만 담고 신청 메시지·신고 본문·후기 한 줄 평·이메일·닉네임은 넣지 않는다. 예외: `admin.user_status`의 `note`는 관리자가 작성한 처리 메모다(이용자 입력 아님, ≤200). 숨김 사유·취소 사유는 meetings 컬럼에만 저장한다.
 
 ## 13. 탈퇴·삭제와 FK 동작
 
@@ -534,6 +622,10 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | profiles → meeting_participants.user_id | cascade | 탈퇴자의 참가 기록(모임장 행 포함) 삭제. 지난 모임의 카운트는 보정하지 않음 |
 | profiles/meetings → reports 대상·신고자 | set null | 신고 기록은 남고 대상 참조만 끊김 |
 | venues → meetings.venue_id | restrict | 공간은 삭제 대신 `is_public=false`. 비공개 공간의 이름은 anon 목록·상세에서 null(관리자·definer 조회에서는 보임) |
+| meetings → meeting_reviews | cascade | 모임이 지워지면 후기도 지워진다(모임은 삭제 대신 취소·숨김) |
+| profiles → meeting_reviews.reviewer_id | cascade | 계정 삭제 시 그 사람의 후기 삭제(탈퇴 요청 단계에서는 남고 닉네임만 "탈퇴한 사용자") |
+| games → meeting_reviews.game_id | set null | 게임은 삭제 대신 비활성. 삭제되면 별점의 게임 연결만 끊기고 집계에서 빠진다 |
+| meeting_reviews → reports.target_review_id | set null | 후기를 지워도 신고 기록은 남는다(작성자 user 신고로) |
 
 ## 14. seed 정책
 
@@ -576,6 +668,9 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | 관리자 신고 목록의 대상 이름 | `admin_list_report_items`(jsonb, 대상 제목·닉네임 포함). 기존 `admin_list_reports`(행)는 유지 |
 | 공간·카테고리 쓰기 경로 | 기존 설계대로 테이블 직접 DML(RLS) + 감사 트리거. 관리자 조회만 RPC(NOT_ADMIN 일관) |
 | 닉네임 예약어 `운영진` | 포함 금지로 다시 추가(마이그레이션 8) |
+| 후기 작성자 신고 방식(공개 출력에 작성자 id가 없음) | 후기 id를 받는 `submit_review_report` + `reports.target_review_id`(마이그레이션 10). enum 추가 없이 기존 `user` 신고 규칙(중복·하루 10건)을 그대로 쓴다 |
+| 모임의 게임 연결 검증 | 활성 게임 + 게임 카테고리 = 모임 카테고리(`_meeting_input` 교체, 마이그레이션 10). 수정은 게임·카테고리 둘 다 그대로면 검사 안 함 |
+| 사람 평점 | 두지 않는다. 모임장은 긍정 칭찬 태그의 익명 집계만(§2.6) |
 
 남은 항목:
 
@@ -584,7 +679,7 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | 확정 게스트를 모임장이 제외하는 기능 | MVP 제외. 필요 시 신고·관리자 처리 |
 | restricted 계정의 기존 주최 모임 | 자동 취소하지 않고 관리자가 숨김·취소 판단 |
 | 탈퇴 요청 없이 auth.users가 삭제된 미래 모임 | 신청만 막음(`host_missing`). 공개 목록에서 뺄지, 자동 취소할지 결정 필요 |
-| 실제 Supabase에서의 GRANT·RLS·트리거 재확인 | `BLOCKED:` 개발용 프로젝트 필요 |
+| 실제 Supabase에서의 GRANT·RLS·트리거 재확인 | 개발 프로젝트 준비됨 — 1~9는 일부만 확인, 마이그레이션 10은 적용 후 [DEPLOYMENT §3.2.1](./DEPLOYMENT.md#321-새-마이그레이션-적용--push자동-배포-순서-마이그레이션-10-2026-11-30) 확인 SQL |
 
 ## 17. 프론트 어댑터용 RPC 시그니처 요약
 
@@ -642,12 +737,27 @@ MyProfile = {
 | `adminListVenues()` / `adminListCategories()` | `admin_list_venues()` / `admin_list_categories()` | `Venue[]` / `AdminCategory[]` |
 | `adminSaveVenue(id \| null, input)` | 테이블: `venues.insert(row).select('id')` 또는 `venues.update(row).eq('id', id).select('id')`. row = `{ name, region_code, address, venue_type, website_url, booking_url, description, is_public, info_verified_at }`(created_by 등은 보내지 않음) | id |
 | `adminSetVenuePublic(id, isPublic)` / `adminSetCategoryActive(id, isActive)` | 테이블: `venues.update({ is_public })` / `categories.update({ is_active })` `.eq('id', id).select('id')` | void |
+| `getGame(id)` (마이그레이션 10) | `get_game({ p_game_id })` — uuid가 아니면 요청 없이 null | `Game \| null` |
+| `listGames({ q?, category? })` | `list_public_games({ p_q, p_category })` — 빈 값·모르는 카테고리는 생략 | `Game[]`(프론트가 모르는 카테고리의 게임은 빼고 경고) |
+| `listGameReviews(gameId, page)` | `list_game_reviews({ p_game_id, p_limit, p_offset })` — uuid가 아니면 빈 목록 | `{ items: GameReview[], total }` |
+| `getHostPraise(hostId)` | `get_host_praise({ p_host_id })` — uuid가 아니면 `{ total: 0, tags: [] }` | `HostPraise`(모르는 태그는 버림) |
+| `hasPlayedGame(gameId)` | `has_played_game({ p_game_id })` — 세션이 없으면 요청 없이 false | boolean |
+| `getMyMeetingReview(meetingId)` | `get_my_meeting_review({ p_meeting_id })` — 세션이 없으면 null, uuid가 아니면 `NOT_FOUND` | `MyReviewState \| null` |
+| `saveMeetingReview(meetingId, input)` | `upsert_meeting_review({ p_meeting_id, p: { game_rating, difficulty, comment, has_spoiler, host_tags } })` — 다섯 키 항상 | 후기 id |
+| `deleteMyMeetingReview(meetingId)` | `delete_my_meeting_review({ p_meeting_id })` | void |
+| `listMyReviewedMeetingIds()` | `list_my_review_meeting_ids()` | `string[]` |
+| `submitReviewReport({ reviewId, reason, body })` | `submit_review_report({ p_review_id, p_reason, p_body })` | report id |
+| `adminListReviews({ hiddenOnly? }, page)` | `admin_list_reviews({ p_hidden_only, p_limit, p_offset })` | `{ items: AdminReview[], total }` |
+| `adminSetReviewHidden(id, hidden, reason)` | `admin_set_review_hidden({ p_review_id, p_hidden, p_reason })` | void |
+| `adminListGames()` | `admin_list_games()` | `Game[]` |
+| `adminSaveGame(id \| null, input)` | 테이블: `games.insert(row).select('id')` / `games.update(row).eq('id', id).select('id')`. row = `{ name, category_id, min_players, max_players, play_minutes, is_story, description, is_active }` | id |
+| `adminSetGameActive(id, isActive)` | 테이블: `games.update({ is_active }).eq('id', id).select('id')` | void |
 
 - 비로그인 상태에서 로그인 필요 RPC를 부르면 42501(권한 오류)이다. 어댑터는 세션이 없으면 `getMyProfile`·`getMyParticipation`을 호출하지 않고 null을, 그 밖의 로그인 필요 메서드는 호출 없이 `AUTH_REQUIRED`를 돌려준다.
 - uuid 형식이 아닌 id는 요청하지 않는다(조회 null, 쓰기 `NOT_FOUND`). PostgREST의 `22P02`(잘못된 uuid) 오류를 피하려는 것이다.
 - `listMeetings`의 `date`는 `kstDayRange`로 `p_date_from`/`p_date_to`(UTC ISO)로 바꾸고, 빈 필터는 생략한다. `p_sort`·`p_limit`(1~50 보정)·`p_offset`은 항상 보낸다.
 - `create_meeting`/`update_meeting`의 `p`는 항상 17개 키 전체를 보낸다(`start_at`은 오프셋 포함 ISO → UTC `Z`로 정규화, 오프셋 없는 값은 보내지 않고 `VALIDATION_FAILED`(start_at)). `game_id`(Phase 4): 등록된 게임에 연결된 모임을 수정하면서 게임명을 바꾸지 않았으면 `game_id` = 원래 id, `game_name` = null로 연결을 유지한다. 게임명을 바꾸거나 비우면 `game_id` = null + `game_name`(직접 입력). 그 밖에는 항상 `game_id: null`. 둘을 동시에 보내지 않는다(`VALIDATION_FAILED`/game).
-- 관리자 테이블 쓰기 오류: check·not null·FK·enum 위반(23514·23502·23503·22P02 등) → `VALIDATION_FAILED`(detail은 오류 메시지의 제약·컬럼 **이름**에서만 — 예 `venues_website_url_format` → `website_url`; 입력 행 값이 담긴 details는 쓰지 않음), 42501 → `NOT_ADMIN`. RLS에 막힌 update는 0행이므로 `is_admin()`을 불러 `NOT_ADMIN`/`NOT_FOUND`를 가른다(안내용, 경계 아님).
+- 관리자 테이블 쓰기 오류: check·not null·FK·unique·enum 위반(23514·23502·23503·23505·22P02 등) → `VALIDATION_FAILED`(detail은 오류 메시지의 제약·컬럼 **이름**에서만 — 예 `venues_website_url_format` → `website_url`, `games_players_order` → `min_players`, `games_category_id_fkey` → `category_id`, 게임 이름 중복 `games_name_lower_key` → `name_taken`; 입력 행 값이 담긴 details는 쓰지 않음), 42501 → `NOT_ADMIN`. RLS에 막힌 update는 0행이므로 `is_admin()`을 불러 `NOT_ADMIN`/`NOT_FOUND`를 가른다(안내용, 경계 아님).
 - void 함수의 응답 본문은 쓰지 않는다. 시각은 응답 검증 때 `YYYY-MM-DDTHH:mm:ss.sssZ`로 정규화한다(마이크로초는 밀리초로 자름).
 - `MyParticipation`(src/data/types.ts)은 `Participation`의 부분집합이라 그대로 쓸 수 있다. `Participant`는 `list_meeting_participants` 원소와 같다.
 

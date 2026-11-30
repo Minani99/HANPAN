@@ -14,9 +14,9 @@ describe('mock seed', () => {
     (m) => !m.hidden && m.status !== 'cancelled' && Date.parse(m.startAt) > NOW.getTime(),
   );
 
-  it('12~16개, 같은 기준 시각이면 같은 결과', () => {
+  it('12~22개(끝난 모임 4개 포함 — 후기 확인용), 같은 기준 시각이면 같은 결과', () => {
     expect(records.length).toBeGreaterThanOrEqual(12);
-    expect(records.length).toBeLessThanOrEqual(16);
+    expect(records.length).toBeLessThanOrEqual(22);
     expect(createSeedMeetings(NOW)).toEqual(records);
     expect(new Set(records.map((m) => m.id)).size).toBe(records.length);
   });
@@ -88,5 +88,51 @@ describe('mock seed', () => {
     const cancelled = db.meetings.find((m) => m.status === 'cancelled');
     expect(cancelled).toMatchObject({ confirmedCount: 1, pendingCount: 0, waitlistCount: 0 });
     expect(createSeedDb(NOW)).toEqual(db);
+  });
+});
+
+describe('mock seed: 게임·후기(v3)', () => {
+  const db = createSeedDb(NOW);
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('게임 8개(스토리형 3·비활성 1), 연결된 모임의 장르 = 게임 장르, gameName = 게임 이름', () => {
+    expect(db.games).toHaveLength(8);
+    expect(db.games.filter((game) => game.isStory)).toHaveLength(3);
+    expect(db.games.filter((game) => !game.isActive).map((game) => game.id)).toEqual(['seed-game-08']);
+    for (const game of db.games.filter((item) => item.isStory)) expect(game.name.startsWith('[예시]')).toBe(true);
+    for (const meeting of db.meetings.filter((item) => item.gameId)) {
+      const game = db.games.find((item) => item.id === meeting.gameId);
+      expect(game, meeting.id).toBeDefined();
+      expect(game?.categoryId, meeting.id).toBe(meeting.categoryId);
+      expect(meeting.gameName, meeting.id).toBe(game?.name);
+    }
+  });
+
+  it('예시 후기는 자격 규칙을 지킨다(끝난 모임·확정·결석 아님·종료 후 14일 안에 작성·모임장 자기 칭찬 없음), 스포일러 1개 이상', () => {
+    expect(db.reviews.length).toBeGreaterThanOrEqual(6);
+    expect(db.reviews.some((review) => review.hasSpoiler)).toBe(true);
+    for (const review of db.reviews) {
+      const meeting = db.meetings.find((item) => item.id === review.meetingId)!;
+      const row = db.participants.find((item) => item.meetingId === review.meetingId && item.userId === review.reviewerId);
+      expect(row?.status, review.id).toBe('confirmed');
+      expect(row?.attendance, review.id).not.toBe('absent');
+      expect(Date.parse(meeting.endAt)).toBeLessThanOrEqual(Date.parse(review.createdAt));
+      expect(Date.parse(review.createdAt) - Date.parse(meeting.endAt)).toBeLessThanOrEqual(14 * DAY);
+      expect(review.gameId).toBe(meeting.gameId);
+      if (meeting.hostId === review.reviewerId) expect(review.hostTags).toEqual([]);
+      expect(review.gameRating !== null || review.hostTags.length > 0).toBe(true);
+    }
+  });
+
+  it('예시사용자A: 아직 후기를 쓰지 않은, 자격 있는 끝난 모임(게임 연결)이 있다 — 후기 작성 E2E 대상', () => {
+    const meeting = db.meetings.find((item) => item.id === 'seed-meeting-17')!;
+    expect(meeting.gameId).toBe('seed-game-01');
+    expect(Date.parse(meeting.endAt)).toBeLessThan(NOW.getTime());
+    expect(NOW.getTime() - Date.parse(meeting.endAt)).toBeLessThan(14 * DAY);
+    expect(db.participants.find((row) => row.meetingId === meeting.id && row.userId === DEV_ACCOUNT_IDS.hostA)).toMatchObject({
+      status: 'confirmed',
+      attendance: 'attended',
+    });
+    expect(db.reviews.some((review) => review.meetingId === meeting.id && review.reviewerId === DEV_ACCOUNT_IDS.hostA)).toBe(false);
   });
 });

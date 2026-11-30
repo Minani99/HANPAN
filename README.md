@@ -7,13 +7,13 @@
 
 | 항목 | 상태 |
 |---|---|
-| 단계 | **MVP**. Phase 0~5(출시 전 QA·접근성·보안 점검, Cloudflare Pages 배포 준비)까지 마쳤습니다 |
+| 단계 | **MVP**. Phase 0~5(출시 전 QA·접근성·보안 점검, Cloudflare Pages 배포 준비)까지 마쳤습니다. 2026-11-30 **모임 후기·평점**(게임 평가·모임장 칭찬 태그·게임 페이지)을 추가했습니다 — 개발용 Supabase에는 아직 마이그레이션 10을 적용하지 않았습니다([DEPLOYMENT §3.2.1](docs/DEPLOYMENT.md#321-새-마이그레이션-적용--push자동-배포-순서-마이그레이션-10-2026-11-30)) |
 | 배포 | **개발용 Supabase에 연결된 공유용 사이트를 Cloudflare Pages에 배포했습니다(운영 출시 아님, 2026-11-26).** 주소는 운영자에게 문의하세요. 로그인은 Google 테스트 사용자로 등록된 계정만 됩니다(최대 100명). 운영 출시에는 운영 Supabase 프로젝트·정책 확정·사용자 승인이 필요합니다([출시 체크리스트](docs/NEXT_STEPS.md), [DEPLOYMENT §8.1](docs/DEPLOYMENT.md#81-개발용-공유-사이트-운영-메모)) |
 | 데이터 | `.env.local`(Supabase 환경 변수)이 **없으면** 개발 서버는 **개발용 mock 데이터**로 동작합니다. 모임·공간·계정은 모두 가상이고, 모임 제목은 `[예시]`로 시작합니다. 실제 모임이 아닙니다. `.env.local`이 **있으면** `npm run dev`는 그 Supabase 프로젝트의 실제 데이터를 씁니다(예시 데이터는 `npm run dev:e2e`) |
 | Supabase | **개발 프로젝트에 연결해 핵심 흐름 일부를 확인했습니다**(2026-11-26): 마이그레이션 9개 적용, Google 로그인 왕복, 최초 설정, 모임 만들기·상세·내 모임, 관리자 지정·관리자 화면 조회. **아직 확인하지 않은 항목이 남아 있습니다**: 두 번째 계정이 필요한 흐름(참가 신청·승인·거절·출석·대기), 신고, 관리자 쓰기(공간 저장·숨김·계정 제한 등), 오류 응답 형식, 동시 신청 경쟁, Kakao, 운영 프로젝트([DEPLOYMENT §6.1](docs/DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트)). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로도 확인합니다 |
 | CI | GitHub Actions 워크플로 **첫 실행 성공**(2026-11-26, 커밋 `461fb9d`, 약 8분 — [CI](#ci)) |
 
-화면: 탐색·상세·신청·모임 만들기/수정·내 모임·참가자 관리·로그인/프로필·공간·신고·관리자 도구·정책.
+화면: 탐색·상세·신청·모임 만들기/수정·내 모임·참가자 관리·로그인/프로필·공간·신고·관리자 도구·정책·후기 대화상자·게임 페이지.
 
 ## 빠른 시작
 
@@ -68,10 +68,10 @@ npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터
 | `npm run test` | 단위·컴포넌트 테스트 (Vitest + React Testing Library + jsdom). 로컬 `.env.local`의 `VITE_` 값도 읽는다 — 위 "빠른 시작" |
 | `npm run test:tz` | 단위·컴포넌트 테스트를 다른 시스템 시간대로 한 번 더(기본 America/Los_Angeles, `npm run test:tz -- UTC Pacific/Kiritimati`처럼 지정). 시간대가 실제로 적용됐는지 먼저 확인한다. Git Bash의 `TZ=America/Los_Angeles npm run test`는 시간대가 넘어가지 않으므로(`/`가 든 값) 이 명령을 쓴다 |
 | `npm run test:db` | DB 테스트 (PGlite: 마이그레이션·GRANT·RLS·RPC 규칙 + Supabase 어댑터 계약 테스트) |
-| `npm run db:bundle` | 마이그레이션을 한 파일로 묶기 → `supabase/.bundle/all-migrations.sql` (Git 제외, seed 미포함, SQL Editor 붙여 넣기용) |
+| `npm run db:bundle` | 마이그레이션을 한 파일로 묶기 → `supabase/.bundle/all-migrations.sql` (Git 제외, seed 미포함, SQL Editor 붙여 넣기용). 이미 적용한 프로젝트는 `npm run db:bundle -- --after 20261124000900`처럼 마지막으로 적용한 파일의 타임스탬프를 주면 그 뒤 파일만 `supabase/.bundle/migrations-after-<타임스탬프>.sql`로 묶는다(begin … commit) |
 | `npm run test:e2e` | E2E 테스트 (Playwright, Chromium, mock) — 개발 서버(포트 5179)를 자동으로 띄웁니다. 접근성(axe 390·1280px, 키보드, 글자 200%), 브라우저 시간대가 KST가 아닐 때(LA·UTC)의 KST 표시·저장 포함 |
 | `npm run test:csp` | CSP 스모크 테스트 — 빌드 2종(mock·가짜 Supabase env)을 임시 폴더에 만들고 생성된 `_headers`를 붙여 주요 화면의 CSP 위반 0건 확인(끝나면 임시 폴더 삭제). verify에는 없음 |
-| `npm run screenshots` | 홈 6개 뷰포트 + 상세·만들기(390/1280)·내 모임(390)·참가자 관리(1280)·로그인(390) → `docs/screenshots/phase1`, 공간 목록(390/1280)·공간 상세(390)·관리자 신고 탭(1280)·운영정책(390) → `docs/screenshots/phase4`, 글자 200% 대표 화면 5장 → `docs/screenshots/phase5`, 비교용 시안 → `docs/screenshots/reference` |
+| `npm run screenshots` | 홈 6개 뷰포트 + 상세·만들기(390/1280)·내 모임(390)·참가자 관리(1280)·로그인(390) → `docs/screenshots/phase1`, 공간 목록(390/1280)·공간 상세(390)·관리자 신고 탭(1280)·운영정책(390) → `docs/screenshots/phase4`, 글자 200% 대표 화면 5장 → `docs/screenshots/phase5`, 후기 대화상자(390)·게임 페이지(390/1280)·끝난 모임 상세(390)·관리자 게임/후기 탭(1280) → `docs/screenshots/reviews`, 비교용 시안 → `docs/screenshots/reference` |
 | `npm run check:seed` | `dist/`에 개발용 seed 데이터가 섞이지 않았는지 검사 (빌드 후 실행) |
 | `npm run check:dist` | 배포 산출물 점검: `404.html`·`_redirects` 없음(Pages SPA 폴백), `_headers`가 현재 env와 일치, `index.html` 인라인 코드 없음, 비밀 키 값 없음, `robots.txt` |
 | `npm run check:builds` | 운영 빌드 변형 검증(임시 폴더, 끝나면 삭제): env 없음·가짜 Supabase env는 성공, service_role·`sb_secret_`·`SERVICE_ROLE` 이름·http·경로 있는 URL은 빌드 실패 |
@@ -96,7 +96,7 @@ npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터
 - 워크플로가 시작되는지(시작되지 않으면 저장소 Settings → Actions에서 Actions 허용 여부).
 - 로그의 actions 버전: `actions/checkout`·`actions/setup-node`·`actions/upload-artifact` 모두 `@v5`로 받아지는지, Node 런타임 사용 중단 경고가 없는지. 이 버전은 워크플로를 만들 때 확인하지 못했다.
 - `npm ci`가 오류 없이 끝나는지(Linux용 네이티브 패키지 포함), Node 버전이 `.nvmrc`(24.18.0)인지.
-- 통과 수: 단위 438(UTC·LA 각각), DB 232, E2E 69, CSP 5, 빌드 변형 15/15. `flaky`(재시도 후 통과) 표시가 있으면 원인을 본다.
+- 통과 수(2026-11-30 로컬 기준): 단위 494(UTC·LA 각각), DB 267, E2E 77, CSP 5, 빌드 변형 15/15(첫 실행 때는 438·232·69). `flaky`(재시도 후 통과) 표시가 있으면 원인을 본다.
 - 실패했다면 실행 화면 아래 Artifacts의 `playwright-report-attempt-<n>`을 받아 `npx playwright show-report <압축 푼 폴더>/playwright-report`(CSP는 `playwright-report/csp`) 또는 `npx playwright show-trace <trace.zip>`으로 연다.
 - 걸린 시간(예상 약 20분). 오래 걸리면 `timeout-minutes`를 조정한다.
 
@@ -118,15 +118,16 @@ npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터
 - 예시 모임은 현재 시각(KST) 기준 앞으로 7일 안에 생성되며 모든 제목이 `[예시]`로 시작합니다. 장소는 '보드게임 카페 A' 같은 가상의 이름입니다.
 - 예시 공간 11곳(공개 10·비공개 1)은 가상의 이름, '대전 서구 예시로 12 (가상 주소)' 같은 명백한 예시 주소, `https://example.com/...` 또는 빈 링크만 씁니다. 관리자 화면 확인용 예시 신고 3건도 있습니다.
 - mock은 DB RPC 규칙(`docs/DB_SCHEMA.md` §4~§11)을 `src/data/mock/rules.ts`에서 흉내 냅니다(정원은 모임장 포함, 대기자 자동 승격 없음, 시작 30분~90일, 레이트 리밋 등). **보안 경계가 아니며** 규칙의 정답은 DB입니다.
-- 상태(모임·신청·프로필·로그인 계정·공간·신고·카테고리)는 브라우저 `localStorage`의 `hanpan.mock.v2`에 저장돼 새로고침해도 유지됩니다(Phase 4에서 v1 → v2, 이전 값은 버리고 새로 만듦). 24시간이 지나면 예시 데이터를 새로 만듭니다.
+- 예시 게임 8개(스토리형 3개는 `[예시] 저택의 마지막 밤` 같은 가상 이름, 1개는 비활성)와 끝난 예시 모임 4개·예시 후기 8개(스포일러 1개 포함)가 있습니다. 예시사용자A가 아직 후기를 쓰지 않은 끝난 모임은 `/meetings/seed-meeting-17`입니다.
+- 상태(모임·신청·프로필·로그인 계정·공간·신고·카테고리·게임·후기)는 브라우저 `localStorage`의 `hanpan.mock.v3`에 저장돼 새로고침해도 유지됩니다(Phase 4에서 v1 → v2, 후기·평점에서 v2 → v3 — 이전 값은 버리고 새로 만듦). 24시간이 지나면 예시 데이터를 새로 만듭니다.
   로그인 화면 아래 **"개발용 테스트 계정"** 섹션에서 계정을 고르거나 **"개발 데이터 초기화"**로 처음 상태로 되돌릴 수 있습니다(mock 모드에서만 보임).
 
 ### 개발용 테스트 계정 (mock 전용, 실제 사용자 아님)
 
 | 계정 | 용도 |
 |---|---|
-| 예시사용자A | 예시 모임 2개 주최(승인 대기 신청 있음, 진행 중 모임 출석 체크), 확정·대기·완료·취소·거절 신청 내역 |
-| 예시사용자B | 신청 내역 없는 일반 사용자 (신청 흐름 확인용) |
+| 예시사용자A | 예시 모임 2개 주최(승인 대기 신청 있음, 진행 중 모임 출석 체크), 확정·대기·완료·취소·거절 신청 내역, 끝난 모임 후기(작성함·아직 안 씀·기간 지남·결석) |
+| 예시사용자B | 예정된 신청 내역이 없는 일반 사용자 (신청 흐름 확인용). 지난 모임 2개에 출석해 후기를 남겼음 |
 | 예시신규사용자 | 최초 설정(닉네임·약관 동의) 전 — 신청·만들기 시 `/profile?onboarding=1`로 안내 |
 | 예시관리계정 | 관리자 권한 — 마이 → "관리자 도구 열기"(`/admin`). mock은 이 계정만 관리자 메서드를 허용하고 나머지는 `NOT_ADMIN`(관리자 취소는 DB처럼 없는·볼 수 없는 모임이면 `NOT_FOUND`가 먼저) |
 
@@ -198,24 +199,26 @@ src/
                              HoldemNotice, MeetingForm, useMeetingFormOptions(공개 공간·활성 카테고리)
   components/venue/          VenueRow(공간 목록 행)
   components/report/         ReportDialog(신고 접수)
-  components/admin/          AdminReportsTab, AdminMeetingsTab, AdminUsersTab, AdminVenuesTab, AdminCategoriesTab, adminShared
+  components/admin/          AdminReportsTab, AdminMeetingsTab, AdminReviewsTab, AdminUsersTab, AdminVenuesTab, AdminGamesTab, AdminCategoriesTab, adminShared
+  components/review/         StarRating(별점 라디오 그룹·읽기 전용 별), ReviewDialog(게임 평가 + 모임장 칭찬)
   components/content/        Markdown(정책 문서 렌더러 — React 요소만)
   content/policies/          terms.md, privacy.md, operations.md(이용자 공개용 초안, ?raw import)
   components/explore/        ExploreHero, HeroArt, QuickActions, ExploreAsides
   pages/                     Explore, MeetingDetail, MeetingCreate, MeetingEdit, Participants, MyMeetings, Login,
-                             AuthCallback, Profile, AccountDeletionRequested, Venues, VenueDetail, Admin, Policy,
+                             AuthCallback, Profile, AccountDeletionRequested, Venues, VenueDetail, Game, Admin, Policy,
                              NotFound, RouteError
   lib/                       date.ts(KST), filters.ts(URL ↔ 필터), returnTo.ts(로그인 후 복귀 경로 검증), env.ts,
                              focusField.ts, cn.ts, useDocumentTitle.ts, externalUrl.ts(https 확인), markdown.ts(부분집합 파서),
                              devConsole.ts(개발 모드 전용 콘솔), zodConfig.ts(Zod jitless — CSP에서 eval 시험 끄기, main.tsx 첫 import)
   domain/                    categories, regions, meetingPhase, skillLevels, limits(서버와 같은 한도),
                              meetingSchema·profileSchema(Zod), detailCta(상세 CTA 상태표), myMeetings(분류),
-                             participation, errorMessages(코드별 한국어 문구), venues(유형·검증·쿼리), reports(사유·검증·오류 문구)
+                             participation, errorMessages(코드별 한국어 문구), venues(유형·검증·쿼리), reports(사유·검증·오류 문구),
+                             reviews(후기 규칙·칭찬 태그 허용 목록·마감·폼 검증), games(게임 표시·관리자 폼 검증)
   data/                      types.ts, adapter.ts(DataAdapter·AuthAdapter·DataAdapterError), index.ts(팩토리·context),
                              unconfigured.ts, useMeetingList.ts, useAsyncData.ts,
-                             mock/(개발 전용: adapter, rules, seed, records, query),
+                             mock/(개발 전용: adapter, rules, reviewRules, seed, records, query),
                              supabase/(동적 import: adapter, auth, client, keyGuard, rpcArgs, mapping, errors)
-supabase/                    migrations/(9개), seed.sql(개발 전용), tests/(PGlite DB 테스트·어댑터 계약 테스트)
+supabase/                    migrations/(10개), seed.sql(개발 전용), tests/(PGlite DB 테스트·어댑터 계약 테스트)
 scripts/                     check-no-seed.mjs(빌드 결과 seed 유입 검사), bundle-migrations.mjs(db:bundle), race-test.ts(동시성, BLOCKED),
                              write-headers.mjs(빌드 후 dist/_headers 생성), check-dist.mjs(산출물 점검), check-builds.mjs(빌드 변형 검증),
                              csp-preview.mjs(CSP 스모크용 빌드·미리보기 서버), test-tz.mjs(test:tz — 다른 시스템 시간대로 단위 테스트),
@@ -249,7 +252,8 @@ public/robots.txt            /admin·/auth/만 Disallow(보안 수단 아님). S
   https 외부 링크(새 창, `noopener noreferrer`)·소개·이 공간의 예정 모임). 실시간 영업 상태·예약 가능 시간·지도 없음
 - 신고(`ReportDialog`): 사유 7종(필수), 상세 내용(기타면 필수, 1000자), 자동 제재 없음 안내, 실제 접수 성공 시에만 "신고가 접수됐어요",
   중복·하루 10건·자기 신고 등 오류 문구. 진입점: 모임 상세(이 모임/모임장), 참가자 관리(참가자 행 "신고")
-- 관리자 도구(`/admin`): 로그인 + 관리자만(아니면 권한 없음, **서버 권한이 진짜 경계**). 탭 — 신고(상태 필터·상태/메모 저장), 모임(검색·숨김만·숨김/해제·취소),
+- 모임 후기·평점(2026-11-30, 마이그레이션 10): 끝난 모임의 확정 참가자(모임장 포함)·결석 아님·종료 후 14일 안·active 계정이 후기 1개(수정·삭제 가능). 게임 평가(게임 연결 모임만 — 별점 1~5·난이도·한 줄 평 200자·스포일러 표시)는 게임 페이지(`/games/:id`)에 공개, 모임장 칭찬 태그(긍정 6종, 모임장 자기 칭찬 불가)는 개수만 익명 집계 — **사람에게 숫자 평점은 없음**. 불편한 점은 신고로. 모임 상세에 게임 링크·평점·모임장 칭찬·후기 CTA(마감일 KST)·스토리형 이미 플레이 안내, 모임 만들기·수정에 게임 선택(장르의 활성 게임 + 직접 입력), 내 모임 완료 탭 후기 배지·링크, 관리자 후기 탭(숨김 사유 필수)·게임 탭(등록·수정·활성 전환), 게임 페이지 후기 신고(후기 id로 — 작성자 id 비공개). 공개 게임 목록 화면은 아직 없음
+- 관리자 도구(`/admin`): 로그인 + 관리자만(아니면 권한 없음, **서버 권한이 진짜 경계**). 탭 — 신고(상태 필터·상태/메모 저장, 후기 신고 표시), 모임(검색·숨김만·숨김/해제·취소), 후기(전체/숨김만·숨김/해제), 게임(등록·수정·활성 전환),
   사용자(검색·이용 제한/해제), 공간(등록·수정·공개 전환), 카테고리(활성/비활성)
 - 정책(`/policies/terms|privacy|operations`): 초안 배너 + 의존성 없는 마크다운 부분집합 렌더러(HTML 해석 없음), 정해지지 않은 값은 "확정 전"
 - 오류 경계: 라우트 오류 화면 + 앱 전역 오류 경계(데이터 계층 오류는 코드별 문구), 콘솔 출력은 개발 모드 전용(`devWarn`/`devError`)
@@ -260,6 +264,7 @@ public/robots.txt            /admin·/auth/만 Disallow(보안 수단 아님). S
 - DB(`supabase/migrations/`): 스키마·GRANT·RLS·RPC·기준 데이터 + 닉네임 예약어(포함 금지 관리자·운영자·운영진·운영팀·admin·hanpan / 완전 일치 금지 한판·탈퇴한사용자)
   + 공간 공개 조회·탐색 목록 공간 필터(마이그레이션 6) + 관리자 조회 RPC·공간 쓰기 보정·관리자 테이블 감사 트리거(7) + 예약어 '운영진'(8)
   + 관리자 권한은 active 계정만(`is_admin()`에 계정 상태 반영 — 9, Phase 5 검수)
+  + 모임 후기·평점(`meeting_reviews`·games 확장·후기 RPC 13개·모임의 게임 활성·카테고리 일치 검증 — 10)
 - 탈퇴한 모임장(`hostId`·`hostNickname` null): 상세 모임장 행에 "탈퇴한 사용자", 신청 대신 마감 안내
 - 404 화면(없는 경로·없는 정책 slug)
 - Phase 5(출시 전 점검): 보안 헤더(CSP 등) 빌드 생성(`dist/_headers`, Supabase origin은 env에서), Zod JIT 끄기(CSP unsafe-eval 없이), SPA 폴백을 Pages 기본 동작으로(`_redirects` 삭제), `.nvmrc`, `robots.txt`,

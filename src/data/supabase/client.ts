@@ -53,7 +53,7 @@ export interface ReferenceSelectLike {
 }
 
 /**
- * 관리자 테이블 직접 쓰기(venues·categories, RLS is_admin — docs/DB_SCHEMA.md §7·§8).
+ * 관리자 테이블 직접 쓰기(venues·categories·games, RLS is_admin — docs/DB_SCHEMA.md §7·§8).
  * insert(row).select(cols) / update(patch).eq(col, value).select(cols): 쓴 행의 지정 컬럼을 배열로 돌려받는다.
  * RLS에 막힌 update는 오류 없이 0행이다(호출한 쪽이 판단).
  */
@@ -65,7 +65,7 @@ export interface TableWriteLike {
 }
 
 export type ReferenceTable = 'categories' | 'regions';
-export type AdminWritableTable = 'categories' | 'venues';
+export type AdminWritableTable = 'categories' | 'venues' | 'games';
 
 export interface SupabaseClientLike {
   rpc(fn: string, args: Record<string, unknown>): PromiseLike<PostgrestResultLike>;
