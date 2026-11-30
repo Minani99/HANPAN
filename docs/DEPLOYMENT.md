@@ -1,10 +1,10 @@
 # 배포·설정 가이드 (Supabase + Cloudflare Pages)
 
-상태: 개발 프로젝트 첫 연결 반영 (2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)). 이전: Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·Kakao·Cloudflare Pages·실제 배포는 `BLOCKED:`
+상태: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·Kakao·운영 배포는 `BLOCKED:`
 
-> **현재 상태(2026-11-26):** **개발용** Supabase 프로젝트와 Google OAuth 클라이언트(게시 상태 "테스트 중")를 만들고, 로컬 개발 서버(`.env.local`)에서 로그인 왕복과 핵심 흐름 일부를 확인했다(§6.1). 두 번째 계정이 필요한 흐름·동시 신청 경쟁·Kakao는 아직 확인하지 않았다. **운영** Supabase 프로젝트, Kakao 앱, Cloudflare Pages 프로젝트, 도메인은 아직 없다(`BLOCKED:`).
+> **현재 상태(2026-11-26):** **개발용** Supabase 프로젝트와 Google OAuth 클라이언트(게시 상태 "테스트 중")를 만들고, 로컬 개발 서버(`.env.local`)에서 로그인 왕복과 핵심 흐름 일부를 확인했다(§6.1). 같은 날 **개발용 Supabase에 연결된 공유·체험용 사이트**를 Cloudflare Pages에 배포했다(§7·§8). **운영 출시가 아니다**(§8.1). 두 번째 계정이 필요한 흐름·동시 신청 경쟁·Kakao는 아직 확인하지 않았다. **운영** Supabase 프로젝트, Kakao 앱, 운영 도메인은 아직 없다(`BLOCKED:`).
 > 아래 외부 콘솔 단계는 모두 **사용자가 직접** 수행한다. 실제 운영 배포는 사용자 승인 후에만 한다.
-> 앱 쪽 준비는 끝났다: env 2개(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)를 넣으면 Supabase 어댑터가 동작하고(개발 프로젝트에서 확인), `npm run build`가 환경에 맞는 보안 헤더(`dist/_headers`)를 만든다. Cloudflare에 연결해 확인한 적은 없다.
+> 앱 쪽 준비는 끝났다: env 2개(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)를 넣으면 Supabase 어댑터가 동작하고(개발 프로젝트에서 확인), `npm run build`가 환경에 맞는 보안 헤더(`dist/_headers`)를 만든다. Cloudflare Pages가 이 헤더를 응답에 그대로 붙이는 것도 첫 배포에서 확인했다(§8).
 > 콘솔 메뉴 이름과 위치는 각 서비스가 바꿀 수 있다. 화면이 다르면 각 서비스 공식 문서를 기준으로 한다. 이 문서에서 `미확인:`으로 표시한 것은 실제 화면·배포에서 확인해야 한다.
 
 관련 문서: [ARCHITECTURE §11](./ARCHITECTURE.md#11-환경-변수) · [SECURITY](./SECURITY.md) · [DB_SCHEMA](./DB_SCHEMA.md) · [OPERATIONS](./OPERATIONS.md)(백업·장애 대응) · [NEXT_STEPS](./NEXT_STEPS.md)(출시 체크리스트)
@@ -13,12 +13,12 @@
 
 | # | 단계 | 상태 |
 |---|---|---|
-| 1 | 준비물 확인(§1)과 환경 변수 값 정리(§2) | 개발 프로젝트 값은 정리함(로컬 `.env.local`). 운영 값은 `BLOCKED:` |
+| 1 | 준비물 확인(§1)과 환경 변수 값 정리(§2) | 개발 프로젝트 값은 정리함(로컬 `.env.local`, Pages 환경 변수 — §7). 운영 값은 `BLOCKED:` |
 | 2 | Supabase: 개발용 프로젝트 → 마이그레이션 → Auth URL → (첫 로그인 후) 관리자 지정(§3) | **개발 프로젝트 완료(2026-11-26)** |
 | 3 | Google OAuth(§4), 필요하면 Kakao(§5) | **Google 완료(2026-11-26, 개발 프로젝트·테스트 상태)**. Kakao 미설정 |
 | 4 | 로컬에서 개발용 프로젝트로 첫 연결 확인 + 동시 신청 경쟁 테스트(§6) | **일부 완료(2026-11-26, §6.1)**. 두 번째 계정 흐름·오류 응답 모양·`npm run preview`·동시 신청 경쟁은 미실행 |
-| 5 | Cloudflare Pages 프로젝트·빌드 설정·환경 변수(§7) → 프리뷰 배포 확인(§8) | `BLOCKED:` |
-| 6 | 운영 Supabase 프로젝트를 같은 순서로 준비 → 운영 배포(사용자 승인) → 배포 직후 스모크(§9) | `BLOCKED:` |
+| 5 | Cloudflare Pages 프로젝트·빌드 설정·환경 변수(§7) → 프리뷰 배포 확인(§8) | **개발용 공유 배포 완료(2026-11-26)**: Git 연동·main 자동 배포, 환경 변수 = 개발 프로젝트(§7), 응답 헤더·SPA 폴백·배포 사이트 Google 로그인 확인(§8). 빌드 로그의 Node 버전 등 일부 `미확인:`. 운영 출시 아님(§8.1) |
+| 6 | 운영 Supabase 프로젝트를 같은 순서로 준비 → 운영 배포(사용자 승인) → 배포 직후 스모크(§9) | `BLOCKED:`. Pages Production 환경 변수는 지금 개발 프로젝트를 가리킨다 — 운영 출시 때 바꾼다(§7) |
 | 7 | 문제가 생기면 롤백(§10). 백업·장애 대응은 [OPERATIONS §8~§9](./OPERATIONS.md#8-백업) | 백업 절차 시험 미실행 |
 
 ## 1. 준비물
@@ -28,9 +28,9 @@
 | Supabase 계정·프로젝트(운영용 1, 개발·프리뷰용 1 권장) | **개발용 1개 생성**(2026-11-26, 무료 플랜, 리전 Northeast Asia (Seoul) `ap-northeast-2`). 운영용은 `BLOCKED:` 미생성. `미확인:` 무료 플랜 프로젝트 수·비활성 일시중지 정책 |
 | Google Cloud 프로젝트(OAuth 클라이언트) | **개발용 생성**(2026-11-26, 게시 상태 "테스트 중" — §4). 운영용은 `BLOCKED:`(앱 이름·지원 이메일 미정 — [NEXT_STEPS #1·#2](./NEXT_STEPS.md#1-사용자-결정-필요)) |
 | Kakao Developers 앱(선택) | `BLOCKED:` 미설정(개발 프로젝트의 Kakao provider는 꺼져 있음 — §3.3) |
-| Git 원격 저장소(Cloudflare Pages Git 연동 시) | 준비됨: 공개 GitHub 저장소 `Minani99/HANPAN`, 프로덕션 브랜치 `main`. CI 워크플로(`.github/workflows/ci.yml`)는 푸시하면 실행된다(README "CI") |
-| Cloudflare 계정 | `BLOCKED:` |
-| 운영 도메인 | `BLOCKED:` 브랜드·도메인 미정. 그 전에는 `<프로젝트>.pages.dev` 사용 |
+| Git 원격 저장소(Cloudflare Pages Git 연동 시) | 준비됨: 공개 GitHub 저장소 `Minani99/HANPAN`, 프로덕션 브랜치 `main`. CI 워크플로(`.github/workflows/ci.yml`) 첫 실행 성공(2026-11-26, 커밋 `461fb9d` main push, 약 8분 — README "CI"). Cloudflare Pages가 이 저장소에 연동됨(§7) |
+| Cloudflare 계정 | **준비됨**(2026-11-26). Pages 프로젝트 `hanpan`(Git 연동 — §7) |
+| 운영 도메인 | `BLOCKED:` 브랜드·도메인 미정. 그 전에는 `<프로젝트>.pages.dev` 사용(2026-11-26 공유용 사이트가 이 주소 — §7) |
 | 운영 이메일(OAuth 동의 화면 지원 이메일, 문의 창구) | `BLOCKED:` |
 
 ## 2. 환경 변수
@@ -44,6 +44,7 @@
 | `NODE_VERSION` | 선택 | 비밀 아님 | 보통 비움(`.nvmrc`의 `24.18.0`을 씀). `.nvmrc`를 못 읽는 빌드 이미지면 `24.18.0` | 같음 |
 
 - **프리뷰 배포에는 개발용 Supabase 프로젝트를 쓴다.** 프리뷰에서 운영 DB에 테스트 모임·신고가 쌓이거나 운영 사용자 데이터가 노출되지 않게 한다. 프리뷰 env를 비우면 앱은 빈 상태(`unconfigured`)로 뜨고 로그인할 수 없다.
+- **2026-11-26 현재 Pages 환경 변수**(개발용 공유 사이트 — §7): 개발 프로젝트 값 3개(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`(publishable), `VITE_AUTH_KAKAO_ENABLED=false`)를 넣었고, 생성 화면 설명에 따르면 프로덕션·미리 보기 환경 모두에 적용된다. 그래서 지금은 위 표의 운영(Production) 열과 달리 **main 배포도 개발 프로젝트**를 쓴다. 운영 출시 때 Production 값을 운영 프로젝트로 바꾼다(§11).
 - **Pages 빌드는 항상 운영 모드(`vite build`, mode=production)다.** mock(개발용 예시 데이터)은 `npm run dev`·`--mode e2e`에서만 동적 import 되므로 Pages 빌드에는 들어갈 수 없다(`npm run check:seed`가 seed 흔적을 찾으면 실패). 프리뷰에서 예시 데이터를 보여 주는 방법은 없다.
 - service role/secret 키, DB 비밀번호, OAuth client secret은 **어떤 환경 변수에도 넣지 않는다.** 넣으면 키 가드가 빌드를 멈춘다(이름에 `SERVICE_ROLE`이 들어간 `VITE_` 변수, service_role JWT, `sb_secret_` 키 — `npm run check:builds`로 확인).
 - `VITE_SUPABASE_URL`이 https가 아니거나 경로·이상한 문자가 있으면 `npm run build`가 실패한다(보안 헤더 생성 단계 — [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp)).
@@ -127,9 +128,9 @@ Authentication → URL Configuration(이름은 바뀔 수 있음):
 | 항목 | 운영 프로젝트 | 개발 프로젝트(프리뷰·로컬) |
 |---|---|---|
 | Site URL | `https://<운영 도메인>`(도메인 전에는 `https://<프로젝트>.pages.dev`) | `http://localhost:5173` |
-| Redirect URLs | `https://<운영 도메인>/auth/callback` (도메인 전에는 `https://<프로젝트>.pages.dev/auth/callback`) — **정확한 주소만, 와일드카드 없음** | `http://localhost:5173/auth/callback`, `http://localhost:4173/auth/callback`(`npm run preview`), 프리뷰 주소(아래) |
+| Redirect URLs | `https://<운영 도메인>/auth/callback` (도메인 전에는 `https://<프로젝트>.pages.dev/auth/callback`) — **정확한 주소만, 와일드카드 없음** | `http://localhost:5173/auth/callback`, `http://localhost:4173/auth/callback`(`npm run preview`), Pages 배포 주소 `https://<프로젝트>.pages.dev/auth/callback`(2026-11-26 — 개발용 공유 사이트, §7), 필요하면 미리 보기 고정 별칭(아래) |
 
-- **2026-11-26 개발 프로젝트에 등록한 값**: Site URL `http://localhost:5173`, Redirect URLs `http://localhost:5173/auth/callback`·`http://localhost:4173/auth/callback`(정확한 주소 2개, 와일드카드 없음). 프리뷰 주소는 Cloudflare Pages가 없어 아직 등록하지 않았다. 이 설정으로 `http://localhost:5173`(개발 서버)에서 Google 로그인 왕복이 됐다(§6.1). 4173(`npm run preview`)에서의 로그인은 이번 확인 범위에 없다.
+- **2026-11-26 개발 프로젝트에 등록한 값**: Site URL `http://localhost:5173`, Redirect URLs `http://localhost:5173/auth/callback`·`http://localhost:4173/auth/callback`, 그리고 Pages 배포 뒤 추가한 `https://<프로젝트>.pages.dev/auth/callback`(정확한 주소 3개, 와일드카드 없음). 이 설정으로 `http://localhost:5173`(개발 서버, §6.1)과 Pages 배포 사이트(§8)에서 Google 로그인 왕복이 됐다. 4173(`npm run preview`)에서의 로그인과 브랜치 미리 보기 주소(등록하지 않음 — §7.1)는 확인 범위에 없다.
 - provider 켜짐 여부는 publishable 키로 Auth 설정 엔드포인트를 조회해 확인할 수 있다.
 
   ```bash
@@ -138,7 +139,9 @@ Authentication → URL Configuration(이름은 바뀔 수 있음):
 
   2026-11-26 개발 프로젝트 결과: google `true`, kakao `false`, email `true`.
 
-- 앱은 `redirectTo`를 **현재 접속한 주소의 origin** + `/auth/callback`으로 보낸다(`VITE_SITE_URL`을 쓰지 않음). 로그인할 주소마다 `…/auth/callback`이 목록에 있어야 한다. 목록에 없으면 Supabase가 Site URL로 돌려보낸다(`미확인:` 실제 동작은 설정 후 확인).
+- 앱은 `redirectTo`를 **현재 접속한 주소의 origin** + `/auth/callback`으로 보낸다(`VITE_SITE_URL`을 쓰지 않음). 로그인할 주소마다 `…/auth/callback`이 목록에 있어야 한다. 목록에 없으면 Supabase가 Site URL로 돌려보낸다.
+  - **2026-11-26 확인**: Pages 배포 주소를 Redirect URLs에 넣기 **전에** 배포 사이트에서 Google 로그인을 하자, Supabase가 Site URL(`http://localhost:5173/?code=…`)로 돌려보냈다. 배포 주소를 추가한 **뒤에는** 배포 사이트의 `/auth/callback`으로 돌아와 로그인됐다(§8).
+  - 이때 code가 Site URL 쪽 앱의 `/`에 쿼리로 남는다. 하지만 PKCE라 로그인을 시작한 origin이 아닌 곳에서는 이 code를 세션으로 교환할 수 없다(code verifier는 로그인을 시작한 origin에만 있다).
 - 프리뷰 주소 와일드카드의 위험과 대안:
   - 위험: `https://*.pages.dev/**`처럼 넓은 패턴은 **다른 사람의 Pages 프로젝트**도 허용해, 로그인 결과(인가 코드)가 남의 주소로 갈 수 있다. PKCE라 코드만으로는 세션을 만들 수 없지만 허용할 이유가 없다.
   - 대안 1(권장): 프리뷰용 브랜치 하나(예: `preview`)를 정하고 그 고정 별칭 `https://preview.<프로젝트>.pages.dev/auth/callback`만 개발 프로젝트에 등록한다.
@@ -295,57 +298,99 @@ from r returning target_id;
 | 마이그레이션 6 `drop function` 뒤 스키마 캐시 | **새 프로젝트에서는 해당 없음**(1~9를 한 번에 적용). 기존 프로젝트에 추가 적용할 때는 여전히 `미확인:`(§3.2) |
 | `npm run preview`(4173) 흐름·CSP | 미실행(§6 11단계) |
 | Kakao | 미설정 |
-| 프리뷰·운영 배포 | Cloudflare Pages·운영 프로젝트 없음(`BLOCKED:`) |
+| 운영 배포 | 운영 프로젝트 없음(`BLOCKED:`). 개발용 공유 사이트(Cloudflare Pages)는 같은 날 배포·확인 — §8 |
 
 **남은 확인용 데이터**: 개발 프로젝트에 확인용 모임 **"[테스트] 실서버 연결 확인 모임" 1개**가 남아 있다. 운영이 아닌 개발 프로젝트라 두어도 된다(운영 배포 직후 스모크에서 만드는 테스트 모임은 §9대로 바로 정리한다). 정리하려면 모임장 계정으로 참가자 관리 화면 → **모임 취소**(또는 관리자 도구 모임 탭 → 취소). 모임 취소도 아직 실서버에서 확인하지 않은 동작이므로 두 번째 계정 흐름을 확인할 때 함께 하면 된다. 취소한 모임 행은 지워지지 않고 취소 상태로 남는다.
 
 ## 7. Cloudflare Pages 설정
 
-1. Cloudflare 대시보드 → Workers & Pages → 만들기 → Pages → Git 저장소 연결(또는 직접 업로드). 프로덕션 브랜치는 `main`.
-2. 빌드 설정:
+아래 순서와 값은 **2026-11-26 첫 배포에서 실제로 한 것**이다(한국어 화면 — 메뉴 이름은 바뀔 수 있다). 이 배포는 개발용 Supabase에 연결된 공유용 사이트다(운영 출시 아님 — §8.1).
+
+1. Cloudflare 대시보드 → **Workers 및 Pages** → Pages → **"기존 Git 리포지토리 가져오기"** → GitHub → 저장소 선택.
+   - 실무 팁: 이 계정에는 GitHub 앱 **Cloudflare Workers and Pages**가 이미 설치돼 있었고, 저장소 접근이 **"Only select repositories"**로 다른 저장소만 허용돼 있었다. 그래서 저장소 목록에 HANPAN이 나타나지 않았다. GitHub의 앱 설정에서 이 앱이 접근할 저장소에 HANPAN을 추가로 허용하자 목록에 나타났다.
+2. 프로젝트 이름: `hanpan`. 이 이름의 `pages.dev` 하위 도메인이 이미 있어서 Cloudflare가 무작위 접미사를 붙인 주소(`hanpan-<무작위 접미사>.pages.dev`)를 줬다. 이 문서의 `<프로젝트>.pages.dev`는 이 주소를 가리킨다. 실제 주소는 공개 저장소에 적지 않는다.
+3. 빌드 설정(2026-11-26 사용 값: 프로덕션 분기 `main`, 프레임워크 미리 설정 "없음", 빌드 명령 `npm run build`, 출력 `dist`):
 
 | 항목 | 값 |
 |---|---|
-| 프레임워크 프리셋 | 없음(None) |
+| 프로덕션 분기 | `main` |
+| 프레임워크 프리셋(미리 설정) | 없음(None) |
 | 빌드 명령 | `npm run build` (= 타입 검사 → vite build → `dist/_headers` 생성). 더 엄격하게: `npm run build && npm run check:seed && npm run check:dist` |
 | 빌드 출력 디렉터리 | `dist` |
 | 루트 디렉터리 | `/`(저장소 루트) |
 | Node 버전 | 저장소의 `.nvmrc`(`24.18.0`, 로컬에서 확인한 버전). 빌드 이미지가 `.nvmrc`를 읽지 않으면 환경 변수 `NODE_VERSION=24.18.0`. `package.json`의 `engines`는 `>=22.22.0` |
 
-   - `미확인:` Pages 빌드 이미지(v3 등)가 Node 24.18.0을 설치할 수 있는지, `.nvmrc`를 읽는지. 첫 빌드 로그의 Node 버전을 확인하고, 안 되면 `NODE_VERSION`으로 지원되는 24.x를 지정한다(로컬 확인 버전과 다르면 기록).
+   - 2026-11-26 첫 빌드는 `NODE_VERSION`을 넣지 않은 채 성공했다. `미확인:` 빌드 로그의 실제 Node 버전과 `.nvmrc` 적용 여부(빌드 이미지가 24.18.0을 설치했는지). 다음 배포 때 빌드 로그 앞부분에서 확인해 기록하고, `.nvmrc`가 적용되지 않았으면 `NODE_VERSION`으로 지원되는 24.x 지정을 검토한다(로컬 확인 버전과 다르면 기록).
    - `미확인:` 빌드 이미지가 `package-lock.json`을 보고 `npm ci`로 설치하는지(로그 확인). Playwright 브라우저는 설치되지 않는다(빌드에 필요 없음).
-3. 환경 변수: §2 표대로 Production과 Preview를 **따로** 넣는다. 프리뷰 = 개발용 Supabase 프로젝트.
-4. 정적 파일 규칙(빌드 출력 루트에 둔다):
+4. 환경 변수(2026-11-26, 프로젝트 생성 화면에서 입력 — 값은 개발 프로젝트):
+   - `VITE_SUPABASE_URL` = 개발 프로젝트 Project URL, `VITE_SUPABASE_ANON_KEY` = 개발 프로젝트 publishable 키, `VITE_AUTH_KAKAO_ENABLED` = `false`.
+   - 생성 화면 설명에 따르면 이 값은 **프로덕션과 미리 보기 환경 모두**에 적용된다. 그래서 main 배포와 다른 브랜치의 미리 보기 배포가 모두 개발 Supabase를 쓴다(§7.1).
+   - `VITE_SITE_URL`은 넣지 않았다. 모임 공유 링크는 현재 origin(배포 주소)으로 만들어진다. `NODE_VERSION`도 넣지 않았다(위 3).
+   - 운영 출시 때는 §2 표대로 Production을 운영 프로젝트 값으로 바꾸고 Preview(개발 프로젝트)와 **따로** 둔다. 값을 바꾸면 재배포해야 반영된다(§2).
+5. 정적 파일 규칙(빌드 출력 루트에 둔다):
    - `_headers`: 저장소에 없다. `npm run build`가 env에 맞춰 생성한다(CSP connect-src = Supabase origin). 정책과 이유는 [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp).
    - SPA 폴백: **`_redirects`를 두지 않는다**(Phase 0의 `public/_redirects`를 Phase 5에 삭제). 근거:
      - Cloudflare Pages는 빌드 출력 최상위에 `404.html`이 **없으면** SPA로 보고, 맞는 파일이 없는 경로에 루트 `index.html`을 200으로 준다.
      - `_redirects`의 `/* /index.html 200`은 Pages가 무한 루프 규칙으로 판단해 무시하고 빌드 로그에 경고를 남긴다.
      - 그래서 `dist/404.html`이 생기지 않게 한다. `scripts/write-headers.mjs`(빌드 마지막 단계)와 `npm run check:dist`가 `404.html`이 있으면 실패한다. `check:dist`는 `_redirects`가 다시 생겨도 실패한다.
      - 결과: 없는 주소도 200 + 앱의 404 화면("페이지를 찾을 수 없어요")이 된다(HTTP 404 상태 코드는 나오지 않음 — SPA의 한계).
-     - **`미확인:` 위 동작은 공식 문서 기준 설명이며 실제 배포 전까지 확인하지 않았다** → §8.
+     - **2026-11-26 확인**: `_redirects` 없이 `/meetings/<id>`·`/admin` 직접 요청이 200 `text/html`이었다 — SPA 폴백 동작(§8). `미확인:` 없는 주소가 앱의 404 화면이 되는지는 아직 보지 않았다.
    - `robots.txt`: 전체 허용, `/admin`·`/auth/`만 Disallow(보안 수단이 아님 — 권한은 서버가 막는다).
-5. 사용자 정의 도메인 연결은 도메인 확정 후(`BLOCKED:`). 연결 후 Supabase Site URL·Redirect URLs와 Google 승인된 도메인을 함께 갱신한다. HSTS `includeSubDomains`·`preload`는 그때 결정한다.
+6. 사용자 정의 도메인 연결은 도메인 확정 후(`BLOCKED:`). 연결 후 Supabase Site URL·Redirect URLs와 Google 승인된 도메인을 함께 갱신한다. HSTS `includeSubDomains`·`preload`는 그때 결정한다.
+
+### 7.1 자동 배포와 미리 보기 배포
+
+Git 연동이라 push가 곧 배포다. 2026-11-26 설정 그대로일 때:
+
+- **main에 push할 때마다 Cloudflare가 자동으로 다시 배포한다**(프로덕션 배포 = 공유용 사이트 주소).
+- **CI(GitHub Actions)와 Cloudflare 배포는 서로 독립이다.** CI가 실패해도 배포는 진행된다.
+  - 결정 필요 — 검토 중이며 정하지 않았다([NEXT_STEPS #14](./NEXT_STEPS.md#1-사용자-결정-필요)): Cloudflare의 자동 배포 설정 조정(`미확인:` 고를 수 있는 항목), GitHub 브랜치 보호(main 직접 push를 막고 CI가 통과한 PR만 병합), 지금처럼 두기.
+  - 정할 때까지는 push 전에 로컬에서 `npm run verify`를 돌리고, push 뒤 CI와 Pages 배포 결과를 함께 본다. 깨진 배포는 §10대로 이전 배포로 되돌린다.
+- **main이 아닌 브랜치를 push하면 미리 보기 배포가 생긴다.**
+  - 환경 변수가 같으므로(§7 4단계) 미리 보기도 **개발 Supabase**를 쓴다. 같은 DB라 미리 보기에서 만든 데이터는 공유용 사이트에도 보인다.
+  - 미리 보기 주소는 Redirect URLs에 없어서 로그인하면 Site URL(`http://localhost:5173`)로 돌아간다(§3.3에서 확인한 동작). 미리 보기에서 로그인이 필요하면 §3.3의 고정 별칭 방식(대안 1)을 따른다. 와일드카드는 넣지 않는다.
 
 ## 8. 첫 프리뷰 배포 확인
 
-`BLOCKED:` 프리뷰 배포를 한 적 없다(사용자 승인 후 실행). 첫 프리뷰에서 아래를 확인하고 결과를 CHANGELOG에 남긴다. `<주소>`는 프리뷰 주소.
+**2026-11-26 첫 배포에서 확인했다.** 확인한 배포는 Pages의 프로덕션 배포(main)지만, 환경 변수가 개발 프로젝트를 가리키므로(§7) 이 절의 "프리뷰"(개발 프로젝트에 연결된 배포) 확인에 해당한다. `<주소>` = `https://<프로젝트>.pages.dev`. 방법은 `curl -I`(응답 헤더)와 브라우저. 결과는 CHANGELOG와 [TEST_PLAN §4.2](./TEST_PLAN.md#42-실서버-수동-확인-기록-개발용-supabase)에도 남겼다. **[결과]**에 "기록 없음"이라고 적은 것은 아직 확인하지 않은 것이다.
 
 - [ ] 빌드 로그: Node 버전, `[headers] dist/_headers 작성 (connect-src에 https://<ref>.supabase.co 포함)` 줄, `_redirects` 관련 경고 없음, 실패 없음.
-- [ ] SPA 딥링크 — 주소창에 직접 입력 + 새로고침(F5) 모두 앱 화면이 뜨는지:
-  - [ ] `<주소>/meetings/<실제 모임 id>`
-  - [ ] `<주소>/venues/<실제 공간 id>`(운영 DB에 공간이 없으면 개발 프로젝트에 하나 등록)
-  - [ ] `<주소>/admin`(로그인한 관리자로 새로고침 → 관리자 도구, 비로그인 → 로그인 화면)
-  - [ ] `<주소>/no-such-page` → 앱의 404 화면
-- [ ] 응답 헤더:
+  **[결과] 일부** — 첫 빌드 성공(`NODE_VERSION` 없이). 생성된 헤더가 응답에 붙었으므로(아래) 헤더 생성 단계는 돌았다. `미확인:` 로그의 Node 버전·`.nvmrc` 적용 여부(§7). `[headers]` 줄과 경고 유무는 기록 없음.
+- SPA 딥링크 — 주소창에 직접 입력 + 새로고침(F5) 모두 앱 화면이 뜨는지:
+  - [x] `<주소>/meetings/<실제 모임 id>` — **[결과]** 직접 요청 200 `text/html`(`_redirects` 없이 SPA 폴백 동작)
+  - [ ] `<주소>/venues/<실제 공간 id>`(운영 DB에 공간이 없으면 개발 프로젝트에 하나 등록) — **[결과]** 기록 없음
+  - [x] `<주소>/admin`(로그인한 관리자로 새로고침 → 관리자 도구, 비로그인 → 로그인 화면) — **[결과]** 직접 요청 200 `text/html`. 로그인 상태별 화면은 기록 없음
+  - [ ] `<주소>/no-such-page` → 앱의 404 화면 — **[결과]** 기록 없음
+- [x] 응답 헤더:
   ```bash
   curl -sI "<주소>/" | grep -iE "content-security-policy|x-frame-options|strict-transport|permissions-policy|referrer-policy|x-content-type|cross-origin-opener"
   curl -sI "<주소>/meetings/00000000-0000-4000-8000-000000000000" | grep -i content-security-policy
   curl -sI "<주소>/assets/<빌드된 파일 이름>.js" | grep -i cache-control   # public, max-age=31536000, immutable
   ```
   CSP의 connect-src에 프리뷰용(개발) Supabase origin이 있는지.
+  **[결과]** `/` 200. 보안 헤더 7종(CSP, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-Frame-Options, Cross-Origin-Opener-Policy, Strict-Transport-Security)이 설계([SECURITY §7](./SECURITY.md#7-보안-헤더와-csp))대로 붙었다. CSP connect-src = `'self'` + 개발 Supabase origin. `/assets/*.js`는 `Cache-Control: public, max-age=31536000, immutable`. HTML은 `public, max-age=0, must-revalidate`(Cloudflare 기본 — `_headers`에는 HTML 캐시 규칙이 없다). 딥링크 응답의 CSP는 따로 기록하지 않았다.
+- [x] (추가) 배포 번들에 개발용 seed가 섞이지 않았는지 — **[결과]** `HANPAN_DEV_SEED_MARKER` 0건.
 - [ ] 브라우저 개발자 도구 콘솔에 CSP 위반("Refused to …")이 없는지 — 홈·상세·로그인 → Google 왕복·모임 만들기·관리자.
-- [ ] SUIT 글꼴이 적용되는지(Network 탭에서 jsDelivr CSS·woff2가 200).
-- [ ] 로그인 → Google → 프리뷰 주소의 `/auth/callback`으로 돌아오는지(Redirect URLs에 프리뷰 주소 등록 필요 — §3.3).
+  **[결과] 일부** — 홈 목록·Google 로그인 왕복·내 모임에서 CSP 위반·오류 0건. 상세·모임 만들기·관리자 화면은 기록 없음.
+- [ ] SUIT 글꼴이 적용되는지(Network 탭에서 jsDelivr CSS·woff2가 200). — **[결과]** 기록 없음
+- [x] 로그인 → Google → 프리뷰 주소의 `/auth/callback`으로 돌아오는지(Redirect URLs에 프리뷰 주소 등록 필요 — §3.3).
+  **[결과]** Redirect URLs에 `<주소>/auth/callback`을 넣기 **전**에는 Site URL(`http://localhost:5173/?code=…`)로 돌아갔다(§3.3). 넣은 **뒤** 테스트 사용자 계정으로 Google 로그인 왕복 성공, 홈 목록·내 모임 정상.
+
+### 8.1 개발용 공유 사이트 운영 메모
+
+2026-11-26부터 `<프로젝트>.pages.dev`의 사이트는 **개발용 Supabase에 연결된 공유·체험용**이다. **운영 출시가 아니다.**
+
+- 데이터는 개발 프로젝트의 것이다(로컬 `.env.local`로 띄운 `npm run dev`, 미리 보기 배포와 같은 DB).
+- 로그인: Google 게시 상태가 "테스트 중"이라 **테스트 사용자로 등록한 계정만** 로그인할 수 있다(최대 100명 — §4).
+- 운영 출시에는 여전히 운영 Supabase 프로젝트, 정책 확정(이용약관·개인정보처리방침 — 법률 검토), 사용자 승인이 필요하다([NEXT_STEPS §4](./NEXT_STEPS.md#4-운영-배포)). Pages Production 환경 변수를 운영 프로젝트로 바꾸는 것도 그때 한다(§7).
+- main에 push할 때마다 이 사이트가 다시 배포되고, CI 결과와 무관하다(§7.1).
+
+**친구에게 공유하기 전 체크**
+
+- [ ] 체험자의 Google 이메일을 테스트 사용자에 추가한다(Google 인증 플랫폼 → 대상 → 테스트 사용자 — §4 3단계). 이메일은 문서·저장소에 적지 않는다.
+- [ ] 실제 모임과 공간 정보를 넣어 둔다. 공간은 관리자 도구 공간 탭으로 등록한다([OPERATIONS §4](./OPERATIONS.md#4-공간-정보-등록-기준)). 관리자 공간 저장은 실서버에서 아직 확인하지 않은 동작이니 저장 결과를 확인한다(§6.1).
+- [ ] 알림 기능이 없다고 안내한다(일정 변경·취소는 모임장이 따로 알려야 한다).
+- [ ] 개인정보처리방침이 법률 검토 전 **초안**이라는 점을 알린다(`/policies/privacy` — 초안 배너).
 
 ## 9. 배포 직후 스모크 체크리스트 (운영)
 
@@ -367,7 +412,7 @@ from r returning target_id;
 **앱(Cloudflare Pages)**
 - Pages 프로젝트 → 배포(Deployments) 목록에서 직전 정상 운영 배포를 골라 "이 배포로 롤백"(Rollback to this deployment). 정적 파일만 바뀌므로 즉시 반영된다. `미확인:` 메뉴 이름.
 - 롤백한 배포는 그 배포 당시의 환경 변수 값이 들어간 빌드다. 환경 변수만 잘못 바꾼 경우에는 값을 고친 뒤 **재배포**(재빌드)해야 반영된다.
-- 원인 커밋을 되돌리거나 고친 뒤 다시 배포한다.
+- 원인 커밋을 되돌리거나 고친 뒤 다시 배포한다. main에 push하면 자동으로 다시 배포된다(§7.1) — 롤백한 뒤에도 다음 push가 새 배포를 만든다.
 
 **DB(Supabase) — 마이그레이션은 앞으로만 진행한다**
 - 되돌리는(down) 마이그레이션은 만들지 않는다. 운영 DB에서 즉석 SQL로 되돌리지 않는다.
@@ -382,13 +427,14 @@ from r returning target_id;
 ## 11. 배포 전 체크리스트
 
 - [ ] `npm run verify` 통과(타입·린트·단위·DB(계약 포함)·빌드·seed 점검·산출물 점검) — 결과를 CHANGELOG에 기록
-- [ ] `npm run test:e2e`, `npm run test:csp`, `npm run check:builds` 통과(배포할 커밋의 GitHub Actions CI 통과로 대신할 수 있다 — `npm run test:tz` 포함)
+- [ ] `npm run test:e2e`, `npm run test:csp`, `npm run check:builds` 통과(배포할 커밋의 GitHub Actions CI 통과로 대신할 수 있다 — `npm run test:tz` 포함). CI와 Pages 배포는 독립이라 CI 결과가 배포를 막지 않는다(§7.1)
+- [ ] 자동 배포·CI 연결 방식 결정(§7.1, [NEXT_STEPS #14](./NEXT_STEPS.md#1-사용자-결정-필요))
 - [ ] `dist/`에 실제 비밀 키 값이 없음 — `npm run check:dist`(role이 anon이 아닌 JWT·`sb_secret_` 키 값이 있으면 실패)
 - [ ] 운영 Supabase: 마이그레이션 적용, 모든 테이블 RLS 활성, seed 미적용
 - [ ] Auth Site URL·Redirect URLs(운영은 정확한 주소만), Google(·Kakao) 로그인 왕복 확인
 - [ ] 관리자 1명 이상 지정, 관리자 화면 접근 확인
-- [ ] 프리뷰 배포 확인(§8) 전부 통과
-- [ ] 프로덕션 환경 변수가 운영 프로젝트를 가리킴(프리뷰와 섞이지 않음)
+- [ ] 프리뷰 배포 확인(§8) 전부 통과(2026-11-26 개발용 공유 배포에서 대부분 확인 — 남은 항목은 §8)
+- [ ] 프로덕션 환경 변수가 운영 프로젝트를 가리킴(프리뷰와 섞이지 않음). 2026-11-26 현재는 프로덕션·미리 보기 모두 개발 프로젝트다(§7) — 바꾼 뒤 재배포
 - [ ] `BLOCKED:` 운영 이메일 확정, 정책 문서 운영자·법률 검토
 - [ ] 백업 절차 1회 시험([OPERATIONS §8](./OPERATIONS.md#8-백업))
 - [ ] 출시 전 결정 항목([NEXT_STEPS §1](./NEXT_STEPS.md#1-사용자-결정-필요)) 처리

@@ -1,6 +1,6 @@
 # 테스트 계획
 
-상태: 개발용 Supabase 첫 수동 확인 반영 (2026-11-26 — 실서버 수동 확인 기록 §4.2, `.env.local`이 단위 테스트에 주는 영향 §1). 이전: 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
+상태: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 배포 사이트 수동 확인 §4.2, GitHub Actions CI 첫 실행 결과 §11). 이전: 개발용 Supabase 첫 수동 확인 반영 (2026-11-26 — 실서버 수동 확인 기록 §4.2, `.env.local`이 단위 테스트에 주는 영향 §1). 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
 
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [SECURITY](./SECURITY.md) · [UI_SPEC](./UI_SPEC.md) · [ARCHITECTURE](./ARCHITECTURE.md)
 
@@ -19,7 +19,7 @@
 | 스크린샷 | Playwright `screenshots` 프로젝트 | 6개 뷰포트 시각 비교 + 글자 200% 대표 화면(phase5) | `npm run screenshots` |
 | 산출물 | `scripts/check-no-seed.mjs`, `scripts/check-dist.mjs` | `dist/`에 seed 마커 없음 / `404.html`·`_redirects` 없음, `_headers`가 현재 env와 일치, index.html 인라인 코드 없음, 비밀 키 값 없음, robots.txt | `npm run check:seed`, `npm run check:dist` |
 | 통합 | - | 타입 → 린트 → 테스트 → DB 테스트 → 빌드(+ `_headers`) → seed 점검 → 산출물 점검 | `npm run verify` |
-| CI | GitHub Actions(`.github/workflows/ci.yml`, ubuntu-24.04, UTC) | `npm ci` → verify → test:tz → Chromium 설치 → test:e2e → test:csp → check:builds, 실패 시 Playwright 리포트·trace artifact(7일) | `main` push·PR·수동 실행(README "CI") |
+| CI | GitHub Actions(`.github/workflows/ci.yml`, ubuntu-24.04, UTC) | `npm ci` → verify → test:tz → Chromium 설치 → test:e2e → test:csp → check:builds, 실패 시 Playwright 리포트·trace artifact(7일) | `main` push·PR·수동 실행(README "CI"). 첫 실행 2026-11-26 성공(약 8분 — §11) |
 | 수동 | 실제 브라우저·기기, 개발용 Supabase | OAuth, 실서버 흐름, 실기기 Safari, 스크린리더 | 체크리스트(§3, §4), 기록 §4.2 |
 
 - 스크립트 이름은 현재 `package.json` 기준이다. DB 테스트 의존성: `@electric-sql/pglite`(devDependency). 동시성 스크립트 의존성: `pg`, `@types/pg`(devDependency).
@@ -88,16 +88,16 @@
 
 ## 4. 실제 Supabase가 필요한 항목 (BLOCKED)
 
-2026-11-26부터 개발용 Supabase 프로젝트가 있다(마이그레이션 1~9 적용). 항목별 상태는 표의 "상태(2026-11-26)" 열, 수동 확인 기록은 §4.2.
+2026-11-26부터 개발용 Supabase 프로젝트가 있다(마이그레이션 1~9 적용). 같은 날 그 프로젝트에 연결된 공유용 사이트를 Cloudflare Pages에 배포했다(운영 출시 아님). 항목별 상태는 표의 "상태(2026-11-26)" 열, 수동 확인 기록은 §4.2.
 
 | 항목 | 필요한 것 | 방법 | 상태(2026-11-26) |
 |---|---|---|---|
 | 동시 신청 경쟁(#6) | 개발용 Supabase 프로젝트(또는 로컬 `supabase start`)의 직접 DB 연결 문자열. 연결 역할은 `auth.users`에 insert 가능해야 함 | §4.1. 스크립트 흐름·SQL은 PGlite 소켓 서버에 순차 실행판으로 한 번 확인함(동시성 검증 아님) | **미실행**(개발 프로젝트 준비됨) |
-| Google/Kakao OAuth 왕복 | OAuth 클라이언트, Redirect URL 설정 | 수동: 로그인 → 콜백(주소창에 code 남지 않음) → 최초 설정 → returnTo 복귀, 로그아웃 후 이전 사용자 데이터가 남지 않음, 다른 탭 로그아웃 반영. 순서는 [DEPLOYMENT §6](./DEPLOYMENT.md#6-첫-연결-확인-순서-개발용-프로젝트에서-먼저) | **Google 일부 통과**: 로그인 → 콜백 → 최초 설정, code 남지 않음. returnTo 복귀·로그아웃·다른 탭은 미확인. Kakao 미설정 |
+| Google/Kakao OAuth 왕복 | OAuth 클라이언트, Redirect URL 설정 | 수동: 로그인 → 콜백(주소창에 code 남지 않음) → 최초 설정 → returnTo 복귀, 로그아웃 후 이전 사용자 데이터가 남지 않음, 다른 탭 로그아웃 반영. 순서는 [DEPLOYMENT §6](./DEPLOYMENT.md#6-첫-연결-확인-순서-개발용-프로젝트에서-먼저) | **Google 일부 통과**: 로그인 → 콜백 → 최초 설정, code 남지 않음. Pages 배포 사이트에서도 왕복 통과, Redirect URLs에 없는 origin은 Site URL로 돌아감 확인(§4.2). returnTo 복귀·로그아웃·다른 탭은 미확인. Kakao 미설정 |
 | PostgREST 계층 | 개발용 프로젝트 | 실제 HTTP 응답의 오류 필드(`code`·`message`·`details`)와 상태 코드, RPC 인자 직렬화(jsonb·timestamptz·enum), void·스칼라 반환의 `data` 값, JWT 만료 시 오류 코드(`PGRST3xx`)가 어댑터 가정과 같은지 | **일부 통과**: 화면에서 부른 RPC(§4.2)의 인자 직렬화·응답 모양(어댑터 Zod 검증 통과). 오류 응답 필드·상태 코드·JWT 만료·테이블 insert/update 응답은 미확인 |
 | 가입 트리거 | 실 `auth.users` | 첫 로그인 후 profiles·user_private 생성, 닉네임이 실명이 아님 확인 | **일부 통과**: 첫 로그인 때 프로필 자동 생성(임시 닉네임). `user_private` 행 확인은 기록 없음 |
 | RLS·GRANT 실환경 재확인 | 개발용 프로젝트 | anon 키로 PostgREST 직접 호출(수정·삭제·관리자 데이터 조회 시도) | **일부 통과**(SQL Editor): RLS 없는 테이블 0개, `has_table_privilege('anon','public.meetings','INSERT')` false. PostgREST 직접 호출은 미확인 |
-| CSP·보안 헤더 | Cloudflare Pages 프리뷰 | 빌드 결과 + 생성 헤더로는 확인함(`npm run test:csp`). 실제 Pages 응답 헤더·SPA 딥링크·콘솔 CSP 위반은 [DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인) | 미실행(`BLOCKED:` Pages 없음) |
+| CSP·보안 헤더 | Cloudflare Pages 프리뷰 | 빌드 결과 + 생성 헤더로는 확인함(`npm run test:csp`). 실제 Pages 응답 헤더·SPA 딥링크·콘솔 CSP 위반은 [DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인) | **대부분 통과**(2026-11-26 Pages 배포, §4.2): 보안 헤더 7종·CSP connect-src·`/assets/*` 캐시·SPA 딥링크, 홈·로그인 왕복·내 모임 콘솔 CSP 위반 0건. 상세·만들기·관리자 화면 콘솔, SUIT 글꼴, 빌드 로그 Node 버전은 미확인 |
 | 실기기 Safari | iPhone 등 | 안전 영역, 하단 고정 요소, 입력 확대 | 미실행 |
 
 ### 4.1 동시 신청 경쟁 테스트 실행 절차 (개발용 Supabase)
@@ -154,10 +154,28 @@
 | PostgREST 오류 응답 모양(curl) | [DEPLOYMENT §6](./DEPLOYMENT.md#6-첫-연결-확인-순서-개발용-프로젝트에서-먼저) 8단계 | 미실행 |
 | 동시 신청 경쟁 | §4.1 | 미실행 |
 | 마이그레이션 6 `drop function` 뒤 스키마 캐시 | - | 새 프로젝트에서는 해당 없음(한 번에 적용). 기존 프로젝트에 추가 적용할 때는 미확인 |
-| `npm run preview`(4173)·Kakao·프리뷰·운영 배포 | - | 미실행 |
+| `npm run preview`(4173)·Kakao·프리뷰·운영 배포 | - | 미실행(이 기록 시점). 프리뷰(Pages)는 같은 날 뒤에 배포 — 아래 기록 |
 
 - 남은 데이터: 개발 프로젝트에 확인용 모임 "[테스트] 실서버 연결 확인 모임" 1개(운영 아님 — 정리 방법은 [DEPLOYMENT §6.1](./DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트)).
 - 같은 날 로컬 `.env.local`이 단위 테스트 1개를 깨뜨린 일은 §1 "로컬 `.env.local` 주의".
+
+**2026-11-26 — Cloudflare Pages 배포 사이트**
+
+- 환경: Cloudflare Pages 프로덕션 배포(main) `https://<프로젝트>.pages.dev` — 환경 변수가 개발용 Supabase 프로젝트를 가리키는 **공유용 사이트**(운영 출시 아님, [DEPLOYMENT §7·§8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인)). Google 로그인은 테스트 사용자 계정. `curl -I`와 브라우저로 사람이 확인했다.
+
+| 확인 항목 | 방법 | 결과 |
+|---|---|---|
+| 첫 빌드 | Pages 빌드(`npm run build`, 출력 `dist`, `NODE_VERSION` 없음) | 통과. 빌드 로그의 Node 버전·`.nvmrc` 적용 여부는 미확인 |
+| 보안 헤더 | `curl -I <주소>/` | 200, 7종(CSP·X-Content-Type-Options·Referrer-Policy·Permissions-Policy·X-Frame-Options·COOP·HSTS) 설계대로. CSP connect-src = `'self'` + 개발 Supabase origin |
+| SPA 폴백 | `curl -I`로 `/meetings/<id>`·`/admin` 직접 요청 | 통과(200 `text/html`, `_redirects` 없음) |
+| 캐시 헤더 | `curl -I` | `/assets/*.js` `public, max-age=31536000, immutable`, HTML `public, max-age=0, must-revalidate`(Cloudflare 기본) |
+| 배포 번들 seed 흔적 | 배포 번들에서 `HANPAN_DEV_SEED_MARKER` 검색 | 0건 |
+| Redirect URLs에 없는 origin | 배포 주소 등록 **전** 배포 사이트에서 Google 로그인 | Site URL(`http://localhost:5173/?code=…`)로 돌아감 — "목록에 없으면 Site URL" 확인. code는 그 `/`에 쿼리로 남지만 PKCE라 다른 origin에서 교환 불가 |
+| Google 로그인 왕복(배포 사이트) | 배포 주소 `/auth/callback` 등록 **후** | 통과 |
+| 홈 목록·내 모임 | 브라우저 | 통과 |
+| 콘솔 CSP 위반·오류 | 브라우저 개발자 도구(홈·로그인 왕복·내 모임) | 0건 |
+| `/venues/<id>`·없는 경로 404 화면·새로고침 화면, 상세·만들기·관리자 화면 콘솔, SUIT 글꼴 | - | 미확인(기록 없음) |
+| 브랜치 미리 보기 배포 | - | 미실행(주소가 Redirect URLs에 없어 로그인하면 Site URL로 감 — [DEPLOYMENT §7.1](./DEPLOYMENT.md#71-자동-배포와-미리-보기-배포)) |
 
 ## 5. DB 테스트 목록 (PGlite)
 
@@ -265,7 +283,7 @@ Phase 2 스파이크(`@electric-sql/pglite` 0.6.0)에서 확인한 내용. `pgli
 
 ## 10. 결과 (출시 전 마무리, 2026-11-25 실제 실행)
 
-CI 워크플로·시간대 테스트·mock 관리자 취소 순서 수정 뒤 이 PC(Windows, Node 24.18.0, 시스템 시간대 KST)에서 실행한 결과다. CI(GitHub Actions)에서는 아직 실행하지 않았다(푸시 전).
+CI 워크플로·시간대 테스트·mock 관리자 취소 순서 수정 뒤 이 PC(Windows, Node 24.18.0, 시스템 시간대 KST)에서 실행한 결과다. CI(GitHub Actions)에서는 아직 실행하지 않았다(푸시 전 — 2026-11-26 첫 실행 결과는 §11).
 
 | 명령 | 결과 | 비고 |
 |---|---|---|
@@ -279,4 +297,24 @@ CI 워크플로·시간대 테스트·mock 관리자 취소 순서 수정 뒤 �
 | `npm run screenshots` | 미실행 | 화면 모양 변경 없음 |
 
 - 검출력: `getKstParts`를 기기 시간대로 바꾼 변이 → `e2e/timezone.spec.ts` 6개 모두 실패. mock `adminCancelMeeting`을 이전 순서로 되돌린 변이 → 계약 테스트·mock 단위 테스트 각 1개 실패(`NOT_ADMIN` ≠ `NOT_FOUND`). 둘 다 되돌림.
-- CI 워크플로: YAML은 playwright-core에 들어 있는 `yaml` 파서로 엄격 모드(중복 키 금지) 파싱 통과, 단계의 `npm run` 대상이 package.json에 모두 있음. GitHub에서의 실제 실행·actions 버전(v5)은 미확인(첫 실행 때 확인 — README "CI").
+- CI 워크플로: YAML은 playwright-core에 들어 있는 `yaml` 파서로 엄격 모드(중복 키 금지) 파싱 통과, 단계의 `npm run` 대상이 package.json에 모두 있음. GitHub에서의 실제 실행·actions 버전(v5)은 미확인(첫 실행 때 확인 — README "CI"). → 2026-11-26 첫 실행에서 확인(§11).
+
+## 11. CI 첫 실행 결과 (GitHub Actions, 2026-11-26)
+
+커밋 `461fb9d`를 `main`에 push해 처음 실행했다. **모든 단계 성공, 약 8분**(워크플로·README에 적은 예상은 약 20분).
+
+| 단계 | 결과 | 걸린 시간 |
+|---|---|---|
+| 코드 받기 · Node.js 설치(`.nvmrc`) | 성공 | 7초 |
+| `npm ci` | 성공 | 5초 |
+| `npm run verify` | 성공 | 2분 10초 |
+| `npm run test:tz`(America/Los_Angeles) | 성공 | 25초 |
+| `npx playwright install --with-deps chromium` | 성공 | 21초 |
+| `npm run test:e2e` | 성공 | 4분 20초 |
+| `npm run test:csp` | 성공 | 18초 |
+| `npm run check:builds` | 성공 | 4초 |
+
+- `actions/checkout@v5`·`actions/setup-node@v5`·`actions/upload-artifact@v5` 세 개가 정상 동작했고, 주석(annotation)이나 경고는 없었다. 모든 단계가 성공해 실패 시 artifact 단계는 돌지 않았다.
+- E2E 4분 20초는 로컬에서 `CI=true`·`--workers=2`로 잰 3.9분(§10)과 비슷하다.
+- **미확인**: 단계별 개별 테스트 수(단위 438·DB 232·E2E 69·CSP 5·빌드 변형 15/15가 CI에서도 같은지), flaky(재시도 후 통과) 여부, 로그에 찍힌 Node 버전 — 로그를 열어 보려면 로그인이 필요해 확인하지 못했다.
+- `.github/workflows/ci.yml`의 주석(예상 약 20분, actions 버전 "첫 실행 때 확인")은 고치지 않았다(워크플로 파일 변경 없음).

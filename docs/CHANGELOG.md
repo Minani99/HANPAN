@@ -1,14 +1,46 @@
 # 변경 기록
 
-상태: 개발용 Supabase 첫 연결 확인까지 기록 (2026-11-26)
+상태: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따른다. 각 항목에는 실제로 끝난 작업과 실제로 실행한 검증만 적는다.
 
 ## [Unreleased]
 
+### 검증 — Cloudflare Pages 첫 배포 (2026-11-26, 사람이 실제로 확인)
+
+개발용 Supabase에 연결된 **공유·체험용 사이트**를 Cloudflare Pages에 처음 배포했다. **운영 출시가 아니다.** 앱 코드는 고치지 않았다. 자세한 결과는 DEPLOYMENT §7·§8·§8.1, TEST_PLAN §4.2.
+
+- **연결**: Workers 및 Pages → Pages "기존 Git 리포지토리 가져오기" → GitHub. GitHub 앱 "Cloudflare Workers and Pages"가 "Only select repositories"로 다른 저장소만 허용하고 있어, 앱 설정에서 HANPAN을 추가로 허용한 뒤 목록에 나타났다.
+- **빌드 설정**: 프로젝트 이름 `hanpan`(같은 이름의 하위 도메인이 있어 Cloudflare가 무작위 접미사를 붙인 `pages.dev` 주소를 줌 — 문서에는 `<프로젝트>.pages.dev`로 적음), 프로덕션 분기 `main`, 프레임워크 미리 설정 "없음", 빌드 명령 `npm run build`, 출력 `dist`.
+- **환경 변수 3개**: `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY`(publishable)·`VITE_AUTH_KAKAO_ENABLED=false` — 값은 개발 프로젝트, 생성 화면 설명에 따르면 프로덕션·미리 보기 환경 모두에 적용. `VITE_SITE_URL`(공유 링크는 현재 origin)·`NODE_VERSION`은 넣지 않음. 첫 빌드 성공. 빌드 로그의 Node 버전·`.nvmrc` 적용 여부는 미확인.
+- **배포 직후(`curl -I`·브라우저)**: `/` 200, 보안 헤더 7종(CSP·X-Content-Type-Options·Referrer-Policy·Permissions-Policy·X-Frame-Options·COOP·HSTS) 설계대로, CSP connect-src = `'self'` + 개발 Supabase origin. `/meetings/<id>`·`/admin` 직접 요청 200 `text/html` — `_redirects` 없이 SPA 폴백 동작. `/assets/*.js` `Cache-Control: public, max-age=31536000, immutable`, HTML `public, max-age=0, must-revalidate`(Cloudflare 기본). 배포 번들 `HANPAN_DEV_SEED_MARKER` 0건.
+- **Auth**: 개발 프로젝트 Redirect URLs에 `https://<프로젝트>.pages.dev/auth/callback` 추가. 추가 **전** 배포 사이트에서 로그인하자 Site URL(`http://localhost:5173/?code=…`)로 돌아옴 — "목록에 없으면 Site URL" 동작 확인(code가 그 `/`에 쿼리로 남지만 PKCE라 다른 origin에서 교환 불가). 추가 **후** 배포 사이트에서 Google 로그인 왕복 성공(테스트 사용자 계정), 홈 목록·내 모임 정상, 브라우저 콘솔 CSP 위반·오류 0건.
+- **미확인**: 빌드 로그의 Node 버전·`[headers]` 줄·경고 유무, `/venues/<id>`·없는 경로의 앱 404 화면·새로고침 화면, 상세·모임 만들기·관리자 화면의 콘솔, SUIT 글꼴 로드, 브랜치 미리 보기 배포, Pages 롤백 메뉴.
+
+### 검증 — GitHub Actions CI 첫 실행 (2026-11-26)
+
+- 커밋 `461fb9d`(main push): **모든 단계 성공, 약 8분**(문서의 예상 약 20분). 단계별: checkout·Node 7초, `npm ci` 5초, verify 2분 10초, test:tz(LA) 25초, Playwright 설치 21초, E2E 4분 20초, CSP 18초, check:builds 4초 — TEST_PLAN §11.
+- actions v5 세 개(`checkout`·`setup-node`·`upload-artifact`) 정상, 주석(annotation)·경고 없음.
+- **미확인**: 개별 테스트 수와 flaky 여부(로그를 보려면 로그인 필요). `.github/workflows/ci.yml`은 고치지 않았다(주석의 "첫 실행 때 확인" 그대로).
+
+### 발견 — Pages 배포 운영상 주의 (2026-11-26)
+
+- main에 push할 때마다 Cloudflare가 자동으로 다시 배포한다. CI와 Cloudflare 배포는 서로 독립이라 CI가 실패해도 배포는 진행된다. 대안(Cloudflare 자동 배포 설정, 브랜치 보호 등)은 검토 중 — NEXT_STEPS 결정 #14, DEPLOYMENT §7.1.
+- main이 아닌 브랜치를 push하면 미리 보기 배포가 생기고 같은 환경 변수(개발 Supabase)를 쓴다. 그 주소는 Redirect URLs에 없어 로그인하면 Site URL로 돌아간다(필요하면 DEPLOYMENT §3.3 고정 별칭).
+- 공유용 사이트는 Google 테스트 사용자로 등록한 계정만 로그인할 수 있다(최대 100명). 운영 출시는 여전히 운영 Supabase 프로젝트·정책 확정·사용자 승인이 필요하다.
+
+### 추가 — 문서 (Pages 첫 배포·CI 첫 실행 기록, 2026-11-26)
+
+- DEPLOYMENT: 상태·§0·§1, §2(현재 Pages 환경 변수), §3.3(등록 값·Redirect URL 동작 `미확인:` 갱신), §6.1(운영 배포 행), §7(실제 연결 순서·GitHub 앱 저장소 허용 팁·빌드 설정·환경 변수·SPA 폴백 확인), §7.1(자동 배포·미리 보기 배포) 신설, §8(체크리스트 결과), §8.1(개발용 공유 사이트 메모·공유 전 체크) 신설, §10(자동 배포와 롤백), §11.
+- NEXT_STEPS: CI 문구, 완료 항목(Auth URL·Cloudflare 프리뷰), 다음 순서(두 번째 계정 흐름 → race-test → 백업 시험 → 공유 전 체크 → (선택) Kakao), §3 결과, §4 운영 배포, 결정 #14(자동 배포·CI 연결 방식).
+- ROADMAP: 현재 상태, Phase 2 실제 Supabase 연결·OAuth 왕복 항목, Phase 5 프리뷰 배포 항목.
+- TEST_PLAN: §1 CI 행, §4 상태 열, §4.2 배포 사이트 기록, §10 안내, §11 CI 첫 실행 결과.
+- README: 현재 상태 표(배포·CI), CI 절의 첫 실행 결과, Supabase 연결 요약 7, 아직 구현하지 않은 범위의 배포 항목. OPERATIONS: §7·§9 A(자동 배포·롤백).
+- 공개 저장소 점검: 프로젝트 ref·URL, 키 값, OAuth Client ID, 이메일, Cloudflare 계정 ID, 실제 `pages.dev` 하위 도메인, 이 PC 경로를 넣지 않았다(자리표시자 `<프로젝트>.pages.dev`·`<project-ref>`).
+
 ### 검증 — 개발용 Supabase 첫 연결 (2026-11-26, 사람이 실제로 확인)
 
-처음으로 실제 Supabase(개발용 프로젝트)에 연결했다. 앱 코드·마이그레이션 1~9는 고치지 않았다(테스트 1개 고정만 — 아래 "수정"). 운영 프로젝트·Cloudflare Pages·배포는 아직 없다. 자세한 결과는 DEPLOYMENT §6.1, TEST_PLAN §4.2.
+처음으로 실제 Supabase(개발용 프로젝트)에 연결했다. 앱 코드·마이그레이션 1~9는 고치지 않았다(테스트 1개 고정만 — 아래 "수정"). 운영 프로젝트·Cloudflare Pages·배포는 아직 없다(이 기록 시점 — Pages는 같은 날 뒤에 배포, 위 "검증 — Cloudflare Pages 첫 배포"). 자세한 결과는 DEPLOYMENT §6.1, TEST_PLAN §4.2.
 
 - **개발 프로젝트**: 무료 플랜, 리전 Northeast Asia (Seoul) `ap-northeast-2`. 생성 화면 Data access — "Enable Data API" 켬, "Grant API access to new tables automatically" 끔, "Enable RLS on new tables automatically" 끔. 이 상태에서 마이그레이션이 정상 동작했다(권한·RLS는 마이그레이션이 직접 설정).
 - **API 키 형식**: `sb_publishable_…`(공개)·`sb_secret_…`(비밀). publishable 키를 `VITE_SUPABASE_ANON_KEY`에 넣어 앱이 정상 동작했다(키 가드 오탐 없음). 대시보드 안내 "Legacy API keys will be retired in early 2027".

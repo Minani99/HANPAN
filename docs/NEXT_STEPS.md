@@ -1,10 +1,10 @@
 # 다음 할 일 — 출시 체크리스트
 
-상태: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 개발 프로젝트·마이그레이션·Auth URL·Google OAuth·최초 관리자 지정·로컬 첫 연결(1차) 완료, 다음 순서 정리, 결정 #1에 Google 로그인 화면 표시 이름 연결). 이전: 출시 전 마무리 반영(2026-11-25 — 공개 Git 저장소 준비 완료, CI 워크플로 준비, 결정 항목 #11~#13 추가). Phase 5: 코드·문서 준비 완료, 실제 배포는 사용자 결정·외부 설정·승인 후. 관리자 권한의 계정 상태 문제는 마이그레이션 9로 결정·해결되어 결정 목록에서 뺐다
+상태: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트 배포(운영 출시 아님), CI 첫 실행 성공, 다음 순서 갱신, 결정 #14 자동 배포·CI 연결 방식 추가). 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 개발 프로젝트·마이그레이션·Auth URL·Google OAuth·최초 관리자 지정·로컬 첫 연결(1차) 완료, 다음 순서 정리, 결정 #1에 Google 로그인 화면 표시 이름 연결). 출시 전 마무리 반영(2026-11-25 — 공개 Git 저장소 준비 완료, CI 워크플로 준비, 결정 항목 #11~#13 추가). Phase 5: 코드·문서 준비 완료, 실제 배포는 사용자 결정·외부 설정·승인 후. 관리자 권한의 계정 상태 문제는 마이그레이션 9로 결정·해결되어 결정 목록에서 뺐다
 
 관련 문서: [ROADMAP](./ROADMAP.md) · [DEPLOYMENT](./DEPLOYMENT.md) · [OPERATIONS](./OPERATIONS.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md)
 
-아래 순서대로 진행한다. 개발은 mock 모드(`npm run dev:e2e`, 또는 `.env.local` 없이 `npm run dev`)로 계속할 수 있다. 실제 로그인·데이터는 2026-11-26부터 **개발용** Supabase 프로젝트로 확인할 수 있다(로컬 `.env.local`). 운영 배포는 1번 결정과 2번 나머지·3번이 끝나야 가능하다.
+아래 순서대로 진행한다. 개발은 mock 모드(`npm run dev:e2e`, 또는 `.env.local` 없이 `npm run dev`)로 계속할 수 있다. 실제 로그인·데이터는 2026-11-26부터 **개발용** Supabase 프로젝트로 확인할 수 있다(로컬 `.env.local`, 또는 같은 프로젝트에 연결된 Cloudflare Pages 공유용 사이트 — 운영 출시 아님, [DEPLOYMENT §8.1](./DEPLOYMENT.md#81-개발용-공유-사이트-운영-메모)). 운영 배포는 1번 결정과 2번 나머지·3번이 끝나야 가능하다.
 
 ## 1. 사용자 결정 필요
 
@@ -23,6 +23,7 @@
 | 11 | **저장소 라이선스**: 공개 저장소에 LICENSE 파일이 없다. LICENSE가 없으면 공개돼 있어도 기본적으로 저작권자가 모든 권리를 가진다(남이 보기는 해도 복제·수정·재배포할 권리는 없음). 안: 오픈소스 라이선스(MIT·Apache-2.0 등)를 붙인다 / 소스 공개만 하고 LICENSE 없이 둔다(권리 보유 문구를 README에 적을지) / 저장소를 비공개로 돌린다 | 외부 기여·재사용 허용 범위, 공개 유지 여부 | 저장소 루트(LICENSE 없음), 아래 #12와 함께 결정 |
 | 12 | **디자인 시안 사진의 라이선스(공개 저장소에 이미 올라감)**: `hanpan_v3_design_lab.html`에 base64로 내장된 사진 4장(히어로 1장 — 보드게임 판 위의 손·말, 목록 썸네일 3장 — 칩·주사위, 카드, 타일 보드. 의뢰 메모에는 2장으로 적혀 있었으나 파일에는 서로 다른 JPEG 4개가 있음)과 그 시안을 찍은 `docs/screenshots/reference/lab-*.png` 6장. 출처·사용 권한을 확인하지 못했다(앱 화면에는 쓰지 않음 — README "히어로 이미지 교체"). 권한이 없거나 불분명하면 저장소에서 지워야 한다(사진을 뺀 시안으로 바꾸거나, 시안 파일·참고 스크린샷을 비공개 보관). **이미 푸시한 커밋(`6f4b396`) 기록에 남으므로** 새 커밋으로 지워도 과거 커밋·포크·캐시에서 볼 수 있다. 완전히 지우려면 기록을 다시 쓰고(`git filter-repo` 등) 강제 푸시해야 하며, 포크·복제본은 되돌릴 수 없다. `hanpan_v3_design_lab.html`은 루트 원본 문서라 이번 작업에서는 고치지 않았다 | 공개 유지, 저작권 위험 | README "히어로 이미지 교체", [UI_SPEC §3.3](./UI_SPEC.md#33-시안-대비-의도적-차이) |
 | 13 | (선택) **Dependabot 도입 여부**(의존성 보안 경고·자동 업데이트 PR). 켜면 `.github/dependabot.yml`(npm·github-actions 주기)을 추가하고 PR마다 CI가 돈다. 파일은 만들지 않았다. 보안 경고(Dependabot alerts)만 저장소 설정에서 켜는 방법도 있다 | 의존성·actions 버전 갱신 방식 | [SECURITY §12](./SECURITY.md#12-의존성), README "CI" |
+| 14 | **자동 배포와 CI 연결 방식**(검토): main에 push할 때마다 Cloudflare Pages가 자동으로 다시 배포하고, CI와 독립이라 CI가 실패해도 배포는 진행된다(2026-11-26 확인한 설정). 검토할 안: Cloudflare의 자동 배포 설정 조정(`미확인:` 고를 수 있는 항목), GitHub 브랜치 보호(main 직접 push를 막고 CI가 통과한 PR만 병합), 지금처럼 두기. 정하지 않았다 | CI를 통과하지 못한 커밋이 공유용 사이트(이후 운영 사이트)에 그대로 나갈 수 있음 | [DEPLOYMENT §7.1](./DEPLOYMENT.md#71-자동-배포와-미리-보기-배포), README "CI" |
 
 ### 글꼴 결정 (#8)
 
@@ -50,39 +51,40 @@
 **완료**
 
 1. ~~Git 원격 저장소 준비(Cloudflare Pages Git 연동용)~~ **완료**: 공개 GitHub 저장소 `Minani99/HANPAN`, 브랜치 `main`(첫 커밋 `6f4b396`). Pages Git 연동 때 이 저장소를 고른다. 공개 저장소라 #11·#12 결정이 필요하다.
-   - **CI**: `.github/workflows/ci.yml` 준비 완료(아직 푸시하지 않음). 이 파일이 들어간 커밋을 `main`에 푸시하거나 `main` 대상 PR을 열면 GitHub Actions에서 실행된다(수동 실행도 가능). 비밀 값이 필요 없다. 첫 실행 때 확인할 것은 README "CI".
+   - **CI**: `.github/workflows/ci.yml` — **첫 실행 성공**(2026-11-26, 커밋 `461fb9d` main push): 모든 단계 성공, 약 8분(예상 20분), actions v5 3개 정상·주석(annotation)·경고 없음. `main` push·`main` 대상 PR·수동 실행에서 돌고 비밀 값이 필요 없다. 개별 테스트 수·flaky 여부는 미확인 — README "CI", [TEST_PLAN §11](./TEST_PLAN.md#11-ci-첫-실행-결과-github-actions-2026-11-26).
 2. ~~**개발용** Supabase 프로젝트 생성~~ **완료(2026-11-26)**: 무료 플랜, 서울 리전, 생성 화면 Data access 설정은 [DEPLOYMENT §3.1](./DEPLOYMENT.md#31-프로젝트-생성). 키는 publishable 형식.
 3. ~~마이그레이션 적용(seed 금지)~~ **완료(2026-11-26)**: `npm run db:bundle` 묶음(9개, seed 없음)을 SQL Editor에서 한 번에 실행, 확인 SQL 전부 기대값 → [§3.2](./DEPLOYMENT.md#32-마이그레이션-적용)
-4. ~~Auth URL~~ **완료(2026-11-26, 로컬 주소만)**: Site URL `http://localhost:5173`, Redirect URLs 5173·4173의 `/auth/callback` → [§3.3](./DEPLOYMENT.md#33-auth-url-설정). 프리뷰 주소는 Cloudflare 설정 뒤 추가(아래 다음 순서 4).
+4. ~~Auth URL~~ **완료(2026-11-26)**: Site URL `http://localhost:5173`, Redirect URLs 5173·4173·Pages 배포 주소(`https://<프로젝트>.pages.dev`)의 `/auth/callback`(정확한 주소 3개) → [§3.3](./DEPLOYMENT.md#33-auth-url-설정). 목록에 없는 주소에서 로그인하면 Site URL로 돌아가는 것을 확인했다. 브랜치 미리 보기 주소는 등록하지 않았다(필요하면 고정 별칭 — [§7.1](./DEPLOYMENT.md#71-자동-배포와-미리-보기-배포)).
 5. ~~Google OAuth 클라이언트(개발 프로젝트 콜백) → Supabase Google provider~~ **완료(2026-11-26)**: 게시 상태 "테스트 중"(테스트 사용자만 로그인, 한도 100명) → [§4](./DEPLOYMENT.md#4-google-oauth). 계정 선택 화면 표시 문제는 결정 #1("Google 로그인 화면의 표시 이름").
 6. ~~첫 로그인 후 관리자 지정~~ **완료(2026-11-26)**: 한 문장 SQL(부여 + 감사 기록)로 지정, SQL Editor의 RLS 경고는 오탐 → [§3.4](./DEPLOYMENT.md#34-최초-관리자-지정)
 7. ~~로컬에서 첫 연결 확인~~ **1차 완료(2026-11-26)**: 계정 1개로 탐색·Google 로그인 왕복·최초 설정·모임 만들기·상세·내 모임·관리자 조회 3탭 확인 → [DEPLOYMENT §6.1](./DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트). 나머지는 아래 다음 순서 1.
+8. ~~Cloudflare 프리뷰~~ **완료(2026-11-26, 개발용 공유 사이트 — 운영 출시 아님)**: Workers 및 Pages → "기존 Git 리포지토리 가져오기" → GitHub(GitHub 앱의 저장소 허용 목록에 HANPAN 추가 필요했음) → 프로덕션 분기 `main`, 빌드 `npm run build`, 출력 `dist`, 환경 변수 3개 = 개발 프로젝트(프로덕션·미리 보기 공통) → 배포 주소를 Redirect URLs에 추가 → 응답 헤더·SPA 폴백·배포 사이트 Google 로그인 확인 → [DEPLOYMENT §7](./DEPLOYMENT.md#7-cloudflare-pages-설정)·[§8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인). 남은 확인은 아래 3절. main push마다 자동 배포되고 CI와 독립이다(결정 #14).
 
 **다음 순서**
 
 1. **두 번째 계정 흐름**(개발 프로젝트): 두 번째 Google 계정을 테스트 사용자로 추가([§4](./DEPLOYMENT.md#4-google-oauth)) → 참가 신청(자동 확정·승인제·대기)·신청 취소 → 모임장 승인·거절·출석 → 신고 접수 → 관리자 신고 처리·모임 숨김·계정 제한·카테고리 활성 전환·공간 저장 → 로그아웃·다른 탭 로그아웃·returnTo 복귀 → 프로필 수정 → 확인용 모임 취소. 같은 때 PostgREST 오류 응답 모양 curl([§6](./DEPLOYMENT.md#6-첫-연결-확인-순서-개발용-프로젝트에서-먼저) 8단계)과 `npm run build && npm run preview`(4173) 흐름도 확인한다. 탈퇴 요청은 되돌릴 수 없으니 버려도 되는 계정으로. 결과는 [TEST_PLAN §4.2](./TEST_PLAN.md#42-실서버-수동-확인-기록-개발용-supabase)·CHANGELOG에 기록.
 2. **동시 신청 경쟁 테스트**(race-test, 개발 프로젝트에서만) → [TEST_PLAN §4.1](./TEST_PLAN.md#41-동시-신청-경쟁-테스트-실행-절차-개발용-supabase). 직접 연결 문자열이 필요하다(셸 변수로만).
 3. **백업 절차 1회 시험**(개발 프로젝트에 `pg_dump` → `pg_restore`) → [OPERATIONS §8](./OPERATIONS.md#8-백업)
-4. **Cloudflare 프리뷰**: Cloudflare 계정 → Pages 프로젝트(빌드 `npm run build`, 출력 `dist`, Node `.nvmrc`) → Preview 환경 변수 = 개발 프로젝트 → 프리뷰 고정 별칭을 개발 프로젝트 Redirect URLs에 추가 → [§7](./DEPLOYMENT.md#7-cloudflare-pages-설정), 확인은 아래 3절
+4. **공유 전 체크**(친구에게 공유용 사이트를 알리기 전): 체험자 Google 이메일을 테스트 사용자에 추가, 실제 모임·공간 정보 입력, 알림 기능이 없다고 안내, 개인정보처리방침이 초안임을 알림 → [DEPLOYMENT §8.1](./DEPLOYMENT.md#81-개발용-공유-사이트-운영-메모)
 5. (선택) Kakao 앱 → 이메일 동의항목 요건 확인 → [§5](./DEPLOYMENT.md#5-kakao-oauth-선택). 하지 않으면 Kakao는 끈 채로 출시한다.
 
 ## 3. 첫 프리뷰 배포 확인
 
-[DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인)의 체크리스트 — **실제 배포 전까지 미확인인 동작**:
+[DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인)의 체크리스트 — **2026-11-26 첫 배포(개발용 공유 사이트)에서 확인한 결과**:
 
-- [ ] 빌드 로그의 Node 버전(`.nvmrc` 24.18.0 지원 여부), `_headers` 생성 줄, `_redirects` 경고 없음
-- [ ] SPA 딥링크: `/meetings/<id>`·`/venues/<id>` 직접 진입·새로고침, `/admin` 새로고침, 없는 경로 → 앱 404 화면
-- [ ] `curl -sI`로 보안 헤더·CSP connect-src(개발 프로젝트 origin)·`/assets/*` 캐시 헤더
-- [ ] 브라우저 콘솔 CSP 위반 0건(Google 로그인 왕복 포함), SUIT 글꼴 로드
-- [ ] 프리뷰 주소의 `/auth/callback` 복귀(Redirect URLs — 와일드카드 대신 고정 프리뷰 별칭 권장)
+- [ ] 빌드 로그: 첫 빌드 성공(`NODE_VERSION` 없이). `미확인:` 로그의 Node 버전(`.nvmrc` 24.18.0 적용 여부). `_headers` 생성 줄·`_redirects` 경고 유무는 기록 없음
+- [x] SPA 딥링크: `/meetings/<id>`·`/admin` 직접 요청 200 `text/html`(`_redirects` 없이 폴백 동작). `/venues/<id>`, 새로고침 화면, 없는 경로 → 앱 404 화면은 기록 없음
+- [x] `curl -I`로 보안 헤더 7종·CSP connect-src(`'self'` + 개발 프로젝트 origin)·`/assets/*` 캐시 헤더(`public, max-age=31536000, immutable`), 배포 번들 seed 마커 0건
+- [ ] 브라우저 콘솔: 홈·Google 로그인 왕복·내 모임에서 CSP 위반·오류 0건. 상세·모임 만들기·관리자 화면, SUIT 글꼴 로드는 기록 없음
+- [x] 배포 주소의 `/auth/callback` 복귀(Redirect URLs에 추가한 뒤 — 추가 전에는 Site URL로 돌아감)
 
 ## 4. 운영 배포
 
 1. 1번 결정 중 출시를 막는 항목(#1 도메인 — 또는 `pages.dev`로 시작, #2 운영 이메일, #3 정책 검토) 처리.
 2. **운영** Supabase 프로젝트를 2번과 같은 순서로 준비(생성 화면 Data access는 개발 프로젝트와 같게, Redirect URLs는 정확한 주소만, seed 금지), 운영 Google OAuth 클라이언트(프로덕션 게시 — 테스트 상태로는 테스트 사용자만 로그인, 계정 선택 화면 표시 이름은 결정 #1).
-3. Pages Production 환경 변수 = 운영 프로젝트(프리뷰와 섞이지 않게).
-4. [DEPLOYMENT §11 배포 전 체크리스트](./DEPLOYMENT.md#11-배포-전-체크리스트) 전부 체크 → **사용자 승인**.
-5. 운영 배포 → [§9 배포 직후 스모크](./DEPLOYMENT.md#9-배포-직후-스모크-체크리스트-운영) → 문제 시 [§10 롤백](./DEPLOYMENT.md#10-롤백).
+3. Pages Production 환경 변수를 운영 프로젝트로 **바꾼다**(프리뷰와 섞이지 않게). 2026-11-26 현재는 프로덕션·미리 보기 모두 개발 프로젝트를 가리킨다(개발용 공유 사이트 — [DEPLOYMENT §7](./DEPLOYMENT.md#7-cloudflare-pages-설정)). Preview는 개발 프로젝트로 따로 둔다.
+4. 자동 배포·CI 연결 방식(결정 #14)을 정하고, [DEPLOYMENT §11 배포 전 체크리스트](./DEPLOYMENT.md#11-배포-전-체크리스트) 전부 체크 → **사용자 승인**.
+5. 운영 배포(Production 환경 변수 변경 후 재배포) → [§9 배포 직후 스모크](./DEPLOYMENT.md#9-배포-직후-스모크-체크리스트-운영) → 문제 시 [§10 롤백](./DEPLOYMENT.md#10-롤백).
 6. 사용자 정의 도메인 연결 시 Supabase Site URL·Redirect URLs, Google 승인된 도메인 갱신, HSTS 정책 결정.
 7. 출시 후: 주 1회 [OPERATIONS §7](./OPERATIONS.md#7-모니터링-최소안) 점검, 정기 백업([§8](./OPERATIONS.md#8-백업)), 분기 관리자 목록 확인.
 

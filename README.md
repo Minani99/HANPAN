@@ -8,10 +8,10 @@
 | 항목 | 상태 |
 |---|---|
 | 단계 | **MVP**. Phase 0~5(출시 전 QA·접근성·보안 점검, Cloudflare Pages 배포 준비)까지 마쳤습니다 |
-| 배포 | **배포 전**입니다. 공개 서비스 주소가 없습니다. 배포에는 사용자 승인과 외부 설정이 필요합니다([출시 체크리스트](docs/NEXT_STEPS.md)) |
+| 배포 | **개발용 Supabase에 연결된 공유용 사이트를 Cloudflare Pages에 배포했습니다(운영 출시 아님, 2026-11-26).** 주소는 운영자에게 문의하세요. 로그인은 Google 테스트 사용자로 등록된 계정만 됩니다(최대 100명). 운영 출시에는 운영 Supabase 프로젝트·정책 확정·사용자 승인이 필요합니다([출시 체크리스트](docs/NEXT_STEPS.md), [DEPLOYMENT §8.1](docs/DEPLOYMENT.md#81-개발용-공유-사이트-운영-메모)) |
 | 데이터 | `.env.local`(Supabase 환경 변수)이 **없으면** 개발 서버는 **개발용 mock 데이터**로 동작합니다. 모임·공간·계정은 모두 가상이고, 모임 제목은 `[예시]`로 시작합니다. 실제 모임이 아닙니다. `.env.local`이 **있으면** `npm run dev`는 그 Supabase 프로젝트의 실제 데이터를 씁니다(예시 데이터는 `npm run dev:e2e`) |
 | Supabase | **개발 프로젝트에 연결해 핵심 흐름 일부를 확인했습니다**(2026-11-26): 마이그레이션 9개 적용, Google 로그인 왕복, 최초 설정, 모임 만들기·상세·내 모임, 관리자 지정·관리자 화면 조회. **아직 확인하지 않은 항목이 남아 있습니다**: 두 번째 계정이 필요한 흐름(참가 신청·승인·거절·출석·대기), 신고, 관리자 쓰기(공간 저장·숨김·계정 제한 등), 오류 응답 형식, 동시 신청 경쟁, Kakao, 운영 프로젝트([DEPLOYMENT §6.1](docs/DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트)). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로도 확인합니다 |
-| CI | GitHub Actions 워크플로를 준비했습니다([CI](#ci)) |
+| CI | GitHub Actions 워크플로 **첫 실행 성공**(2026-11-26, 커밋 `461fb9d`, 약 8분 — [CI](#ci)) |
 
 화면: 탐색·상세·신청·모임 만들기/수정·내 모임·참가자 관리·로그인/프로필·공간·신고·관리자 도구·정책.
 
@@ -89,6 +89,8 @@ npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터
 
 권한은 `contents: read`뿐이고, 같은 브랜치·PR에 새 실행이 오면 이전 실행을 취소합니다. 작업 제한 시간은 40분입니다. CI에서는 Playwright가 개발 서버를 새로 띄우고(`reuseExistingServer` 끔), 실패한 테스트를 1회 재시도합니다(E2E 테스트 제한 60초·`expect` 10초 — 로컬은 30초·5초).
 
+**첫 실행 결과**(2026-11-26, 커밋 `461fb9d` main push): 모든 단계 성공, 약 8분(예상 약 20분). actions v5 3개 정상, 주석(annotation)·경고 없음. 개별 테스트 수·flaky 여부는 확인하지 못했습니다(로그 열람에 로그인 필요). 단계별 시간은 [TEST_PLAN §11](docs/TEST_PLAN.md#11-ci-첫-실행-결과-github-actions-2026-11-26).
+
 첫 push 뒤 Actions 탭에서 확인할 것:
 
 - 워크플로가 시작되는지(시작되지 않으면 저장소 Settings → Actions에서 Actions 허용 여부).
@@ -132,7 +134,7 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
 
 ## Supabase 연결 (요약)
 
-자세한 절차와 확인 순서는 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)에 있습니다. 외부 콘솔 작업은 모두 직접 합니다. **개발용 프로젝트는 2026-11-26에 아래 1~6을 마쳤고**(4의 Kakao는 하지 않음, 5는 일부 — 결과는 [DEPLOYMENT §6.1](docs/DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트)), 운영 프로젝트와 7(Cloudflare Pages)은 아직입니다(`BLOCKED`).
+자세한 절차와 확인 순서는 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)에 있습니다. 외부 콘솔 작업은 모두 직접 합니다. **개발용 프로젝트는 2026-11-26에 아래 1~6을 마쳤고**(4의 Kakao는 하지 않음, 5는 일부 — 결과는 [DEPLOYMENT §6.1](docs/DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트)), 7(Cloudflare Pages)은 개발 프로젝트에 연결된 공유용 사이트로 배포했습니다(운영 출시 아님). 운영 프로젝트는 아직입니다(`BLOCKED`).
 
 1. Supabase 프로젝트를 만들고 **Project URL**과 **publishable 키**(`sb_publishable_…` — 새 프로젝트의 공개 키 형식)를 확인합니다. secret(`sb_secret_…`)·service_role 키는 쓰지 않습니다. 생성 화면 Data access 설정은 DEPLOYMENT §3.1.
 2. `npm run db:bundle` → `supabase/.bundle/all-migrations.sql`을 빈 프로젝트의 SQL Editor에서 실행합니다(이미 적용한 프로젝트는 새 마이그레이션 파일만). `supabase/seed.sql`은 운영에 실행하지 않습니다.
@@ -140,7 +142,7 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
 4. Google provider 설정(Google 인증 플랫폼의 웹 애플리케이션 클라이언트, 리디렉션 URI는 `https://<project-ref>.supabase.co/auth/v1/callback`). 게시 상태가 "테스트 중"이면 테스트 사용자로 추가한 계정만 로그인됩니다(DEPLOYMENT §4). Kakao는 선택이며, 설정을 마친 뒤 `VITE_AUTH_KAKAO_ENABLED=true`로 켭니다(이메일 동의항목 요건은 미확인).
 5. `.env.local`에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`(publishable 키)를 넣고 `npm run dev` → 로그인 → 최초 설정 → 모임 생성·신청 흐름을 확인합니다. 이후 `npm run dev`는 이 프로젝트로 동작합니다(mock은 `npm run dev:e2e`).
 6. 관리자는 첫 로그인 후 SQL Editor에서 `admin_roles`에 추가합니다(DEPLOYMENT §3.4 — SQL Editor가 띄우는 RLS 경고는 오탐).
-7. Cloudflare Pages: 빌드 명령 `npm run build`, 출력 `dist`, Node는 `.nvmrc`. 프리뷰에는 개발용 Supabase 프로젝트를 씁니다(DEPLOYMENT §2·§7·§8). 관리자 도구 사용 절차와 점검 쿼리는 [`docs/OPERATIONS.md`](docs/OPERATIONS.md) §6.1·§7.
+7. Cloudflare Pages: 빌드 명령 `npm run build`, 출력 `dist`, Node는 `.nvmrc`. 프리뷰에는 개발용 Supabase 프로젝트를 씁니다(DEPLOYMENT §2·§7·§8). 2026-11-26 배포한 공유용 사이트는 프로덕션·미리 보기 모두 개발 프로젝트 값입니다. main에 push하면 CI와 별개로 자동 배포됩니다 — CI가 실패해도 배포됩니다(DEPLOYMENT §7.1). 관리자 도구 사용 절차와 점검 쿼리는 [`docs/OPERATIONS.md`](docs/OPERATIONS.md) §6.1·§7.
 
 - `VITE_` 이름에 `SERVICE_ROLE`이 들어간 변수가 있거나 anon 키 자리에 service_role JWT·`sb_secret_` 키를 넣으면 `npm run build`가 멈춥니다(개발 서버는 경고 후 빈 상태).
 - 어댑터 계약 테스트는 PGlite로 실제 SQL 함수까지만 확인합니다. PostgREST(HTTP) 계층과 실제 OAuth는 개발 프로젝트에서 일부 확인했습니다(정상 응답·Google 왕복). 오류 응답 형식은 아직입니다.
@@ -271,7 +273,7 @@ public/robots.txt            /admin·/auth/만 Disallow(보안 수단 아님). S
 - 운영 공간 제보 경로, 관리자의 카테고리 이름·순서 변경 화면(SQL Editor로 처리), 운영 이메일 등 정책 문서의 확정 전 값
 - 이의제기 접수 화면(운영 이메일 미정 — `BLOCKED`)
 - 이메일·푸시 알림(일정 변경·취소는 참가자에게 따로 알려야 한다고 화면에서 안내)
-- 실제 배포 — 빌드 설정·보안 헤더·SPA 폴백·체크리스트는 준비됨(`docs/DEPLOYMENT.md`), Cloudflare·Supabase 계정과 사용자 승인이 필요(`BLOCKED`)
+- 운영 배포(출시) — 개발용 Supabase에 연결된 공유용 사이트는 Cloudflare Pages에 배포했습니다(2026-11-26, `docs/DEPLOYMENT.md` §8). 운영 Supabase 프로젝트·정책 확정·사용자 승인이 필요(`BLOCKED`)
 
 ## 테스트 범위
 
