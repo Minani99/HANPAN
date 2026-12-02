@@ -101,7 +101,7 @@
 
 ## 5. 개발 쪽 남은 일 (실제 연결 후)
 
-0. 공간 연락처·지도(마이그레이션 11) 실서버 확인: 관리자 공간 저장(`table().insert/update`)에 새 컬럼이 들어가는지, 제약 위반 메시지의 제약 이름(`venues_phone_format` 등)이 어댑터 매핑대로 칸 오류가 되는지, 공개 RPC 응답의 새 키. 카카오맵 키가 생기면 DEPLOYMENT §5.1 체크리스트(특히 기본 지도 타일 호스트가 `map0~3.daumcdn.net`인지 — 다르면 `scripts/lib/security-headers.mjs`의 `KAKAO_MAP_IMG_SOURCES`와 SECURITY §7.1을 고친다).
+0. 공간 연락처·지도(마이그레이션 11) 실서버 확인: 관리자 공간 저장(`table().insert/update`)에 새 컬럼이 들어가는지, 제약 위반 메시지의 제약 이름(`venues_phone_format` 등)이 어댑터 매핑대로 칸 오류가 되는지, 공개 RPC 응답의 새 키. 카카오맵: 리소스 호스트는 실제 키로 받은 로더 설정으로 확인해 CSP를 `kakaocdn.net` 호스트로 고쳤다(2026-12-02 — 처음 넣은 `daumcdn.net` 때문에 배포에서 주소 검색이 막혔음). 고친 빌드를 배포한 뒤 DEPLOYMENT §5.1 체크리스트의 나머지(지도·마커·주소 검색·콘솔 위반·미등록 도메인)를 확인한다.
 0-1. 후기·평점(마이그레이션 10) 실서버 확인: publishable 키로 `meeting_reviews` 직접 조회 거부, 공개 RPC 응답에 작성자 id 없음, `games` 직접 insert/update(관리자)의 응답·제약 오류 메시지(`games_name_lower_key` → 이름 중복 문구, `games_players_order` 등)가 어댑터 매핑과 맞는지, `REVIEW_NOT_ELIGIBLE` 오류의 `details`가 detail로 오는지.
 1. 실제 Supabase에서 PostgREST 오류 응답·`table().insert/update` 응답(`Prefer: return=representation`)·제약 오류 메시지 형식 확인 → 다르면 `src/data/supabase/errors.ts`·어댑터 수정(`BLOCKED:` — 개발 프로젝트는 준비됨, 위 2절 다음 순서 1에서 확인). 인자 직렬화와 응답 모양은 화면에서 부른 RPC(목록·상세·생성·내 모임·최초 설정·관리자 조회 3종)에서 정상이었다(2026-11-26).
 2. 마이그레이션 6의 `drop function` 후 PostgREST 스키마 캐시 갱신: 새 프로젝트에 한 번에 적용하면 해당 없음(2026-11-26 개발 프로젝트). 기존 프로젝트에 추가 적용할 때는 `미확인:`. 관리자 테이블 감사 트리거 실행 역할 확인(`미확인:` — 공간 저장을 확인할 때 함께).

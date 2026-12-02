@@ -1,6 +1,6 @@
 # 보안 설계
 
-상태: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript 키(공개·도메인 제한)와 서버 전용 키 이름 가드 §4, 지도 링크 허용 접두사·전화 링크 §6, 키가 있는 빌드에만 카카오 출처를 더하는 CSP와 SDK 점검 근거 §7.1, 마이그레이션 11). 이전: 모임 후기·평점 반영 (2026-11-30 — 후기 악용·개인정보·익명 집계·긍정 태그·작성자 id 결정 §3.2, 마이그레이션 10). 실제 Cloudflare Pages 응답 헤더 7종과 Redirect URL 허용 목록 밖 origin 동작을 2026-11-26 배포에서 확인한 결과를 §2·§7·§8·§13에 반영. 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 키 형식(publishable/secret) 확인, 실환경 확인 범위 §13). 이전: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase는 개발 프로젝트에서 일부만 재확인했고(§13), Cloudflare Pages는 개발 프로젝트에 연결된 공유용 배포에서 응답 헤더를 확인했다(§7).
+상태: 카카오맵 CSP 호스트 수정 (2026-12-02 — 실제 키로 받은 로더 설정대로 `kakaocdn.net` 호스트, §7.1). 이전: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript 키(공개·도메인 제한)와 서버 전용 키 이름 가드 §4, 지도 링크 허용 접두사·전화 링크 §6, 키가 있는 빌드에만 카카오 출처를 더하는 CSP와 SDK 점검 근거 §7.1, 마이그레이션 11). 이전: 모임 후기·평점 반영 (2026-11-30 — 후기 악용·개인정보·익명 집계·긍정 태그·작성자 id 결정 §3.2, 마이그레이션 10). 실제 Cloudflare Pages 응답 헤더 7종과 Redirect URL 허용 목록 밖 origin 동작을 2026-11-26 배포에서 확인한 결과를 §2·§7·§8·§13에 반영. 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 키 형식(publishable/secret) 확인, 실환경 확인 범위 §13). 이전: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase는 개발 프로젝트에서 일부만 재확인했고(§13), Cloudflare Pages는 개발 프로젝트에 연결된 공유용 배포에서 응답 헤더를 확인했다(§7).
 
 이 문서는 설계 의도와 점검 계획이다. 보안이 "검증 완료"되었다는 뜻이 아니다. 실제 점검 결과는 [TEST_PLAN](./TEST_PLAN.md)과 [CHANGELOG](./CHANGELOG.md)에 기록한다.
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [ARCHITECTURE](./ARCHITECTURE.md) · [DEPLOYMENT](./DEPLOYMENT.md) · [OPERATIONS](./OPERATIONS.md)
@@ -225,33 +225,35 @@ CSP 스모크 테스트 — `npm run test:csp`(`playwright.csp.config.ts`, `e2e/
 
 `VITE_KAKAO_MAP_JS_KEY`가 **있는 빌드에서만** 카카오 출처를 더한다. 키가 없으면 정책은 위와 한 글자도 다르지 않다(`scripts/security-headers.test.ts`, `npm run check:builds`의 no-env·fake-supabase 변형). 키 형식(영문·숫자·`_`·`-` 128자 이하)이 틀리면 빌드가 멈춘다. 키 값은 헤더에 들어가지 않는다.
 
-| 지시어 | 더하는 값 | 근거 |
+| 지시어 | 더하는 값 | 근거(실제 키로 받은 로더 설정, 2026-12-02) |
 |---|---|---|
-| `script-src` | `https://dapi.kakao.com` `https://t1.daumcdn.net` | 로더 `https://dapi.kakao.com/v2/maps/sdk.js?appkey=…&autoload=false&libraries=services`(앱이 `<script>`로 지연 로드) → 본 스크립트 `t1.daumcdn.net/mapjsapi/js/main/<버전>/kakao.js`, `t1.daumcdn.net/mapjsapi/js/libs/services/<버전>/services.js` |
-| `img-src` | `https://t1.daumcdn.net` `https://s1.daumcdn.net` `https://map0.daumcdn.net` … `https://map3.daumcdn.net` | kakao.js가 만드는 이미지 주소: 마커·컨트롤·로고(`t1.daumcdn.net/mapjsapi/images/`, `t1.daumcdn.net/localimg/localimages/07/mapjsapi/`), 범위 밖 타일(`s1.daumcdn.net/dmaps/apis/white.png`), 타일(`"map" + (x & 3) + ".daumcdn.net/…"` — map0~map3) |
-| `connect-src` | `https://dapi.kakao.com` | services.js가 `XMLHttpRequest`로 `https://dapi.kakao.com/v2/local/search/address.json` 등을 부른다(관리자 "주소로 좌표 찾기") |
+| `script-src` | `https://dapi.kakao.com` `https://t1.kakaocdn.net` | 로더 `https://dapi.kakao.com/v2/maps/sdk.js?appkey=…&autoload=false&libraries=services`(앱이 `<script>`로 지연 로드) → `RESOURCE_DOMAIN.STATIC` = `t1.kakaocdn.net`의 본 스크립트 `//t1.kakaocdn.net/mapjsapi/js/main/4.5.31/kakao.js`, `//t1.kakaocdn.net/mapjsapi/js/libs/services/1.1.5/services.js` |
+| `img-src` | `https://t1.kakaocdn.net` `https://mts.kakaocdn.net` `https://map.kakaocdn.net` `https://image.kakaocdn.net` | 마커·컨트롤·로고·범위 밖 타일(`white.png`)은 STATIC의 `mapjsapi/images/`(`t1.kakaocdn.net`). 타일은 로더의 `URI_FUNC`: 기본 지도 ROADMAP·ROADMAP_HD와 각종 오버레이 `mts.kakaocdn.net/api/v1/tile/…png`, 스카이뷰 `map.kakaocdn.net/map_skyview…`, 하이브리드(실시간 도로) `image.kakaocdn.net/mapserver/file/realtimeroad…` |
+| `connect-src` | `https://dapi.kakao.com` | services.js(1.1.5)가 `XMLHttpRequest`로 `https://dapi.kakao.com/v2/local/geo/…`·`/v2/local/search/…`(주소 검색 — 관리자 "주소로 좌표 찾기")만 부른다 |
 
-- 와일드카드(`*.daumcdn.net`)는 쓰지 않았다. 확인한 호스트만 적었고, 목록은 `scripts/lib/security-headers.mjs`의 `KAKAO_MAP_*_SOURCES` 상수 한 곳에 있다.
+- 지금 화면은 기본 지도(ROADMAP)만 쓰므로 실제로 받는 이미지는 `t1`·`mts`다. `map`·`image`(스카이뷰·하이브리드)는 지도 유형 전환을 넣어도 막히지 않게 함께 넣었다(이미지 출처라 스크립트 실행 위험은 없다).
+- 넣지 않은 것: `ssl.kakaocdn.net`(`RESOURCE_DOMAIN.TUNNELING` — 페이지가 `kakao.maps.TUNNELING`을 켤 때만 쓰인다. 앱은 켜지 않는다), `spi.map.kakao.com`(`STATIC_MAP` — 정적 지도 `StaticMap`의 `imageservice` 이미지에만 쓰인다. 앱은 쓰지 않는다), `rv.map.kakao.com`·로드뷰 스크립트(로드뷰 — 쓰지 않는다). 예전 호스트 `daumcdn.net`은 4.5.31·services 1.1.5 어디에도 나오지 않아 모두 뺐다.
+- 와일드카드(`*.kakaocdn.net`)는 쓰지 않았다. 확인한 호스트만 적었고, 목록은 `scripts/lib/security-headers.mjs`의 `KAKAO_MAP_*_SOURCES` 상수 한 곳에 있다.
 - `style-src`는 넓히지 않았다(`style-src-attr 'unsafe-inline'` 없음). `script-src 'unsafe-inline'`·`'unsafe-eval'`은 넣지 않는다.
 
-**확인 방법(2026-12-02)** — 다운로드한 파일은 임시 폴더에만 두고 실행하지 않았으며, 끝난 뒤 지웠다.
+**경위와 확인 방법** — 다운로드한 파일은 임시 폴더에만 두고 실행하지 않았으며, 끝난 뒤 지웠다.
 
-1. `curl`로 로더 `https://dapi.kakao.com/v2/maps/sdk.js?appkey=dummy&autoload=false`를 받으려 했으나 **401** `{"errorType":"AccessDeniedError","message":"wrong appKey(dummy) format"}`, 32자리 16진수 가짜 키는 401 `appKey(…) does not exist`. **로더는 유효한 키 없이 받을 수 없다.** 남의 키(예: 문서 예제 키)는 쓰지 않았다.
-2. 본 스크립트는 공개 CDN에서 직접 받았다: `https://t1.daumcdn.net/mapjsapi/js/main/4.4.25/kakao.js`(114,242바이트 — 4.4.0~4.4.25 중 받을 수 있는 가장 높은 번호, 4.4.26~4.4.35·4.5.0은 404), `https://t1.daumcdn.net/mapjsapi/js/libs/services/1.0.2/services.js`(6,232바이트). 로더가 실제로 고르는 버전은 `미확인:`.
-3. 두 파일에서 호스트·위험 패턴을 grep했다.
+1. 처음 구현(커밋 `f308587`)에서는 가짜 키로 로더를 받을 수 없어(401 — `wrong appKey(dummy) format` / `appKey(…) does not exist`) 공개 CDN의 옛 파일(`t1.daumcdn.net/mapjsapi/js/main/4.4.25/kakao.js`)을 근거로 `daumcdn.net` 호스트를 넣었다. 기본 타일 호스트는 `미확인`이었다.
+2. 배포된 공유 사이트에서 관리자 "주소로 좌표 찾기"가 "지도 서비스에 연결하지 못해…"로 실패했다. 등록된 실제 JavaScript 키로 로더를 받아 보니(2026-12-02, 운영자 확인) 로더가 리소스를 **`kakaocdn.net`**에서 불러오고 있었고(`RESOURCE_DOMAIN={STATIC:"t1.kakaocdn.net", STATIC_MAP:"spi.map.kakao.com", TUNNELING:"ssl.kakaocdn.net"}`, 페이지에 삽입된 본 스크립트 `https://t1.kakaocdn.net/mapjsapi/js/main/4.5.31/kakao.js`), CSP가 `t1.daumcdn.net`만 허용해 본 스크립트가 막혔다. 위 표대로 바꿨다. **기본 지도 타일 호스트(`mts.kakaocdn.net`)는 이 로더 설정으로 확인됐다**(이전의 `미확인` 해소).
+3. 로더가 고른 파일 두 개를 공개 CDN에서 받아 grep했다: `https://t1.kakaocdn.net/mapjsapi/js/libs/services/1.1.5/services.js`(6,436바이트), `https://t1.kakaocdn.net/mapjsapi/js/main/4.5.31/kakao.js`(103,665바이트).
 
 | 확인한 것 | 결과 | 판단 |
 |---|---|---|
-| 이미지·스크립트 호스트 | 위 표의 호스트. `ssl.daumcdn.net`은 `kakao.maps.TUNNELING` 옵션일 때만, `spi.map.kakao.com`(StaticMap 이미지)·`spi.maps.daum.net`(옛 로드뷰 Flash)·로드뷰 스크립트는 지도·마커에 쓰지 않음 | 지도 + 마커 1개에 필요한 호스트만 넣음 |
-| 기본 지도(ROADMAP) 타일 호스트 | kakao.js에는 없음 — 타일 주소 함수(`daum.maps.URI_FUNC.ROADMAP`)는 **로더(sdk.js)**에 있다. kakao.js 안의 스카이뷰 타일 함수가 `map0~3.daumcdn.net`을 쓰므로 같은 계열로 추정 | `미확인:` — 실제 키로 Network 탭에서 확인(DEPLOYMENT 카카오 체크리스트). 다른 호스트면 상수에 추가 |
-| `eval(` | 1건: `try{eval("document.namespaces")}catch(e){}`(옛 IE VML 감지, SDK 로드 때 1번 실행) | CSP가 막고 SDK가 예외를 삼킨다 → 기능 영향 없음. 대신 브라우저 콘솔에 **`unsafe-eval` 위반 보고 1건**이 남을 것으로 예상(`미확인:` 실제 키로 확인). `'unsafe-eval'`은 넣지 않는다 |
-| `new Function`·`document.write` | kakao.js·services.js 모두 0건. 로더는 autoload=false일 때 본 스크립트를 `kakao.maps.load` 호출 시 동적으로 넣는다(로더 파일 내용은 키 없이 받을 수 없어 `미확인:`) | - |
-| style 속성 | `element.style.*`·`style.cssText`(CSSOM) 다수 → CSP 대상 아님. `setAttribute("style", …)`은 폴리라인 화살표 SVG `marker`에만, `innerHTML='<div style=…>'`는 로드뷰에만 | 지도·마커 경로에는 없음 → `style-src-attr 'unsafe-inline'` 불필요. 앞으로 도형·로드뷰를 쓰면 다시 본다 |
-| `javascript:` | 기본 마커 이미지(`shape: "poly"`)의 클릭 영역 `<area href="javascript:void(0)">` | 마커가 `clickable`(기본값)이면 SDK가 클릭에 `preventDefault`를 부른다 → 이동이 없어 위반 없음. 앱은 `clickable: true`를 명시했다(`VenueMap`). `미확인:` 실제 키로 마커 클릭 시 위반 0건 |
-| XHR | kakao.js의 XHR은 로드뷰 정보용, services.js의 XHR은 주소 검색용(`Authorization: KakaoAK <JavaScript 키>`, `KA` 헤더에 origin) | connect-src에 `dapi.kakao.com`만 |
-| 프로토콜 | kakao.js는 페이지가 https일 때만 `https://`로 이미지·타일을 부르고, http 페이지에서는 `http://`를 쓴다 | 운영(https)은 문제 없음. **`http://localhost`에서 `npm run preview`(CSP 적용)로 지도를 보면 타일이 http라 막힐 수 있다** — 로컬 지도 확인은 CSP가 없는 `npm run dev`, CSP 확인은 https 배포에서 |
+| services.js(1.1.5)의 출처 | `DOMAIN = PROTOCOL + "//dapi.kakao.com"`(PROTOCOL은 https: 또는 http:), `URL = { GEO: DOMAIN + "/v2/local/geo/", SEARCH: DOMAIN + "/v2/local/search/" }`, 요청은 `XMLHttpRequest`(옛 IE는 `XDomainRequest`) GET뿐. 다른 호스트·`createElement`·`eval`·`innerHTML` 0건. 프로토콜은 페이지가 https이거나 TUNNELING이면 https | connect-src는 `dapi.kakao.com` 하나로 충분 |
+| kakao.js(4.5.31)의 호스트 | 이미지 기본 경로 = `https://` + (TUNNELING이면 `ssl.kakaocdn.net/`) + STATIC + `/mapjsapi/images/`, 타일 = 같은 접두사 + `URI_FUNC` 결과. `STATIC_MAP`은 정적 지도 `imageservice`에만, `rv.map.kakao.com`·`t1.kakaocdn.net/roadviewjscore/…`는 로드뷰에만 | 지도 + 마커 1개 + 주소 검색에 필요한 호스트만 넣음 |
+| `eval(` | 1건: `try{eval("document.namespaces")}catch(e){}`(옛 IE VML 감지, SDK 로드 때 1번 실행) — 4.4.25와 같음 | CSP가 막고 SDK가 예외를 삼킨다 → 기능 영향 없음. 대신 브라우저 콘솔에 **`unsafe-eval` 위반 보고 1건**이 남을 것으로 예상(`미확인:` 배포 콘솔에서 확인). `'unsafe-eval'`은 넣지 않는다 |
+| `new Function`·`document.write` | kakao.js·services.js 모두 0건 | - |
+| style 속성 | `element.style.*`·`style.cssText`(CSSOM)는 CSP 대상 아님. `setAttribute("style", …)` 2건은 폴리라인 화살표 SVG `marker`에만. style 속성이 든 HTML 문자열을 `innerHTML`로 넣는 곳은 지도·마커 경로에 없음 | `style-src-attr 'unsafe-inline'` 불필요. 앞으로 도형·로드뷰·인포윈도우를 쓰면 다시 본다 |
+| `javascript:` | 기본 마커 이미지의 클릭 영역 `<area href="javascript:void(0)">` — 4.4.25와 같음 | 마커가 `clickable`이면 SDK가 클릭에 `preventDefault`를 부른다 → 이동이 없어 위반 없음. 앱은 `clickable: true`를 명시했다(`VenueMap`). `미확인:` 배포에서 마커 클릭 시 위반 0건 |
+| 프로토콜 | 페이지가 https일 때만 `https://`로 이미지·타일을 부르고, http 페이지에서는 `http://`를 쓴다. 로더의 스크립트 주소는 프로토콜 상대(`//t1.kakaocdn.net/…`) | 운영(https)은 문제 없음. **`http://localhost`에서 `npm run preview`(CSP 적용)로 지도를 보면 http 요청이 막힐 수 있다** — 로컬 지도 확인은 CSP가 없는 `npm run dev`, CSP 확인은 https 배포에서 |
 
-- 테스트: `npm run test:csp`는 키 없는 빌드 그대로(공간 상세에서 전화·외부 지도 링크만 보이고 카카오 요청 0건, 위반 0건). `npm run check:builds`의 `fake-kakao-map` 변형이 키 있는 빌드의 `_headers`(카카오 출처)와 `check:dist`를 확인한다. **실제 SDK가 이 정책 안에서 지도를 끝까지 그리는지는 실제 키가 있어야 확인할 수 있다**(DEPLOYMENT 카카오 체크리스트).
+- **운영 주의**: 카카오가 리소스 호스트를 바꾸면(이번 `daumcdn.net` → `kakaocdn.net`처럼) CSP가 새 호스트를 막아 지도·주소 검색이 멈춘다. 지도·좌표 찾기가 갑자기 실패하면 공간 상세의 콘솔 CSP 위반("Refused to load …")에서 막힌 호스트를 보고, 로더(`sdk.js`)의 `RESOURCE_DOMAIN`·`URI_FUNC`로 확인한 뒤 상수·테스트·이 표를 함께 고쳐 다시 배포한다([DEPLOYMENT §5.1](./DEPLOYMENT.md#51-카카오맵지도-설정-선택-2026-12-02)).
+- 테스트: `npm run test:csp`는 키 없는 빌드 그대로(공간 상세에서 전화·외부 지도 링크만 보이고 카카오 요청 0건, 위반 0건). `npm run check:builds`의 `fake-kakao-map` 변형이 키 있는 빌드의 `_headers`(카카오 출처 — `daumcdn` 없음)와 `check:dist`를 확인한다. 실제 SDK가 이 정책 안에서 지도를 끝까지 그리는지는 실제 키·https 배포에서만 확인할 수 있다(DEPLOYMENT 카카오 체크리스트).
 - 개인정보: 지도를 불러오면 이용자 브라우저가 카카오 서버에 접속한다(IP 등). 개인정보처리방침 초안의 위탁·국외 이전 표에 Kakao(지도 표시)를 추가했다(법률 검토 전).
 
 ## 8. 인증·세션·리디렉션
@@ -320,7 +322,7 @@ CSP 스모크 테스트 — `npm run test:csp`(`playwright.csp.config.ts`, `e2e/
 - 동시 신청 경쟁: 미실행. 개발용 프로젝트는 준비됨(`scripts/race-test.ts`, 직접 연결 문자열 필요).
 - 실제 OAuth 흐름: Google 왕복은 개발 프로젝트에서 확인(2026-11-26 — 콜백 뒤 주소창에 code 남지 않음). 허용 목록 밖 origin에서 로그인하면 Site URL로 돌아가는 동작도 같은 날 Pages 배포에서 확인(§8). Kakao는 미확인.
 - CSP: 빌드 결과 + 생성 헤더로 주요 화면 위반 0건(§7, `npm run test:csp`). 실제 Cloudflare Pages가 `_headers`를 그대로 적용하는 것은 2026-11-26 첫 배포에서 확인(헤더 7종). 콘솔 CSP 위반은 홈·Google 왕복·내 모임에서 0건, 그 밖의 화면은 기록 없음.
-- 카카오맵(2026-12-02): 실제 키가 없어 SDK가 키 있는 빌드의 CSP 안에서 지도·마커·주소 검색을 끝까지 하는지 확인하지 못했다(§7.1 — 로더는 유효한 키 없이 받을 수 없음). 기본 지도 타일 호스트, SDK의 `eval` 시험이 남길 위반 보고 1건, 마커 클릭 시 위반 여부, 도메인 미등록 시 401 동작이 `미확인:`. 마이그레이션 11도 개발 프로젝트에 미적용.
+- 카카오맵(2026-12-02): 실제 키로 받은 로더 설정으로 리소스 호스트(`t1`·`mts`·`map`·`image.kakaocdn.net`, 기본 타일 `mts`)는 확인했다(§7.1 — 처음 넣은 `daumcdn.net` 호스트 때문에 배포에서 주소 검색이 막혔고 같은 날 고쳤다). 고친 CSP로 배포한 뒤 지도·마커·주소 검색이 끝까지 되는지, SDK의 `eval` 시험이 남길 위반 보고 1건, 마커 클릭 시 위반 여부, 도메인 미등록 시 401 동작은 `미확인:`.
 - 후기·평점(마이그레이션 10): PGlite DB 테스트·계약 테스트로만 확인. 개발 프로젝트에 마이그레이션 10을 적용한 뒤 publishable 키로 `meeting_reviews` 직접 select가 거부되는지, 공개 RPC 응답에 작성자 id가 없는지, 두 계정으로 후기 작성 → 게임 페이지 반영 → 관리자 숨김을 확인해야 한다([NEXT_STEPS](./NEXT_STEPS.md)).
 - (해결, Phase 5 검수) 관리자 권한이 계정 상태를 보지 않던 문제 — 마이그레이션 9로 active 계정만 관리자(§3.1). 개발 프로젝트에 적용하고 `is_admin()` 본문의 active 조건을 확인했다(2026-11-26). 이용 제한한 관리자의 권한 정지를 실서버에서 시험하지는 않았다.
 - (해결) `profiles.status`는 공개 grant에서 빠졌다(Phase 2). 본인은 `get_my_profile`, 관리자는 `admin_search_users`로만 본다.

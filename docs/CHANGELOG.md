@@ -6,6 +6,15 @@
 
 ## [Unreleased]
 
+### 수정 — 카카오맵 CSP 호스트 (2026-12-02)
+
+- **증상**: 커밋 `f308587` 배포(공유 사이트)에서 관리자 "주소로 좌표 찾기"가 "지도 서비스에 연결하지 못해…"로 실패.
+- **원인**: 처음 CSP는 가짜 키로 로더를 받을 수 없어 공개 CDN의 옛 파일(4.4.25, `daumcdn.net`)을 근거로 했다. 등록된 실제 키로 받은 로더(운영자 확인)는 리소스를 `kakaocdn.net`에서 불러온다(`RESOURCE_DOMAIN.STATIC` = `t1.kakaocdn.net`, 본 스크립트 4.5.31) → `script-src`가 본 스크립트를 막았다.
+- **수정**(`scripts/lib/security-headers.mjs`, 키가 있는 빌드만): `script-src` `https://dapi.kakao.com https://t1.kakaocdn.net`, `img-src` `https://t1.kakaocdn.net https://mts.kakaocdn.net https://map.kakaocdn.net https://image.kakaocdn.net`, `connect-src` `https://dapi.kakao.com`. `daumcdn.net` 전부 삭제. `ssl.kakaocdn.net`(TUNNELING 옵션 전용)·`spi.map.kakao.com`(정적 지도 전용)은 쓰지 않는 기능이라 넣지 않았다. 와일드카드·`unsafe-*` 없음, 키가 없는 빌드의 정책은 그대로.
+- **확인**: services.js 1.1.5·kakao.js 4.5.31을 받아 grep(실행하지 않음, 끝나고 삭제) — services는 `dapi.kakao.com`(`/v2/local/geo/`·`/v2/local/search/`)만 XHR로 부른다. 기본 타일 호스트(`mts.kakaocdn.net`) `미확인` 해소.
+- **테스트·문서**: `security-headers.test.ts`(기대 호스트 갱신 + 옛 호스트·미사용 호스트 없음 +1), `check-builds.mjs`(`fake-kakao-map` CSP 기대값), CSP 스모크의 카카오 요청 감지에 `kakaocdn.net` 추가. SECURITY §7.1 근거 표, DEPLOYMENT §5.1(헤더 확인값, 체크리스트, 호스트 변경 운영 주의), ARCHITECTURE §1, NEXT_STEPS, TEST_PLAN.
+- **검증(실제 실행)**: `npm run verify` 통과(단위 537 — +1, DB 281, build, check:seed, check:dist), `npm run check:builds` 24/24, `npm run test:csp` 5개·위반 0건. 스크린샷은 바뀌지 않아 다시 찍지 않았다(키 없는 화면 그대로).
+
 ### 추가 — 공간 연락처·지도 (2026-12-02)
 
 공간(보드게임 카페)에 운영자가 직접 확인한 **사실 정보**(대표 전화·좌표)와 네이버 지도·카카오맵 **장소 링크**를 넣고, 공간 상세에 카카오맵 지도를 붙였다(키가 있을 때만). 지도 서비스의 사진·리뷰·별점·메뉴·영업시간 원문, 지도 캡처, 대량 자동 수집은 넣지 않는다. 개발 프로젝트에는 아직 적용하지 않았고, 카카오맵 키도 아직 없다.

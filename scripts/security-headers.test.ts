@@ -202,21 +202,20 @@ describe('카카오맵 키가 있는 빌드의 CSP (VITE_KAKAO_MAP_JS_KEY — do
     expect(buildCsp(null, { kakaoMap: false })).toBe(buildCsp(null));
     expect(buildCsp('https://example-ref.supabase.co', {})).toBe(buildCsp('https://example-ref.supabase.co'));
     const csp = parseCsp(buildCsp('https://example-ref.supabase.co'));
-    for (const values of Object.values(csp)) for (const value of values) expect(value).not.toMatch(/kakao|daumcdn/);
+    for (const values of Object.values(csp)) for (const value of values) expect(value).not.toMatch(/kakao/);
   });
 
   it('키가 있으면 script·img·connect에만 카카오 호스트를 더한다(나머지 지시어는 같다)', () => {
     const withKakao = parseCsp(buildCsp('https://example-ref.supabase.co', { kakaoMap: true }));
     const without = parseCsp(buildCsp('https://example-ref.supabase.co'));
-    expect(withKakao['script-src']).toEqual(["'self'", 'https://dapi.kakao.com', 'https://t1.daumcdn.net']);
+    // 2026-12-02 실제 키로 받은 로더 설정(RESOURCE_DOMAIN·URI_FUNC) 기준 — docs/SECURITY.md §7.1
+    expect(withKakao['script-src']).toEqual(["'self'", 'https://dapi.kakao.com', 'https://t1.kakaocdn.net']);
     expect(withKakao['img-src']).toEqual([
       "'self'",
-      'https://t1.daumcdn.net',
-      'https://s1.daumcdn.net',
-      'https://map0.daumcdn.net',
-      'https://map1.daumcdn.net',
-      'https://map2.daumcdn.net',
-      'https://map3.daumcdn.net',
+      'https://t1.kakaocdn.net',
+      'https://mts.kakaocdn.net',
+      'https://map.kakaocdn.net',
+      'https://image.kakaocdn.net',
     ]);
     expect(withKakao['connect-src']).toEqual(["'self'", 'https://example-ref.supabase.co', 'https://dapi.kakao.com']);
     expect(parseCsp(buildCsp(null, { kakaoMap: true }))['connect-src']).toEqual(["'self'", 'https://dapi.kakao.com']);
@@ -238,6 +237,12 @@ describe('카카오맵 키가 있는 빌드의 CSP (VITE_KAKAO_MAP_JS_KEY — do
     expect(csp['style-src']).toEqual(["'self'", FONT_CDN_SOURCE]);
     expect(csp['style-src-attr']).toBeUndefined();
     expect(cspDirectives(null, { kakaoMap: true }).every(([, , reason]) => reason.length > 0)).toBe(true);
+  });
+
+  it('예전 호스트(daumcdn.net)·쓰지 않는 기능의 호스트(TUNNELING ssl·정적 지도 spi·로드뷰 rv)는 넣지 않는다', () => {
+    const text = buildCsp('https://example-ref.supabase.co', { kakaoMap: true });
+    expect(text).not.toContain('daumcdn.net');
+    for (const host of ['ssl.kakaocdn.net', 'spi.map.kakao.com', 'rv.map.kakao.com']) expect(text).not.toContain(host);
   });
 
   it('parseKakaoMapKey: 없음·공백 → false, 영문·숫자·_·- 128자 이하 → true, 그 밖은 빌드 실패(입력값은 메시지에 없음)', () => {

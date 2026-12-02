@@ -96,7 +96,7 @@ npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터
 - 워크플로가 시작되는지(시작되지 않으면 저장소 Settings → Actions에서 Actions 허용 여부).
 - 로그의 actions 버전: `actions/checkout`·`actions/setup-node`·`actions/upload-artifact` 모두 `@v5`로 받아지는지, Node 런타임 사용 중단 경고가 없는지. 이 버전은 워크플로를 만들 때 확인하지 못했다.
 - `npm ci`가 오류 없이 끝나는지(Linux용 네이티브 패키지 포함), Node 버전이 `.nvmrc`(24.18.0)인지.
-- 통과 수(2026-12-02 로컬 기준): 단위 536(UTC·LA 각각), DB 281, E2E 78, CSP 5, 빌드 변형 24/24(첫 실행 때는 438·232·69). `flaky`(재시도 후 통과) 표시가 있으면 원인을 본다.
+- 통과 수(2026-12-02 로컬 기준): 단위 537(UTC·LA 각각), DB 281, E2E 78, CSP 5, 빌드 변형 24/24(첫 실행 때는 438·232·69). `flaky`(재시도 후 통과) 표시가 있으면 원인을 본다.
 - 실패했다면 실행 화면 아래 Artifacts의 `playwright-report-attempt-<n>`을 받아 `npx playwright show-report <압축 푼 폴더>/playwright-report`(CSP는 `playwright-report/csp`) 또는 `npx playwright show-trace <trace.zip>`으로 연다.
 - 걸린 시간(예상 약 20분). 오래 걸리면 `timeout-minutes`를 조정한다.
 

@@ -84,7 +84,7 @@ try {
     record("no-env: _headers connect-src가 'self'만", /connect-src 'self'; /.test(headers));
     // supabase-js 자체에 '*.supabase.co' 문자열이 있으므로 https://<ref>.supabase.co 형태만 본다
     record('no-env: 번들에 Supabase 프로젝트 URL 없음', !bundleContains(plain, /https:\/\/[a-z0-9-]+\.supabase\.co/));
-    record('no-env: _headers에 카카오 출처 없음(키 없으면 정책 그대로)', !/kakao|daumcdn/.test(headers));
+    record('no-env: _headers에 카카오 출처 없음(키 없으면 정책 그대로)', !/kakao/.test(headers));
   }
 
   // 2. 가짜 Supabase env
@@ -102,11 +102,13 @@ try {
   if (withKakao) {
     const headers = readFileSync(join(withKakao, '_headers'), 'utf8');
     record(
-      'fake-kakao-map: _headers CSP에 카카오맵 출처(script dapi·t1, img map0~3, connect dapi)',
-      headers.includes("script-src 'self' https://dapi.kakao.com https://t1.daumcdn.net;") &&
-        headers.includes('https://map3.daumcdn.net;') &&
+      'fake-kakao-map: _headers CSP에 카카오맵 출처(script dapi·t1.kakaocdn, img t1·mts·map·image.kakaocdn, connect dapi)',
+      headers.includes("script-src 'self' https://dapi.kakao.com https://t1.kakaocdn.net;") &&
+        headers.includes(
+          "img-src 'self' https://t1.kakaocdn.net https://mts.kakaocdn.net https://map.kakaocdn.net https://image.kakaocdn.net;",
+        ) &&
         headers.includes(`connect-src 'self' ${FAKE_SUPABASE_URL} https://dapi.kakao.com;`) &&
-        !/unsafe-|\*\.daumcdn/.test(headers),
+        !/unsafe-|\*\.|daumcdn/.test(headers),
     );
     record('fake-kakao-map: 번들에 카카오맵 키가 들어감(공개 JavaScript 키 — SDK 주소에 씀)', bundleContains(withKakao, FAKE_KAKAO_MAP_JS_KEY));
   }

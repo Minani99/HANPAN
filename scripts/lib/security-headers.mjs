@@ -23,23 +23,25 @@ export const FONT_CDN_SOURCE = 'https://cdn.jsdelivr.net/gh/sun-typeface/';
 
 /*
  * 카카오맵 JavaScript SDK 출처(VITE_KAKAO_MAP_JS_KEY가 있는 빌드에만 넣는다 — 키가 없으면 정책은 그대로).
- * 2026-12-02 SDK 파일을 받아 확인한 근거(docs/SECURITY.md §7.1):
- * - 로더 https://dapi.kakao.com/v2/maps/sdk.js(키 필요 — 가짜 키로는 401) → 본 스크립트·services 라이브러리는 t1.daumcdn.net
- *   (mapjsapi/js/main/<버전>/kakao.js, mapjsapi/js/libs/services/<버전>/services.js — 공개 CDN에서 받아 확인).
- * - 이미지: kakao.js가 t1.daumcdn.net(mapjsapi/images/, localimg/localimages/07/mapjsapi/ — 마커·컨트롤·로고),
- *   s1.daumcdn.net(dmaps/apis/white.png — 범위 밖 타일), 타일 "map" + (x & 3) + ".daumcdn.net"(map0~map3)을 만든다.
- *   기본 지도(ROADMAP) 타일 함수는 로더(sdk.js)에 있어 실제 키로 다시 확인해야 한다(docs/DEPLOYMENT.md 카카오 체크리스트).
- * - services.js는 XMLHttpRequest로 https://dapi.kakao.com/v2/local/...(주소 검색)을 부른다 → connect-src.
- * - 와일드카드(*.daumcdn.net)는 쓰지 않는다. 필요한 호스트만 적는다.
+ * 근거(docs/SECURITY.md §7.1): 2026-12-02 등록된 실제 JavaScript 키로 받은 로더 설정 + 그 로더가 고른 파일.
+ * - 로더 https://dapi.kakao.com/v2/maps/sdk.js의 RESOURCE_DOMAIN = { STATIC: t1.kakaocdn.net, STATIC_MAP: spi.map.kakao.com,
+ *   TUNNELING: ssl.kakaocdn.net }. 본 스크립트·services 라이브러리는 t1.kakaocdn.net(mapjsapi/js/main/4.5.31/kakao.js,
+ *   mapjsapi/js/libs/services/1.1.5/services.js). 이전(daumcdn.net) 호스트는 더 이상 쓰지 않는다.
+ * - 이미지: 마커·컨트롤·로고·범위 밖 타일(white.png)은 STATIC의 mapjsapi/images/(t1.kakaocdn.net).
+ *   타일(로더 URI_FUNC): 기본 지도 ROADMAP·ROADMAP_HD와 오버레이 mts.kakaocdn.net, 스카이뷰 map.kakaocdn.net,
+ *   하이브리드(실시간 도로) image.kakaocdn.net.
+ * - services.js(1.1.5)는 XMLHttpRequest로 https://dapi.kakao.com/v2/local/geo/·/v2/local/search/만 부른다 → connect-src.
+ * - 넣지 않는 것: ssl.kakaocdn.net(kakao.maps.TUNNELING 옵션을 켤 때만 — 앱은 켜지 않음), spi.map.kakao.com(정적 지도
+ *   StaticMap 이미지만 — 앱은 쓰지 않음), rv.map.kakao.com·로드뷰 스크립트(로드뷰 — 쓰지 않음).
+ * - 와일드카드(*.kakaocdn.net)는 쓰지 않는다. 필요한 호스트만 적는다. 카카오가 호스트를 바꾸면 지도가 막힌다
+ *   (docs/DEPLOYMENT.md §5.1 운영 주의) — 그때 이 목록과 문서·테스트를 함께 고친다.
  */
-export const KAKAO_MAP_SCRIPT_SOURCES = Object.freeze(['https://dapi.kakao.com', 'https://t1.daumcdn.net']);
+export const KAKAO_MAP_SCRIPT_SOURCES = Object.freeze(['https://dapi.kakao.com', 'https://t1.kakaocdn.net']);
 export const KAKAO_MAP_IMG_SOURCES = Object.freeze([
-  'https://t1.daumcdn.net',
-  'https://s1.daumcdn.net',
-  'https://map0.daumcdn.net',
-  'https://map1.daumcdn.net',
-  'https://map2.daumcdn.net',
-  'https://map3.daumcdn.net',
+  'https://t1.kakaocdn.net',
+  'https://mts.kakaocdn.net',
+  'https://map.kakaocdn.net',
+  'https://image.kakaocdn.net',
 ]);
 export const KAKAO_MAP_CONNECT_SOURCES = Object.freeze(['https://dapi.kakao.com']);
 

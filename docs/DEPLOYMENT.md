@@ -320,12 +320,15 @@ from r returning target_id;
    - 로컬: `.env.local`에 `VITE_KAKAO_MAP_JS_KEY=<JavaScript 키>`(개발 서버를 다시 시작). 단위 테스트는 이 값과 무관하게 돈다(테스트가 `vi.stubEnv`로 고정, E2E·스크린샷·CSP 스모크·빌드 변형은 키를 비운다).
    - Cloudflare Pages: 설정 → 환경 변수에 `VITE_KAKAO_MAP_JS_KEY`를 추가하고 **재배포**(값은 빌드 때 번들과 `_headers`에 들어간다 — §2). 프로덕션·미리 보기 적용 범위를 확인한다.
    - REST API 키·Admin 키·Client Secret은 어디에도 `VITE_` 변수로 넣지 않는다(이름에 `KAKAO`+`REST`/`ADMIN`/`SECRET`이면 빌드 실패).
-6. 배포 후 응답 헤더 확인: `curl -sI "<주소>/" | grep -i content-security-policy` → `script-src`에 `https://dapi.kakao.com https://t1.daumcdn.net`, `img-src`에 `t1·s1·map0~3.daumcdn.net`, `connect-src`에 `https://dapi.kakao.com`이 있는지. 빌드 로그에 `[headers] VITE_KAKAO_MAP_JS_KEY가 있어 CSP에 카카오맵 SDK 출처…` 줄이 있는지.
+6. 배포 후 응답 헤더 확인: `curl -sI "<주소>/" | grep -i content-security-policy` → `script-src`에 `https://dapi.kakao.com https://t1.kakaocdn.net`, `img-src`에 `https://t1.kakaocdn.net https://mts.kakaocdn.net https://map.kakaocdn.net https://image.kakaocdn.net`, `connect-src`에 `https://dapi.kakao.com`이 있는지(`daumcdn.net`이 남아 있으면 옛 빌드다). 빌드 로그에 `[headers] VITE_KAKAO_MAP_JS_KEY가 있어 CSP에 카카오맵 SDK 출처…` 줄이 있는지.
 
-**실제 키로 확인할 체크리스트**(키 없이 할 수 없어 아직 아무것도 확인하지 않았다. 결과는 TEST_PLAN §4.2·CHANGELOG에 기록)
+> **운영 주의 — 카카오가 리소스 호스트를 바꾸면 지도가 막힌다.** CSP는 확인한 카카오 호스트만 허용한다. 2026-12-02 첫 배포에서 로더가 리소스를 `daumcdn.net`이 아닌 `kakaocdn.net`에서 불러와 "주소로 좌표 찾기"가 실패했다(같은 날 수정 — [SECURITY §7.1](./SECURITY.md#71-카카오맵-sdk와-csp-2026-12-02)). 지도나 좌표 찾기가 갑자기 안 되면 공간 상세 콘솔의 CSP 위반("Refused to load …")에서 막힌 호스트를 확인하고, `scripts/lib/security-headers.mjs`의 `KAKAO_MAP_*_SOURCES`·테스트·SECURITY §7.1을 함께 고쳐 다시 배포한다. 와일드카드로 넓히지 않는다.
+
+**실제 키로 확인할 체크리스트**(2026-12-02: 실제 키로 로더 설정을 받아 리소스 호스트는 확인했다 — 아래 둘째 항목. 나머지는 고친 CSP로 배포한 뒤 확인한다. 결과는 TEST_PLAN §4.2·CHANGELOG에 기록)
 
 - [ ] 로컬 `npm run dev`(5173, `.env.local`에 키 — mock이면 `npm run dev:e2e`): `/venues/seed-venue-01`에 지도가 뜨고 마커 1개, 확대 수준이 골목·건물 단위(레벨 3)인지. 마우스 휠로 페이지가 스크롤되고 지도가 확대되지 않는지, 끌어서 이동은 되는지.
-- [ ] 같은 화면 Network 탭: `dapi.kakao.com/v2/maps/sdk.js?appkey=…&autoload=false&libraries=services` 1번, `t1.daumcdn.net/mapjsapi/js/main/<버전>/kakao.js`·`…/libs/services/<버전>/services.js`, 타일 이미지 호스트가 **`map0~3.daumcdn.net`인지**(다르면 그 호스트를 `scripts/lib/security-headers.mjs`의 `KAKAO_MAP_IMG_SOURCES`에 추가하고 SECURITY §7.1을 고친다). 다른 화면(홈·모임 상세·공간 목록)에서는 카카오 요청이 0건인지.
+- [x] 리소스 호스트(2026-12-02, 실제 키로 받은 로더 설정): 본 스크립트 `t1.kakaocdn.net/mapjsapi/js/main/4.5.31/kakao.js`·`…/libs/services/1.1.5/services.js`, 이미지 `t1.kakaocdn.net/mapjsapi/images/`, 기본 지도 타일 **`mts.kakaocdn.net`**(스카이뷰 `map.kakaocdn.net`, 하이브리드 `image.kakaocdn.net`), 주소 검색 `dapi.kakao.com` → CSP에 반영. 처음 넣은 `daumcdn.net` 호스트는 틀렸다(위 운영 주의).
+- [ ] 고친 CSP로 배포한 뒤 같은 화면 Network 탭: `dapi.kakao.com/v2/maps/sdk.js?appkey=…&autoload=false&libraries=services` 1번, 위 호스트의 스크립트·이미지·타일이 모두 200이고 CSP에 막힌 요청이 없는지. 다른 화면(홈·모임 상세·공간 목록)에서는 카카오 요청이 0건인지.
 - [ ] https 배포(공유 사이트)에서 공간 상세 콘솔: CSP 위반이 SDK의 `eval` 시험 1건(`'unsafe-eval'` 관련 — 기능 영향 없음, SECURITY §7.1) 외에 없는지. 지도 타일·마커가 실제로 보이는지. 마커를 클릭했을 때 `javascript:` 관련 위반이 생기지 않는지.
 - [ ] 관리자 공간 탭: "주소로 좌표 찾기" → 위도·경도가 채워지는지(Network: `dapi.kakao.com/v2/local/search/address.json`), 결과가 여럿인 주소에서 "첫 번째 좌표를 넣었어요" 안내, 없는 주소에서 오류 문구.
 - [ ] 사이트 도메인에 **등록하지 않은** 출처(예: 미리 보기 주소)에서 열었을 때 지도 대신 "지도를 불러오지 못했어요" 안내만 나오고 주소·외부 링크·나머지 화면은 그대로인지(SDK 401 → `error`).

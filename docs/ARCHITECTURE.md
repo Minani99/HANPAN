@@ -12,7 +12,7 @@
   │            SPA 폴백: 404.html이 없으면 Pages가 모르는 경로에 index.html을 준다(_redirects 없음)
   ├─ 폰트: SUIT Variable (cdn.jsdelivr.net)
   ├─ 카카오맵 JavaScript SDK (선택 — VITE_KAKAO_MAP_JS_KEY가 있을 때만, 공간 상세·관리자 좌표 찾기에서 <script>로 지연 로드)
-  │     dapi.kakao.com(로더·주소 검색) → t1.daumcdn.net(본 스크립트·이미지), map0~3·s1.daumcdn.net(타일)
+  │     dapi.kakao.com(로더·주소 검색) → t1.kakaocdn.net(본 스크립트·이미지), mts.kakaocdn.net(기본 타일)
   └─ supabase-js (anon/publishable 키만, 별도 청크로 동적 import)
         ├─ Auth: Google OAuth(PKCE), Kakao(선택)  → /auth/callback에서 code 교환
         ├─ RPC: 목록·상세·내 정보 조회(jsonb), security definer 함수로만 쓰기

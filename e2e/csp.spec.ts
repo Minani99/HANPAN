@@ -129,7 +129,7 @@ test.describe('mock 빌드(--mode e2e)', () => {
     const watch = await watchCsp(page);
     const kakaoRequests: string[] = [];
     page.on('request', (request) => {
-      if (/kakao\.com|daumcdn\.net/.test(new URL(request.url()).hostname)) kakaoRequests.push(request.url());
+      if (/kakao\.com|kakaocdn\.net|daumcdn\.net/.test(new URL(request.url()).hostname)) kakaoRequests.push(request.url());
     });
     await visit(page, '/');
     await expect(page.getByTestId('meeting-row').first()).toBeVisible();
