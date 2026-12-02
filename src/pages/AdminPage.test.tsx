@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { RouteObject } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RequireAuth } from '../auth/RequireAuth';
 import { createMockAdapter } from '../data/mock/adapter';
 import { DEV_ACCOUNT_IDS } from '../data/mock/seed';
+import { resetKakaoMapSdkForTests } from '../lib/kakaoMapSdk';
 import { RETURN_TO_STORAGE_KEY } from '../lib/returnTo';
+import { createFakeKakaoMaps, removeFakeKakao } from '../test/fakeKakaoMaps';
 import { renderRoutes } from '../test/renderWithProviders';
 import { AdminPage } from './AdminPage';
 
@@ -17,6 +19,11 @@ const routes: RouteObject[] = [
   { path: '/venues/:id', element: <p>공간 상세</p> },
   { Component: RequireAuth, children: [{ path: '/admin', Component: AdminPage }] },
 ];
+
+afterEach(() => {
+  resetKakaoMapSdkForTests();
+  removeFakeKakao();
+});
 
 function renderAdmin(sessionUserId: string | null, path = '/admin') {
   const adapter = createMockAdapter({ delayMs: 0, persist: false, sessionUserId });
@@ -178,6 +185,92 @@ describe('AdminPage 관리자', () => {
     await user.click(within(hidden[0]!).getByRole('button', { name: '숨김 해제' }));
     await user.click(within(screen.getByRole('dialog', { name: '숨김을 해제할까요?' })).getByRole('button', { name: '숨김 해제' }));
     expect(await screen.findByText('숨긴 후기가 없어요.')).toBeInTheDocument();
+  });
+
+  it('공간 탭: 키가 없으면 좌표 찾기 버튼 대신 직접 입력 안내, 전화·좌표·지도 링크 검증(첫 오류 포커스) → 저장', async () => {
+    vi.stubEnv('VITE_KAKAO_MAP_JS_KEY', '');
+    const user = userEvent.setup();
+    const { adapter } = renderAdmin(DEV_ACCOUNT_IDS.admin, '/admin?tab=venues');
+    await screen.findAllByTestId('admin-venue');
+    await user.click(screen.getByRole('button', { name: '새 공간 등록' }));
+    const editor = screen.getByTestId('venue-editor');
+    expect(within(editor).queryByTestId('venue-geocode-button')).not.toBeInTheDocument();
+    expect(within(editor).getByTestId('venue-geocode-manual')).toHaveTextContent('위도·경도를 직접 적어 주세요');
+
+    await user.type(within(editor).getByLabelText('공간 이름'), '새 예시 카페');
+    await user.selectOptions(within(editor).getByLabelText('권역'), 'dunsan_tanbang');
+    await user.type(within(editor).getByLabelText('주소'), '대전 서구 예시로 5 (가상 주소)');
+    await user.click(within(editor).getByLabelText('보드게임 카페'));
+    await user.type(within(editor).getByLabelText('대표 전화 (선택)'), '1588-0000');
+    await user.type(within(editor).getByLabelText('위도 (선택)'), '36.35');
+    await user.click(within(editor).getByTestId('venue-save'));
+    // 화면 순서상 첫 오류(경도 — 위도와 함께)로 포커스
+    expect(within(editor).getByLabelText('경도 (선택)')).toHaveFocus();
+    expect(within(editor).getByLabelText('경도 (선택)')).toHaveAccessibleDescription(expect.stringContaining('위도와 경도는 함께'));
+    expect(within(editor).getByLabelText('대표 전화 (선택)')).toHaveAccessibleDescription(expect.stringContaining('숫자 9~12자리'));
+
+    await user.type(within(editor).getByLabelText('경도 (선택)'), '127.38');
+    await user.clear(within(editor).getByLabelText('대표 전화 (선택)'));
+    await user.type(within(editor).getByLabelText('대표 전화 (선택)'), '042-000-0000');
+    await user.type(within(editor).getByLabelText('네이버 지도 링크 (선택)'), 'https://map.naver.com.evil.example/1');
+    await user.click(within(editor).getByTestId('venue-save'));
+    expect(within(editor).getByLabelText('네이버 지도 링크 (선택)')).toHaveFocus();
+    expect(within(editor).getByLabelText('네이버 지도 링크 (선택)')).toHaveAccessibleDescription(
+      expect.stringContaining('네이버 지도 장소 링크만'),
+    );
+
+    await user.clear(within(editor).getByLabelText('네이버 지도 링크 (선택)'));
+    await user.type(within(editor).getByLabelText('네이버 지도 링크 (선택)'), 'https://naver.me/hanpanNew');
+    await user.type(within(editor).getByLabelText('카카오맵 링크 (선택)'), 'https://place.map.kakao.com/hanpan-new');
+    await user.click(within(editor).getByTestId('venue-save'));
+    expect(await screen.findByText('공간을 등록했어요.')).toBeInTheDocument();
+    const mock = adapter as ReturnType<typeof createMockAdapter>;
+    expect(mock.snapshot().venues.find((venue) => venue.name === '새 예시 카페')).toMatchObject({
+      phone: '042-000-0000',
+      latitude: 36.35,
+      longitude: 127.38,
+      naverPlaceUrl: 'https://naver.me/hanpanNew',
+      kakaoPlaceUrl: 'https://place.map.kakao.com/hanpan-new',
+    });
+  });
+
+  it('공간 탭: 키가 있으면 "주소로 좌표 찾기" → 첫 결과 좌표를 채우고, 결과가 여럿이면 확인 안내, 없으면 오류', async () => {
+    vi.stubEnv('VITE_KAKAO_MAP_JS_KEY', 'test-key');
+    const fake = createFakeKakaoMaps({
+      geocode: (address) =>
+        address.includes('없는')
+          ? [[], 'ZERO_RESULT']
+          : [
+              [
+                { x: '127.3786', y: '36.3518' },
+                { x: '127.4', y: '36.4' },
+              ],
+              'OK',
+            ],
+    });
+    fake.installReady();
+    const user = userEvent.setup();
+    renderAdmin(DEV_ACCOUNT_IDS.admin, '/admin?tab=venues');
+    const rows = await screen.findAllByTestId('admin-venue');
+    const target = rows.find((row) => row.textContent?.includes('보드게임 카페 C'))!;
+    await user.click(within(target).getByRole('button', { name: '보드게임 카페 C 수정' }));
+    const editor = screen.getByTestId('venue-editor');
+    expect(within(editor).queryByTestId('venue-geocode-manual')).not.toBeInTheDocument();
+
+    await user.click(within(editor).getByTestId('venue-geocode-button'));
+    expect(await within(editor).findByTestId('venue-geocode-message')).toHaveTextContent('검색 결과 2개 중 첫 번째 좌표');
+    expect(within(editor).getByTestId('venue-geocode-message')).toHaveAttribute('role', 'status');
+    expect(within(editor).getByLabelText('위도 (선택)')).toHaveValue('36.3518');
+    expect(within(editor).getByLabelText('경도 (선택)')).toHaveValue('127.3786');
+    expect(fake.calls.geocode).toEqual(['대전 유성구 예시로 56 (가상 주소)']);
+
+    await user.clear(within(editor).getByLabelText('주소'));
+    await user.click(within(editor).getByTestId('venue-geocode-button'));
+    expect(within(editor).getByTestId('venue-geocode-message')).toHaveTextContent('주소를 먼저 적어 주세요.');
+    await user.type(within(editor).getByLabelText('주소'), '없는 주소');
+    await user.click(within(editor).getByTestId('venue-geocode-button'));
+    await waitFor(() => expect(within(editor).getByTestId('venue-geocode-message')).toHaveTextContent('이 주소로 좌표를 찾지 못했어요.'));
+    expect(within(editor).getByTestId('venue-geocode-message')).toHaveAttribute('role', 'alert');
   });
 
   it('사용자 탭: 본인은 바꿀 수 없고, 제한은 영구 제재가 아니라는 안내', async () => {

@@ -1,6 +1,6 @@
 # 보안 설계
 
-상태: 모임 후기·평점 반영 (2026-11-30 — 후기 악용·개인정보·익명 집계·긍정 태그·작성자 id 결정 §3.2, 마이그레이션 10). 실제 Cloudflare Pages 응답 헤더 7종과 Redirect URL 허용 목록 밖 origin 동작을 2026-11-26 배포에서 확인한 결과를 §2·§7·§8·§13에 반영. 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 키 형식(publishable/secret) 확인, 실환경 확인 범위 §13). 이전: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase는 개발 프로젝트에서 일부만 재확인했고(§13), Cloudflare Pages는 개발 프로젝트에 연결된 공유용 배포에서 응답 헤더를 확인했다(§7).
+상태: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript 키(공개·도메인 제한)와 서버 전용 키 이름 가드 §4, 지도 링크 허용 접두사·전화 링크 §6, 키가 있는 빌드에만 카카오 출처를 더하는 CSP와 SDK 점검 근거 §7.1, 마이그레이션 11). 이전: 모임 후기·평점 반영 (2026-11-30 — 후기 악용·개인정보·익명 집계·긍정 태그·작성자 id 결정 §3.2, 마이그레이션 10). 실제 Cloudflare Pages 응답 헤더 7종과 Redirect URL 허용 목록 밖 origin 동작을 2026-11-26 배포에서 확인한 결과를 §2·§7·§8·§13에 반영. 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 키 형식(publishable/secret) 확인, 실환경 확인 범위 §13). 이전: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase는 개발 프로젝트에서 일부만 재확인했고(§13), Cloudflare Pages는 개발 프로젝트에 연결된 공유용 배포에서 응답 헤더를 확인했다(§7).
 
 이 문서는 설계 의도와 점검 계획이다. 보안이 "검증 완료"되었다는 뜻이 아니다. 실제 점검 결과는 [TEST_PLAN](./TEST_PLAN.md)과 [CHANGELOG](./CHANGELOG.md)에 기록한다.
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [ARCHITECTURE](./ARCHITECTURE.md) · [DEPLOYMENT](./DEPLOYMENT.md) · [OPERATIONS](./OPERATIONS.md)
@@ -114,6 +114,8 @@ PGlite DB 테스트(`supabase/tests/`) 기준. O = 허용, X = 거부(괄호는 
 | 값 | 위치 | 금지 |
 |---|---|---|
 | Supabase URL, anon/publishable 키 | `.env.local`(로컬), Cloudflare 환경 변수 | - (공개 값이지만 저장소에는 `.env.example`의 빈 값만) |
+| 카카오맵 JavaScript 키(`VITE_KAKAO_MAP_JS_KEY`) | `.env.local`(로컬), Cloudflare 환경 변수 | - (공개 값 — 번들에 들어간다. Kakao Developers에 등록한 사이트 도메인에서만 동작. 저장소에는 빈 값만) |
+| 카카오 REST API 키·Admin 키·Client Secret | Kakao Developers 콘솔에만(Client Secret은 Supabase Kakao provider 설정에만) | `VITE_` 변수, 저장소, 브라우저 |
 | service role / secret 키 | Supabase 대시보드에만. 필요 시 운영자 로컬에서 일회성 사용 | `VITE_` 변수, 저장소, 이슈·채팅, 브라우저 |
 | DB 비밀번호·연결 문자열 | 운영자 비밀번호 관리자 | 저장소, 스크립트 기본값 |
 | Google/Kakao client secret | Supabase Auth provider 설정 화면에만 | 저장소, 프론트엔드 |
@@ -124,6 +126,9 @@ PGlite DB 테스트(`supabase/tests/`) 기준. O = 허용, X = 거부(괄호는 
   - 앱: 개발 콘솔에 경고하고 Supabase 클라이언트를 만들지 않는다(`unconfigured`, 빈 상태).
   - 메시지에는 변수 이름·사유만 있고 키 값은 없다. JWT 서명은 검증하지 않는다(payload만 읽음) — 가드는 실수 방지용이며 키가 이미 노출됐다면 재발급해야 한다.
   - `vite.config.ts`는 `VITE_` 변수 **이름**만 번들에 넣는다(`__HANPAN_PUBLIC_ENV_NAMES__`). `import.meta.env` 전체를 참조하면 쓰지 않는 `VITE_` 값까지 번들에 들어가므로 그렇게 하지 않는다.
+- 카카오 키 가드(2026-12-02, 같은 파일): `VITE_` 변수 이름에 `KAKAO`와 `REST`·`ADMIN`·`SECRET`이 함께 있으면(예: `VITE_KAKAO_REST_API_KEY`, `VITE_KAKAO_ADMIN_KEY`) `npm run build`가 멈춘다(개발 서버는 경고). 메시지에는 변수 이름만 있다.
+  - **이름으로만** 판단한다. 카카오 앱 키는 JavaScript 키·REST API 키·Admin 키 모두 같은 모양(32자리 16진수)이라 값으로는 구분할 수 없다. 그래서 REST 키를 `VITE_KAKAO_MAP_JS_KEY`에 잘못 넣는 실수는 막지 못한다 — DEPLOYMENT의 카카오 설정 순서에서 "JavaScript 키"만 복사하라고 안내하고, 실제 키 확인 체크리스트에 넣었다.
+  - 앱은 카카오 키를 `VITE_KAKAO_MAP_JS_KEY` 하나만 읽는다. JavaScript 키는 공개를 전제로 한 키이고, 남용은 Kakao Developers의 플랫폼(Web) **사이트 도메인 등록**이 막는다(등록하지 않은 출처에서는 SDK가 401). 쿼터 초과에 대비해 콘솔의 사용량을 본다(`미확인:` 무료 쿼터 수치).
 - 키 형식(2026-11-26 개발 프로젝트에서 확인): 새 프로젝트의 API 키는 **`sb_publishable_…`(공개)**와 **`sb_secret_…`(비밀)**이다. 브라우저에는 publishable 키만 둔다.
   - publishable 키를 `VITE_SUPABASE_ANON_KEY`에 넣었을 때 키 가드가 막지 않고(JWT가 아니고 `sb_secret_` 접두도 아님) 앱이 정상 연결됐다 — 실제 키로 확인한 가드 동작은 이 "오탐 없음"이다.
   - secret 키 거부(`sb_secret_` 접두)는 가짜 값으로만 확인했다(단위 테스트·`npm run check:builds`). 실제 secret 키는 앱·`VITE_` 변수에 넣어 시험하지 않는다.
@@ -144,12 +149,19 @@ PGlite DB 테스트(`supabase/tests/`) 기준. O = 허용, X = 거부(괄호는 
 
 - 사용자 입력은 React 텍스트 노드로만 렌더링한다. `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function` 금지(린트 규칙 추가 권장).
 - 모임 소개·유의사항의 URL을 자동으로 링크로 만들지 않는다.
-- 외부 링크(공간 홈페이지·예약 링크) 정책(Phase 4 구현):
+- 외부 링크(공간 홈페이지·예약 링크·지도 서비스 장소 링크) 정책(Phase 4 구현, 지도 링크는 마이그레이션 11):
   1. 저장: DB check `^https://`·500자. 관리자 폼(Zod)도 https만 받는다.
-  2. 응답 검증(`src/data/supabase/mapping.ts`): https가 아닌 값이 오면 링크만 버린다(null) — 화면 전체를 실패시키지 않는다.
+     - **지도 서비스 장소 링크는 도메인을 고정한다**(지도 링크처럼 보이는 피싱 주소 방지). 아래 접두사로 시작하는 주소만 저장된다(DB check `venues_naver_place_url_format`·`venues_kakao_place_url_format` = 프론트 `src/lib/externalUrl.ts`의 `NAVER_PLACE_URL_PREFIXES`·`KAKAO_PLACE_URL_PREFIXES` — 같은 입력에 같은 결과인지 DB 테스트가 비교):
+       - 네이버: `https://map.naver.com/`, `https://m.place.naver.com/`, `https://pcmap.place.naver.com/`, `https://naver.me/`
+       - 카카오: `https://place.map.kakao.com/`, `https://map.kakao.com/`, `https://kko.to/`
+       - 원문이 접두사로 시작해야 하므로(대소문자 그대로, 끝의 `/` 포함) `https://map.naver.com.evil.example/`·`https://user@map.naver.com/`·`https://map.naver.com:8443/`·대문자 호스트는 거부된다. 공백·제어 문자도 거부(URL 파서가 조용히 지우기 전에).
+       - `naver.me`·`kko.to`는 단축 주소라 최종 목적지를 미리 알 수 없다(각 서비스의 단축 주소이고, 앱은 따라가 보지 않는다). 운영자가 직접 확인해 넣는 값이다.
+     - 카카오 길찾기·지도 보기 링크는 저장하지 않고 좌표로 만든다: `https://map.kakao.com/link/to/{이름},{위도},{경도}`(이름은 `encodeURIComponent`). API 키가 필요 없는 공개 링크다.
+     - 대표 전화는 `tel:` + 숫자만으로 링크를 만든다(`src/domain/venues.ts` `venuePhoneHref` — 형식이 틀리면 링크 없음). 새 창이 아니고 외부 사이트도 아니라 `ExternalLink`를 쓰지 않는다.
+  2. 응답 검증(`src/data/supabase/mapping.ts`): https가 아닌 값이 오면 링크만 버린다(null) — 화면 전체를 실패시키지 않는다. 지도 링크는 허용 접두사도 다시 확인하고, 전화 형식·좌표 쌍/범위가 틀린 값도 그 값만 버린다.
   3. 렌더(`src/components/ui/ExternalLink.tsx` → `src/lib/externalUrl.ts`): `new URL()`로 다시 확인해 https·호스트 있음·사용자 정보(user:pass@) 없음일 때만 `<a>`를 만든다. 아니면 아무것도 렌더하지 않는다(`javascript:`·`data:`·`http:`·`//` 모두 차단).
   4. `target="_blank" rel="noopener noreferrer"`, 문구에 "(외부)" + 외부 아이콘 + 스크린리더 "(새 창에서 열림)".
-  5. 예약 링크는 공간에 `bookingUrl`이 있을 때만 보여준다(확인된 공식 링크만 등록 — OPERATIONS §4).
+  5. 예약 링크는 공간에 `bookingUrl`이 있을 때만 보여준다(확인된 공식 링크만 등록 — OPERATIONS §4). 지도 버튼은 화면에서도 `venueMapLinks`가 허용 접두사를 다시 확인한 뒤 `ExternalLink`로 만든다.
 - 정책 문서(`/policies/:slug`)는 `src/lib/markdown.ts`의 작은 부분집합 파서로 React 요소만 만든다. HTML은 해석하지 않고 글자로 남기며, 링크는 `/`로 시작하는 내부 경로만 만든다.
 
 ## 7. 보안 헤더와 CSP
@@ -208,6 +220,39 @@ CSP 스모크 테스트 — `npm run test:csp`(`playwright.csp.config.ts`, `e2e/
 - 위반 감지: `securitypolicyviolation` 이벤트(문서마다 init script) + 콘솔 "Refused to …". 대조군이 감지 장치를 먼저 확인한다. SUIT 글꼴 CSS·woff2가 경로를 좁힌 정책 안에서 200으로 받아지는 것도 확인(글꼴 CDN에 접속할 수 없으면 그 확인만 건너뛰고 표시).
 - 결과(2026-11-25): **5개 통과, 위반 0건**. Zod jitless를 끈 상태로 돌리면 5개 중 3개가 위반으로 실패하는 것을 확인했다(검출력 확인).
 - 실제 Cloudflare Pages(2026-11-26, 개발 프로젝트에 연결된 공유용 배포): 생성된 `_headers`가 그대로 붙어 보안 헤더 7종(CSP, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-Frame-Options, Cross-Origin-Opener-Policy, Strict-Transport-Security)이 설계대로 응답에 있었고 CSP connect-src = `'self'` + 개발 Supabase origin이었다([DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인)). 브라우저 콘솔 CSP 위반은 홈 목록·Google 로그인 왕복·내 모임에서 0건(같은 날). 남은 확인: 상세·모임 만들기·관리자·게임 페이지 화면의 콘솔 기록, 딥링크 응답의 CSP 헤더(기록 없음).
+
+### 7.1 카카오맵 SDK와 CSP (2026-12-02)
+
+`VITE_KAKAO_MAP_JS_KEY`가 **있는 빌드에서만** 카카오 출처를 더한다. 키가 없으면 정책은 위와 한 글자도 다르지 않다(`scripts/security-headers.test.ts`, `npm run check:builds`의 no-env·fake-supabase 변형). 키 형식(영문·숫자·`_`·`-` 128자 이하)이 틀리면 빌드가 멈춘다. 키 값은 헤더에 들어가지 않는다.
+
+| 지시어 | 더하는 값 | 근거 |
+|---|---|---|
+| `script-src` | `https://dapi.kakao.com` `https://t1.daumcdn.net` | 로더 `https://dapi.kakao.com/v2/maps/sdk.js?appkey=…&autoload=false&libraries=services`(앱이 `<script>`로 지연 로드) → 본 스크립트 `t1.daumcdn.net/mapjsapi/js/main/<버전>/kakao.js`, `t1.daumcdn.net/mapjsapi/js/libs/services/<버전>/services.js` |
+| `img-src` | `https://t1.daumcdn.net` `https://s1.daumcdn.net` `https://map0.daumcdn.net` … `https://map3.daumcdn.net` | kakao.js가 만드는 이미지 주소: 마커·컨트롤·로고(`t1.daumcdn.net/mapjsapi/images/`, `t1.daumcdn.net/localimg/localimages/07/mapjsapi/`), 범위 밖 타일(`s1.daumcdn.net/dmaps/apis/white.png`), 타일(`"map" + (x & 3) + ".daumcdn.net/…"` — map0~map3) |
+| `connect-src` | `https://dapi.kakao.com` | services.js가 `XMLHttpRequest`로 `https://dapi.kakao.com/v2/local/search/address.json` 등을 부른다(관리자 "주소로 좌표 찾기") |
+
+- 와일드카드(`*.daumcdn.net`)는 쓰지 않았다. 확인한 호스트만 적었고, 목록은 `scripts/lib/security-headers.mjs`의 `KAKAO_MAP_*_SOURCES` 상수 한 곳에 있다.
+- `style-src`는 넓히지 않았다(`style-src-attr 'unsafe-inline'` 없음). `script-src 'unsafe-inline'`·`'unsafe-eval'`은 넣지 않는다.
+
+**확인 방법(2026-12-02)** — 다운로드한 파일은 임시 폴더에만 두고 실행하지 않았으며, 끝난 뒤 지웠다.
+
+1. `curl`로 로더 `https://dapi.kakao.com/v2/maps/sdk.js?appkey=dummy&autoload=false`를 받으려 했으나 **401** `{"errorType":"AccessDeniedError","message":"wrong appKey(dummy) format"}`, 32자리 16진수 가짜 키는 401 `appKey(…) does not exist`. **로더는 유효한 키 없이 받을 수 없다.** 남의 키(예: 문서 예제 키)는 쓰지 않았다.
+2. 본 스크립트는 공개 CDN에서 직접 받았다: `https://t1.daumcdn.net/mapjsapi/js/main/4.4.25/kakao.js`(114,242바이트 — 4.4.0~4.4.25 중 받을 수 있는 가장 높은 번호, 4.4.26~4.4.35·4.5.0은 404), `https://t1.daumcdn.net/mapjsapi/js/libs/services/1.0.2/services.js`(6,232바이트). 로더가 실제로 고르는 버전은 `미확인:`.
+3. 두 파일에서 호스트·위험 패턴을 grep했다.
+
+| 확인한 것 | 결과 | 판단 |
+|---|---|---|
+| 이미지·스크립트 호스트 | 위 표의 호스트. `ssl.daumcdn.net`은 `kakao.maps.TUNNELING` 옵션일 때만, `spi.map.kakao.com`(StaticMap 이미지)·`spi.maps.daum.net`(옛 로드뷰 Flash)·로드뷰 스크립트는 지도·마커에 쓰지 않음 | 지도 + 마커 1개에 필요한 호스트만 넣음 |
+| 기본 지도(ROADMAP) 타일 호스트 | kakao.js에는 없음 — 타일 주소 함수(`daum.maps.URI_FUNC.ROADMAP`)는 **로더(sdk.js)**에 있다. kakao.js 안의 스카이뷰 타일 함수가 `map0~3.daumcdn.net`을 쓰므로 같은 계열로 추정 | `미확인:` — 실제 키로 Network 탭에서 확인(DEPLOYMENT 카카오 체크리스트). 다른 호스트면 상수에 추가 |
+| `eval(` | 1건: `try{eval("document.namespaces")}catch(e){}`(옛 IE VML 감지, SDK 로드 때 1번 실행) | CSP가 막고 SDK가 예외를 삼킨다 → 기능 영향 없음. 대신 브라우저 콘솔에 **`unsafe-eval` 위반 보고 1건**이 남을 것으로 예상(`미확인:` 실제 키로 확인). `'unsafe-eval'`은 넣지 않는다 |
+| `new Function`·`document.write` | kakao.js·services.js 모두 0건. 로더는 autoload=false일 때 본 스크립트를 `kakao.maps.load` 호출 시 동적으로 넣는다(로더 파일 내용은 키 없이 받을 수 없어 `미확인:`) | - |
+| style 속성 | `element.style.*`·`style.cssText`(CSSOM) 다수 → CSP 대상 아님. `setAttribute("style", …)`은 폴리라인 화살표 SVG `marker`에만, `innerHTML='<div style=…>'`는 로드뷰에만 | 지도·마커 경로에는 없음 → `style-src-attr 'unsafe-inline'` 불필요. 앞으로 도형·로드뷰를 쓰면 다시 본다 |
+| `javascript:` | 기본 마커 이미지(`shape: "poly"`)의 클릭 영역 `<area href="javascript:void(0)">` | 마커가 `clickable`(기본값)이면 SDK가 클릭에 `preventDefault`를 부른다 → 이동이 없어 위반 없음. 앱은 `clickable: true`를 명시했다(`VenueMap`). `미확인:` 실제 키로 마커 클릭 시 위반 0건 |
+| XHR | kakao.js의 XHR은 로드뷰 정보용, services.js의 XHR은 주소 검색용(`Authorization: KakaoAK <JavaScript 키>`, `KA` 헤더에 origin) | connect-src에 `dapi.kakao.com`만 |
+| 프로토콜 | kakao.js는 페이지가 https일 때만 `https://`로 이미지·타일을 부르고, http 페이지에서는 `http://`를 쓴다 | 운영(https)은 문제 없음. **`http://localhost`에서 `npm run preview`(CSP 적용)로 지도를 보면 타일이 http라 막힐 수 있다** — 로컬 지도 확인은 CSP가 없는 `npm run dev`, CSP 확인은 https 배포에서 |
+
+- 테스트: `npm run test:csp`는 키 없는 빌드 그대로(공간 상세에서 전화·외부 지도 링크만 보이고 카카오 요청 0건, 위반 0건). `npm run check:builds`의 `fake-kakao-map` 변형이 키 있는 빌드의 `_headers`(카카오 출처)와 `check:dist`를 확인한다. **실제 SDK가 이 정책 안에서 지도를 끝까지 그리는지는 실제 키가 있어야 확인할 수 있다**(DEPLOYMENT 카카오 체크리스트).
+- 개인정보: 지도를 불러오면 이용자 브라우저가 카카오 서버에 접속한다(IP 등). 개인정보처리방침 초안의 위탁·국외 이전 표에 Kakao(지도 표시)를 추가했다(법률 검토 전).
 
 ## 8. 인증·세션·리디렉션
 
@@ -275,6 +320,7 @@ CSP 스모크 테스트 — `npm run test:csp`(`playwright.csp.config.ts`, `e2e/
 - 동시 신청 경쟁: 미실행. 개발용 프로젝트는 준비됨(`scripts/race-test.ts`, 직접 연결 문자열 필요).
 - 실제 OAuth 흐름: Google 왕복은 개발 프로젝트에서 확인(2026-11-26 — 콜백 뒤 주소창에 code 남지 않음). 허용 목록 밖 origin에서 로그인하면 Site URL로 돌아가는 동작도 같은 날 Pages 배포에서 확인(§8). Kakao는 미확인.
 - CSP: 빌드 결과 + 생성 헤더로 주요 화면 위반 0건(§7, `npm run test:csp`). 실제 Cloudflare Pages가 `_headers`를 그대로 적용하는 것은 2026-11-26 첫 배포에서 확인(헤더 7종). 콘솔 CSP 위반은 홈·Google 왕복·내 모임에서 0건, 그 밖의 화면은 기록 없음.
+- 카카오맵(2026-12-02): 실제 키가 없어 SDK가 키 있는 빌드의 CSP 안에서 지도·마커·주소 검색을 끝까지 하는지 확인하지 못했다(§7.1 — 로더는 유효한 키 없이 받을 수 없음). 기본 지도 타일 호스트, SDK의 `eval` 시험이 남길 위반 보고 1건, 마커 클릭 시 위반 여부, 도메인 미등록 시 401 동작이 `미확인:`. 마이그레이션 11도 개발 프로젝트에 미적용.
 - 후기·평점(마이그레이션 10): PGlite DB 테스트·계약 테스트로만 확인. 개발 프로젝트에 마이그레이션 10을 적용한 뒤 publishable 키로 `meeting_reviews` 직접 select가 거부되는지, 공개 RPC 응답에 작성자 id가 없는지, 두 계정으로 후기 작성 → 게임 페이지 반영 → 관리자 숨김을 확인해야 한다([NEXT_STEPS](./NEXT_STEPS.md)).
 - (해결, Phase 5 검수) 관리자 권한이 계정 상태를 보지 않던 문제 — 마이그레이션 9로 active 계정만 관리자(§3.1). 개발 프로젝트에 적용하고 `is_admin()` 본문의 active 조건을 확인했다(2026-11-26). 이용 제한한 관리자의 권한 정지를 실서버에서 시험하지는 않았다.
 - (해결) `profiles.status`는 공개 grant에서 빠졌다(Phase 2). 본인은 `get_my_profile`, 관리자는 `admin_search_users`로만 본다.
@@ -295,7 +341,7 @@ CSP 스모크 테스트 — `npm run test:csp`(`playwright.csp.config.ts`, `e2e/
 | `localStorage` | `data/mock/`에만(개발·e2e 전용, 운영 번들에 없음 — `check:seed`). supabase 모드에서 앱이 직접 저장하는 데이터 없음 |
 | `sessionStorage` | `lib/returnTo.ts`에만(로그인 후 복귀 경로) |
 | `target="_blank"` | 외부 링크는 `ExternalLink`(https·`noopener noreferrer`)만. 그 밖에는 최초 설정 화면의 약관·방침 **내부** 링크 2개(새 탭 — 입력 중인 설정 보존. 스크린리더용 "(새 창에서 열림)"을 Phase 5에 추가) |
-| `VITE_` 공개 변수 | 코드 = `src/vite-env.d.ts` = `.env.example` = README·ARCHITECTURE §11·DEPLOYMENT 표: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AUTH_KAKAO_ENABLED`, `VITE_SITE_URL`. 문서의 `VITE_SUPABASE_SERVICE_ROLE_KEY`는 "넣으면 빌드가 멈추는 예"로만 등장 |
+| `VITE_` 공개 변수 | 코드 = `src/vite-env.d.ts` = `.env.example` = README·ARCHITECTURE §11·DEPLOYMENT 표: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AUTH_KAKAO_ENABLED`, `VITE_SITE_URL`, `VITE_KAKAO_MAP_JS_KEY`(2026-12-02). 문서의 `VITE_SUPABASE_SERVICE_ROLE_KEY`·`VITE_KAKAO_REST_API_KEY`·`VITE_KAKAO_ADMIN_KEY`는 "넣으면 빌드가 멈추는 예"로만 등장 |
 
 **dist(운영 빌드, `grep -F`)** — 우리 코드가 아니라 라이브러리 코드에서만 나온다
 

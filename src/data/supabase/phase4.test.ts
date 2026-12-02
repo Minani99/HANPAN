@@ -25,6 +25,11 @@ const VENUE_INPUT: VenueInput = {
   venueType: 'party_room',
   websiteUrl: 'https://example.com/a',
   bookingUrl: null,
+  phone: '042-000-0000',
+  latitude: 36.3504,
+  longitude: 127.3845,
+  naverPlaceUrl: 'https://map.naver.com/p/entry/place/hanpan-example',
+  kakaoPlaceUrl: null,
   description: '',
   isPublic: true,
   infoVerifiedAt: '2026-11-20T00:00:00+09:00',
@@ -39,6 +44,11 @@ function venueRow(overrides: Record<string, unknown> = {}) {
     venueType: 'board_game_cafe',
     websiteUrl: 'https://example.com/a',
     bookingUrl: null,
+    phone: '042-000-0000',
+    latitude: 36.3504,
+    longitude: 127.3845,
+    naverPlaceUrl: 'https://map.naver.com/p/entry/place/hanpan-example',
+    kakaoPlaceUrl: 'https://place.map.kakao.com/hanpan-example',
     description: '',
     isPublic: true,
     infoVerifiedAt: '2026-11-19T15:00:00+00:00',
@@ -72,6 +82,11 @@ describe('supabase/rpcArgs Phase 4', () => {
       venue_type: 'party_room',
       website_url: 'https://example.com/a',
       booking_url: null,
+      phone: '042-000-0000',
+      latitude: 36.3504,
+      longitude: 127.3845,
+      naver_place_url: 'https://map.naver.com/p/entry/place/hanpan-example',
+      kakao_place_url: null,
       description: '',
       is_public: true,
       info_verified_at: '2026-11-19T15:00:00.000Z',
@@ -95,6 +110,43 @@ describe('supabase/mapping Phase 4', () => {
   });
 });
 
+describe('supabase/mapping 공간 연락처·지도(마이그레이션 11)', () => {
+  it('전화·좌표·지도 장소 링크를 그대로 옮긴다', () => {
+    expect(parseVenueOrNull(venueRow())).toMatchObject({
+      phone: '042-000-0000',
+      latitude: 36.3504,
+      longitude: 127.3845,
+      naverPlaceUrl: 'https://map.naver.com/p/entry/place/hanpan-example',
+      kakaoPlaceUrl: 'https://place.map.kakao.com/hanpan-example',
+    });
+  });
+
+  it('형식이 틀린 값은 그 값만 버린다: 전화 형식·좌표 한쪽·범위 밖·허용 접두사가 아닌 지도 링크', () => {
+    expect(
+      parseVenueOrNull(
+        venueRow({
+          phone: '042 000 0000',
+          latitude: 36.35,
+          longitude: null,
+          naverPlaceUrl: 'https://map.naver.com.evil.example/place/1',
+          kakaoPlaceUrl: 'https://example.com/place.map.kakao.com/1',
+        }),
+      ),
+    ).toMatchObject({ phone: null, latitude: null, longitude: null, naverPlaceUrl: null, kakaoPlaceUrl: null });
+    expect(parseVenueOrNull(venueRow({ latitude: 37.5, longitude: 140 }))).toMatchObject({ latitude: null, longitude: null });
+    expect(parseVenueOrNull(venueRow({ naverPlaceUrl: 'javascript:alert(1)', kakaoPlaceUrl: 'http://place.map.kakao.com/1' }))).toMatchObject({
+      naverPlaceUrl: null,
+      kakaoPlaceUrl: null,
+    });
+  });
+
+  it('새 키가 없는 응답(마이그레이션 11 전)은 null로 본다, 숫자가 아닌 좌표는 계약 위반(UNKNOWN)', () => {
+    const { phone: _p, latitude: _la, longitude: _lo, naverPlaceUrl: _n, kakaoPlaceUrl: _k, ...before } = venueRow();
+    expect(parseVenueOrNull(before)).toMatchObject({ phone: null, latitude: null, longitude: null, naverPlaceUrl: null, kakaoPlaceUrl: null });
+    expect(() => parseVenues([venueRow({ latitude: '36.35' })])).toThrow(expect.objectContaining({ code: 'UNKNOWN' }));
+  });
+});
+
 describe('supabase/errors toTableWriteError', () => {
   it('check·not null·FK·enum 위반 → VALIDATION_FAILED(제약 이름에서만 detail), 행 값(details)은 남기지 않는다', () => {
     const check = toTableWriteError({
@@ -115,6 +167,17 @@ describe('supabase/errors toTableWriteError', () => {
     expect(toTableWriteError({ code: '22P02', message: 'invalid input value for enum venue_type: "casino"' })).toMatchObject({
       code: 'VALIDATION_FAILED',
     });
+  });
+
+  it('마이그레이션 11 제약 이름 → 필드(좌표 한쪽만은 coordinates)', () => {
+    const detailOf = (constraint: string) =>
+      toTableWriteError({ code: '23514', message: `new row for relation "venues" violates check constraint "${constraint}"` }).detail;
+    expect(detailOf('venues_phone_format')).toBe('phone');
+    expect(detailOf('venues_coordinates_pair')).toBe('coordinates');
+    expect(detailOf('venues_latitude_range')).toBe('latitude');
+    expect(detailOf('venues_longitude_range')).toBe('longitude');
+    expect(detailOf('venues_naver_place_url_format')).toBe('naver_place_url');
+    expect(detailOf('venues_kakao_place_url_format')).toBe('kakao_place_url');
   });
 
   it('권한 오류(42501, RLS with check) → NOT_ADMIN, 그 밖은 기존 분류', () => {

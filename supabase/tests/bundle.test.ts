@@ -14,8 +14,11 @@ import { SUPABASE_DIR, SUPABASE_STUB_SQL, migrationFiles, readSql } from './harn
 const ROOT = join(SUPABASE_DIR, '..');
 const tempDir = mkdtempSync(join(tmpdir(), 'hanpan-bundle-'));
 const SCRIPT = join(ROOT, 'scripts', 'bundle-migrations.mjs');
-/** 개발 프로젝트에 이미 적용된 마지막 마이그레이션(2026-11-26 기준) */
+/** 개발 프로젝트에 처음 적용한 마지막 마이그레이션(2026-11-26 기준 — 마이그레이션 10을 붙여 넣던 단계) */
 const APPLIED_UNTIL = '20261124000900';
+/** 개발 프로젝트에 이미 적용된 마지막 마이그레이션(2026-12-02 기준 — 마이그레이션 11을 붙여 넣는 단계) */
+const APPLIED_UNTIL_V10 = '20261130000100';
+const CONTACT_MAP_FILE = '20261202000100_venue_contact_map.sql';
 
 afterAll(() => {
   rmSync(tempDir, { recursive: true, force: true });
@@ -103,6 +106,66 @@ describe('db:bundle', () => {
       expect(status.rows[0]?.n).toBe(1);
     } finally {
       await pg.close();
+    }
+  }, 60_000);
+
+  it(`--after ${APPLIED_UNTIL_V10}: 마이그레이션 11 한 파일만 담고(begin … commit), 1~10을 적용한 DB에 한 트랜잭션으로 적용된다`, async () => {
+    const output = join(tempDir, 'after-v10.sql');
+    const run = runBundle(['--after', APPLIED_UNTIL_V10, output]);
+    expect(run.status, run.stderr).toBe(0);
+    const bundle = readFileSync(output, 'utf8');
+    const names = migrationFiles().map((file) => basename(file));
+    const newer = names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V10);
+    expect(newer).toEqual([CONTACT_MAP_FILE]);
+    expect(bundle).toContain(`-- ${CONTACT_MAP_FILE}`);
+    for (const name of names.filter((item) => item !== CONTACT_MAP_FILE)) expect(bundle).not.toContain(`-- ${name}\n`);
+    expect(bundle).toMatch(/^begin;$/m);
+    expect(bundle.trimEnd().endsWith('commit;')).toBe(true);
+    expect(bundle).not.toContain('HANPAN_DEV_SEED_MARKER');
+
+    const pg = await PGlite.create();
+    try {
+      await pg.exec(SUPABASE_STUB_SQL);
+      for (const file of migrationFiles().filter((path) => basename(path).slice(0, 14) <= APPLIED_UNTIL_V10)) await pg.exec(readSql(file));
+      await pg.exec(`insert into public.venues (name, region_code, address, venue_type, is_public) values ('기존 공간', 'dunsan_tanbang', '주소', 'other', true)`);
+      await pg.exec(bundle);
+      const result = await pg.query<{ columns: string[]; keys: string[] }>(
+        `select (select array_agg(column_name::text order by column_name) from information_schema.columns
+                  where table_schema = 'public' and table_name = 'venues'
+                    and column_name in ('phone', 'latitude', 'longitude', 'naver_place_url', 'kakao_place_url')) as columns,
+                (select array_agg(k order by k) from public.venues v, jsonb_object_keys(public.venue_to_json(v)) as k
+                  where k in ('phone', 'latitude', 'longitude', 'naverPlaceUrl', 'kakaoPlaceUrl')) as keys`,
+      );
+      expect(result.rows[0]).toEqual({
+        columns: ['kakao_place_url', 'latitude', 'longitude', 'naver_place_url', 'phone'],
+        keys: ['kakaoPlaceUrl', 'latitude', 'longitude', 'naverPlaceUrl', 'phone'],
+      });
+      // 기존 행은 새 컬럼이 모두 null(제약을 지킨다)
+      const existing = await pg.query<{ phone: string | null; latitude: number | null }>(`select phone, latitude from public.venues`);
+      expect(existing.rows).toEqual([{ phone: null, latitude: null }]);
+    } finally {
+      await pg.close();
+    }
+  }, 60_000);
+
+  it('마이그레이션 11만 1~10 뒤에 명시적인 한 트랜잭션(begin … commit)으로 적용해도, 파일 그대로(트랜잭션 없이) 적용해도 성공한다', async () => {
+    for (const wrap of [true, false]) {
+      const pg = await PGlite.create();
+      try {
+        await pg.exec(SUPABASE_STUB_SQL);
+        const files = migrationFiles();
+        for (const file of files.filter((path) => basename(path).slice(0, 14) <= APPLIED_UNTIL_V10)) await pg.exec(readSql(file));
+        const sql = readSql(files.find((path) => basename(path) === CONTACT_MAP_FILE)!);
+        await pg.exec(wrap ? `begin;\n${sql}\ncommit;` : sql);
+        const constraints = await pg.query<{ n: number }>(
+          `select count(*)::int as n from pg_constraint where conrelid = 'public.venues'::regclass
+           and conname in ('venues_phone_format', 'venues_coordinates_pair', 'venues_latitude_range', 'venues_longitude_range',
+                           'venues_naver_place_url_format', 'venues_kakao_place_url_format')`,
+        );
+        expect(constraints.rows[0]?.n, `wrap=${wrap}`).toBe(6);
+      } finally {
+        await pg.close();
+      }
     }
   }, 60_000);
 

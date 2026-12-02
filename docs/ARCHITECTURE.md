@@ -1,6 +1,6 @@
 # 아키텍처
 
-상태: 모임 후기·평점 반영 (2026-11-30 — 게임 페이지 라우트, 후기·게임 어댑터 메서드 15개, mock 후기 규칙 모듈, 후기 대화상자. 실제 Pages 동작(SPA 폴백·헤더)은 2026-11-26 배포에서 확인). 이전: Phase 5 반영 (2026-11-25 — 보안 헤더 빌드 생성·SPA 폴백 방식·Zod jitless. Phase 3: Supabase 어댑터 구현)
+상태: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript SDK 지연 로드 §4.2, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §11, 키가 있는 빌드만 CSP에 카카오 출처 §12, 결정 D11·D12). 이전: 모임 후기·평점 반영 (2026-11-30 — 게임 페이지 라우트, 후기·게임 어댑터 메서드 15개, mock 후기 규칙 모듈, 후기 대화상자. 실제 Pages 동작(SPA 폴백·헤더)은 2026-11-26 배포에서 확인). 이전: Phase 5 반영 (2026-11-25 — 보안 헤더 빌드 생성·SPA 폴백 방식·Zod jitless. Phase 3: Supabase 어댑터 구현)
 
 관련 문서: [PRD](./PRD.md) · [DB_SCHEMA](./DB_SCHEMA.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md) · [DEPLOYMENT](./DEPLOYMENT.md)
 
@@ -11,6 +11,8 @@
   ├─ 정적 자원: index.html, JS/CSS 번들, _headers(보안 헤더 — 빌드 때 env로 생성), robots.txt
   │            SPA 폴백: 404.html이 없으면 Pages가 모르는 경로에 index.html을 준다(_redirects 없음)
   ├─ 폰트: SUIT Variable (cdn.jsdelivr.net)
+  ├─ 카카오맵 JavaScript SDK (선택 — VITE_KAKAO_MAP_JS_KEY가 있을 때만, 공간 상세·관리자 좌표 찾기에서 <script>로 지연 로드)
+  │     dapi.kakao.com(로더·주소 검색) → t1.daumcdn.net(본 스크립트·이미지), map0~3·s1.daumcdn.net(타일)
   └─ supabase-js (anon/publishable 키만, 별도 청크로 동적 import)
         ├─ Auth: Google OAuth(PKCE), Kakao(선택)  → /auth/callback에서 code 교환
         ├─ RPC: 목록·상세·내 정보 조회(jsonb), security definer 함수로만 쓰기
@@ -42,10 +44,12 @@ src/
     ui/          버튼, 칩, 입력, 다이얼로그, 배지, 토스트 등 공통 컴포넌트
     layout/      헤더, 모바일 하단 내비, 푸터, 개발용 데이터 띠
     meeting/     목록 행, 날짜 스트립, 필터 바, 상세 CTA 패널, 참가자 행, 모임 폼(게임 선택 포함)
+    venue/       공간 목록 행(VenueRow), 위치 지도(VenueMap — 카카오맵, 키·좌표가 있을 때만), 외부 지도 버튼(VenueMapLinks)
     review/      StarRating(별점 라디오 그룹·읽기 전용 별), ReviewDialog(게임 평가 + 모임장 칭찬, 신고·삭제 확인 전환)
     admin/       관리자 탭(신고·모임·후기·사용자·공간·게임·카테고리)
   pages/         라우트 단위 페이지(게임 페이지 GamePage 포함)
-  lib/           date(KST 포맷·범위 변환), filters(URL 쿼리 파싱·직렬화), env(환경 변수 검증)
+  lib/           date(KST 포맷·범위 변환), filters(URL 쿼리 파싱·직렬화), env(환경 변수 검증),
+                 externalUrl(https·지도 링크 허용 접두사), kakaoMapSdk(카카오맵 SDK 지연 로더·주소 검색 — npm 의존성 없음)
   domain/        categories, regions, meetingPhase(파생 상태), 검증 스키마(Zod)와 한도 상수,
                  reviews(후기 규칙·칭찬 태그 허용 목록·마감 계산·폼 검증), games(게임 표시·관리자 폼 검증)
   data/
@@ -99,6 +103,22 @@ public/          파비콘, robots.txt, images/(히어로 사진 교체 지점).
 | `auth.ts` | 로그인 시작(returnTo 저장, `redirectTo = location.origin + '/auth/callback'`, 카카오는 플래그가 켜졌을 때만), 콜백(code 교환·오류 쿼리 처리·주소에서 code 제거), 세션 사용자(`get_my_profile`), 상태 변화 구독 |
 
 - 계약 테스트: `supabase/tests/adapter-contract.test.ts`가 PGlite로 SQL을 실행하는 가짜 클라이언트를 이 어댑터에 주입해 실제 함수와의 계약(인자 이름·jsonb 키·응답 모양·오류 코드)을 확인한다. PostgREST 계층(HTTP·직렬화)은 검증 범위 밖이다([TEST_PLAN §6](./TEST_PLAN.md#6-어댑터-계약-테스트-pglite)).
+
+### 4.2 외부 SDK 지연 로드: 카카오맵 (2026-12-02)
+
+npm 패키지를 넣지 않고 런타임에 `<script>`로 불러온다(`src/lib/kakaoMapSdk.ts`). 쓰는 타입만 최소로 선언한다.
+
+| 항목 | 동작 |
+|---|---|
+| 조건 | `readPublicEnv().kakaoMapJsKey`(VITE_KAKAO_MAP_JS_KEY, 형식 검사 통과)가 있을 때만. 공간 상세는 **좌표도 있을 때만**(`VenueMap`), 관리자 공간 탭은 "주소로 좌표 찾기" 버튼을 **누를 때만**. 다른 화면에서는 불러오지 않는다 |
+| 주소 | `https://dapi.kakao.com/v2/maps/sdk.js?appkey={키}&autoload=false&libraries=services` → `load` 이벤트 → `kakao.maps.load(cb)`. autoload=false라 로더가 document.write로 본 스크립트를 넣지 않는다 |
+| 캐시 | 페이지당 한 번. 같은 Promise를 돌려준다. 이미 준비된 `window.kakao.maps`가 있으면 `<script>`를 만들지 않는다 |
+| 실패 | `error` 이벤트(키 오류·도메인 미등록 401·네트워크·CSP 차단)·`kakao.maps.load` 없음·15초 시간 초과 → `KakaoMapSdkError`. `<script>`와 캐시를 지워 다음 시도에서 다시 불러온다. 지도 자리에는 작은 안내만 남고 주소·외부 링크·나머지 화면은 그대로 |
+| 지도 | 마커 1개, 확대 수준 3, `scrollwheel: false` + `setZoomable(false)`(페이지 스크롤 방해 방지), 끌어서 이동 가능, 크기 변화 시 `relayout`. 높이 220px(모바일)·300px(md 이상), 테두리·모서리는 카드 토큰(`rounded-lg border-border`) |
+| 주소 검색 | `services.Geocoder().addressSearch(주소)` 첫 결과(x = 경도, y = 위도). 결과가 여럿이면 화면이 확인 안내, 없으면 오류 문구. 요청은 SDK가 `dapi.kakao.com`으로 보낸다(CSP connect-src) |
+| 테스트 | 단위 테스트는 가짜 `window.kakao`(`src/test/fakeKakaoMaps.ts`)와 `<script>` 이벤트로 확인한다(jsdom은 외부 스크립트를 받지 않는다). E2E·스크린샷·CSP 스모크·빌드 변형은 키를 비워 SDK를 부르지 않는다 |
+
+외부 지도 링크(네이버 지도에서 보기·카카오맵 길찾기)는 SDK·키와 무관하다(`src/domain/venues.ts` `venueMapLinks`): 네이버는 저장된 장소 링크(허용 접두사 재확인), 카카오는 좌표가 있으면 `https://map.kakao.com/link/to/{이름},{위도},{경도}`, 없고 장소 링크가 있으면 그 링크, 둘 다 없으면 버튼 없음.
 
 ## 5. 라우트
 
@@ -187,15 +207,16 @@ public/          파비콘, robots.txt, images/(히어로 사진 교체 지점).
 | `VITE_SUPABASE_ANON_KEY` | 운영 필수 | 번들에 포함(공개) | anon(또는 publishable) 키. RLS가 보호 경계 |
 | `VITE_AUTH_KAKAO_ENABLED` | 선택 | 공개 | `true`일 때만 Kakao 버튼 노출 |
 | `VITE_SITE_URL` | 선택 | 공개 | 서비스 기준 URL. 공유 링크에만 쓴다. OAuth `redirectTo`는 `window.location.origin` 기준(프리뷰 배포가 운영 주소로 돌아가지 않도록) |
+| `VITE_KAKAO_MAP_JS_KEY` | 선택 | 번들에 포함(공개 — 등록한 사이트 도메인에서만 동작) | 카카오맵 **JavaScript 키**. 있으면 공간 상세 지도·관리자 "주소로 좌표 찾기"를 켜고 CSP에 카카오 출처를 더한다(§4.2, [SECURITY §7.1](./SECURITY.md#71-카카오맵-sdk와-csp-2026-12-02)). REST API 키·Admin 키 금지 |
 
 - 형식은 루트의 `.env.example`을 따른다. 로컬 값은 `.env.local`(Git 제외)에 둔다.
 - `VITE_` 변수는 빌드 시점에 번들에 박힌다. 값을 바꾸면 다시 빌드해야 한다.
 - service role 키, DB 비밀번호, OAuth client secret은 어떤 `VITE_` 변수에도 넣지 않는다. 실제 값은 `.env.local`과 Cloudflare 환경 변수에만 둔다.
-- 키 가드: `VITE_` 변수 이름에 `SERVICE_ROLE`이 있거나 `VITE_SUPABASE_ANON_KEY`가 service_role JWT·`sb_secret_` 키로 보이면 `npm run build`가 멈추고(개발 서버는 경고), 앱은 경고 후 Supabase 연결을 거부한다(`unconfigured`). `vite.config.ts`는 `VITE_` 변수의 **이름 목록만** `__HANPAN_PUBLIC_ENV_NAMES__`로 주입한다(값은 넣지 않음).
+- 키 가드: `VITE_` 변수 이름에 `SERVICE_ROLE`이 있거나 `VITE_SUPABASE_ANON_KEY`가 service_role JWT·`sb_secret_` 키로 보이면 `npm run build`가 멈추고(개발 서버는 경고), 앱은 경고 후 Supabase 연결을 거부한다(`unconfigured`). 이름에 `KAKAO`와 `REST`·`ADMIN`·`SECRET`이 함께 든 `VITE_` 변수(예: `VITE_KAKAO_REST_API_KEY`)도 빌드를 멈춘다(이름으로만 판단 — 카카오 키는 값 모양이 같다). `vite.config.ts`는 `VITE_` 변수의 **이름 목록만** `__HANPAN_PUBLIC_ENV_NAMES__`로 주입한다(값은 넣지 않음).
 
 ## 12. 빌드와 산출물 점검
 
-- `npm run build`(`tsc -b && vite build && node scripts/write-headers.mjs`) → `dist/` + `dist/_headers`(CSP connect-src = `VITE_SUPABASE_URL`의 origin, 없으면 `'self'`만. https origin이 아니면 빌드 실패 — [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp)).
+- `npm run build`(`tsc -b && vite build && node scripts/write-headers.mjs`) → `dist/` + `dist/_headers`(CSP connect-src = `VITE_SUPABASE_URL`의 origin, 없으면 `'self'`만. https origin이 아니면 빌드 실패 — [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp)). `VITE_KAKAO_MAP_JS_KEY`가 있으면 script·img·connect에 카카오 출처를 더하고, 형식이 틀리면 빌드 실패([SECURITY §7.1](./SECURITY.md#71-카카오맵-sdk와-csp-2026-12-02)).
 - `npm run check:dist`: 산출물 점검(`404.html`·`_redirects` 없음, `_headers`가 현재 env와 일치, 인라인 코드·비밀 키 값 없음). verify에 포함.
 - `src/main.tsx`의 첫 import `src/lib/zodConfig.ts`가 Zod JIT(`new Function` 시험)를 끈다 — CSP `script-src 'self'`(unsafe-eval 없음)에서 위반이 기록되지 않게.
 - `npm run check:seed`: `dist/`에서 seed 마커·mock 모듈 흔적을 찾으면 실패. 배포 전 필수.
@@ -216,6 +237,8 @@ public/          파비콘, robots.txt, images/(히어로 사진 교체 지점).
 | D8 | 후기 테이블은 RPC로만(공개 조회도 definer + 명시 필터) | 작성자 id·숨김 정보를 응답에서 빼고 숨김 집계 규칙을 한 곳에 둠([SECURITY §3.2](./SECURITY.md#32-후기평점-마이그레이션-10)) |
 | D9 | 사람 평점 없이 모임장 긍정 칭찬 태그만(익명 집계) | 보복 평점·명예훼손·신규 모임장 진입 장벽 방지. 불편한 점은 신고로 |
 | D10 | 대화상자는 한 번에 하나 | Dialog의 포커스 트랩이 겹치지 않게 — 후기 대화상자는 신고·삭제 확인으로 자리를 바꿨다가 돌아온다 |
+| D11 | 카카오맵은 npm 패키지 없이 런타임 `<script>`로, 키·좌표가 있을 때만 지연 로드 | 의존성을 늘리지 않고, 키가 없는 빌드(CI·mock·운영 키 미발급)는 CSP·번들이 그대로. 지도는 보조 수단 — 주소·외부 링크가 항상 함께 보인다 |
+| D12 | 지도 서비스의 사실 정보(전화·좌표)와 장소 **링크**만 저장, 지도 링크는 도메인 접두사로 고정(DB check) | 사진·리뷰·별점·영업시간 원문을 옮기지 않는다(OPERATIONS §4). 지도 링크로 위장한 피싱 주소를 DB에서 막는다(SECURITY §6) |
 
 ## 14. 기술 리스크
 

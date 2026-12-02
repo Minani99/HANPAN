@@ -7,7 +7,7 @@
  * 실패(exit 1)
  * 1. 최상위 404.html 있음 — Pages가 SPA 폴백을 끈다(딥링크·새로고침이 404).
  * 2. _redirects 있음 — `/* /index.html 200`은 Pages가 무한 루프 규칙으로 보고 무시한다(SPA 폴백은 404.html이 없을 때 기본 동작).
- * 3. _headers 없음·형식 오류·보안 헤더 누락, CSP가 현재 env(VITE_SUPABASE_URL)로 만든 값과 다름.
+ * 3. _headers 없음·형식 오류·보안 헤더 누락, CSP가 현재 env(VITE_SUPABASE_URL·VITE_KAKAO_MAP_JS_KEY)로 만든 값과 다름.
  * 4. index.html에 인라인 <script>·<style>·style 속성·on* 이벤트 속성(CSP script-src/style-src 'self'와 충돌).
  * 5. 실제 비밀 키처럼 보이는 값: `sb_secret_` 키, payload role이 anon이 아닌 JWT. (키 가드 코드의 문자열 자체는 허용)
  * 6. robots.txt 없음.
@@ -22,6 +22,7 @@ import {
   buildCsp,
   headersForPath,
   parseHeadersFile,
+  parseKakaoMapKey,
   parseSupabaseOrigin,
 } from './lib/security-headers.mjs';
 
@@ -68,13 +69,15 @@ if (!existsSync(headersFile)) {
     const page = headersForPath(rules, '/meetings/00000000-0000-4000-8000-000000000000');
     for (const name of REQUIRED_PAGE_HEADERS) if (!page[name]) failures.push(`${HEADERS_FILE_NAME}: 페이지 응답에 ${name}가 없습니다.`);
     const env = loadEnv(mode, projectRoot, 'VITE_');
-    const expected = buildCsp(parseSupabaseOrigin(env.VITE_SUPABASE_URL));
+    const kakaoMap = parseKakaoMapKey(env.VITE_KAKAO_MAP_JS_KEY);
+    const expected = buildCsp(parseSupabaseOrigin(env.VITE_SUPABASE_URL), { kakaoMap });
     if (page['Content-Security-Policy'] && page['Content-Security-Policy'] !== expected) {
       failures.push(`${HEADERS_FILE_NAME}: CSP가 현재 env(mode=${mode})로 만든 값과 다릅니다. 같은 env로 다시 빌드하세요.`);
     }
     const asset = headersForPath(rules, '/assets/x.js');
     if (!/immutable/.test(asset['Cache-Control'] ?? '')) failures.push(`${HEADERS_FILE_NAME}: /assets/*에 Cache-Control immutable이 없습니다.`);
     notes.push(`connect-src: ${expected.split('; ').find((part) => part.startsWith('connect-src'))}`);
+    notes.push(`카카오맵 출처: ${kakaoMap ? '있음(VITE_KAKAO_MAP_JS_KEY)' : '없음'}`);
   } catch (error) {
     failures.push(`${HEADERS_FILE_NAME}를 해석하지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
   }

@@ -13,7 +13,7 @@ export async function box(locator: Locator): Promise<Box> {
 }
 
 /** mock 저장소 키 (src/data/mock/adapter.ts의 MOCK_STORAGE_KEY와 같아야 한다) */
-export const MOCK_STORAGE_KEY = 'hanpan.mock.v3';
+export const MOCK_STORAGE_KEY = 'hanpan.mock.v4';
 
 /**
  * mock 데이터 초기화. Playwright는 테스트마다 새 브라우저 컨텍스트를 만들어 localStorage가 이미 비어 있지만,

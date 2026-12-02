@@ -6,6 +6,8 @@
  * - 모든 제목은 '[예시]'로 시작하고, 닉네임·장소는 가상의 이름이다. 실존 매장명을 쓰지 않는다.
  * - 예시 공간(SEED_VENUES)은 가상의 이름·명백한 예시 주소('대전 서구 예시로 12 (가상 주소)')만 쓰고,
  *   링크는 null 또는 https://example.com/... 이다. 모임의 venueName과 같은 이름의 공간에 연결된다.
+ *   대표 전화는 명백한 가짜 번호('042-000-0000' 등) 또는 null, 좌표는 대전 시내 대략값(실제 매장 위치 아님),
+ *   지도 장소 링크는 허용 접두사 형식의 가짜 주소(장소 id 자리에 'hanpan-example-…')다.
  * - 개발용 테스트 계정(로그인 화면에서 선택)과 예시 게스트도 여기서 만든다. 모든 닉네임은 '예시'로 시작한다.
  * - 참가 행은 모임의 인원 수(confirmed/pending/waitlist, 모임장 포함)와 정확히 맞게 생성한다(seed.test.ts가 검사).
  * - 예시 게임(SEED_GAMES, v3): 일반 게임은 흔한 이름(코드네임·아발론·카탄 등), 스토리형 시나리오는 실제 상표명 대신
@@ -683,6 +685,12 @@ interface SeedVenueSpec {
   address: string;
   websiteUrl: string | null;
   bookingUrl: string | null;
+  /** 마이그레이션 11 — 명백한 가짜 값만. 없으면 생략(null) */
+  phone?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  naverPlaceUrl?: string | null;
+  kakaoPlaceUrl?: string | null;
   description: string;
   isPublic: boolean;
   /** 정보 확인일: 며칠 전(없으면 확인일 없음) */
@@ -691,7 +699,8 @@ interface SeedVenueSpec {
 
 /**
  * 예시 공간. 이름은 SPECS의 venueName과 같고, 권역은 그 공간을 쓰는 모임의 권역과 같다(seed.test.ts가 검사).
- * 링크는 https://example.com/... 또는 null(실제 URL 금지).
+ * 링크는 https://example.com/... 또는 null(실제 URL 금지). 지도 장소 링크는 허용 접두사 + 'hanpan-example-…'(실제 장소 아님).
+ * 전화는 국번이 0으로 시작하는(배정되지 않는) 가짜 번호, 좌표는 대전 시내 대략값(실제 매장 위치 아님).
  */
 export const SEED_VENUES: readonly SeedVenueSpec[] = [
   {
@@ -702,6 +711,11 @@ export const SEED_VENUES: readonly SeedVenueSpec[] = [
     address: '대전 서구 예시로 12 (가상 주소)',
     websiteUrl: 'https://example.com/venues/a',
     bookingUrl: 'https://example.com/venues/a/booking',
+    phone: '042-000-0000',
+    latitude: 36.3518,
+    longitude: 127.3786,
+    naverPlaceUrl: 'https://map.naver.com/p/entry/place/hanpan-example-a',
+    kakaoPlaceUrl: 'https://place.map.kakao.com/hanpan-example-a',
     description: '[예시] 개발용 가상 공간이에요. 실제 매장 정보가 아니에요. 단체석이 있다고 가정한 예시 설명이에요.',
     isPublic: true,
     verifiedDaysAgo: 3,
@@ -714,6 +728,8 @@ export const SEED_VENUES: readonly SeedVenueSpec[] = [
     address: '대전 서구 예시대로 34 (가상 주소)',
     websiteUrl: 'https://example.com/venues/b',
     bookingUrl: null,
+    phone: '010-0000-0000',
+    naverPlaceUrl: 'https://naver.me/hanpanExampleB',
     description: '[예시] 개발용 가상 공간이에요. 실제 매장 정보가 아니에요.',
     isPublic: true,
     verifiedDaysAgo: 12,
@@ -750,6 +766,8 @@ export const SEED_VENUES: readonly SeedVenueSpec[] = [
     address: '대전 중구 예시로 90 (가상 주소)',
     websiteUrl: 'https://example.com/venues/e',
     bookingUrl: null,
+    latitude: 36.3277,
+    longitude: 127.4271,
     description: '[예시] 개발용 가상 공간이에요. 실제 매장 정보가 아니에요.',
     isPublic: true,
     verifiedDaysAgo: 5,
@@ -775,6 +793,11 @@ export const SEED_VENUES: readonly SeedVenueSpec[] = [
     address: '대전 서구 예시로 123번길 45, 예시빌딩 2층 단체석 안쪽 (긴 주소 줄바꿈 확인용 가상 주소)',
     websiteUrl: 'https://example.com/venues/a-long',
     bookingUrl: null,
+    phone: '0507-0000-0000',
+    latitude: 36.3509,
+    longitude: 127.3849,
+    naverPlaceUrl: 'https://m.place.naver.com/place/hanpan-example-a-long/home',
+    kakaoPlaceUrl: 'https://kko.to/hanpanExampleALong',
     description: '[예시] 긴 이름과 긴 주소가 화면에서 어떻게 보이는지 확인하기 위한 가상 공간이에요.',
     isPublic: true,
     verifiedDaysAgo: 8,
@@ -799,6 +822,7 @@ export const SEED_VENUES: readonly SeedVenueSpec[] = [
     address: '대전 유성구 예시서로 33 (가상 주소)',
     websiteUrl: 'https://example.com/venues/g',
     bookingUrl: 'https://example.com/venues/g/booking',
+    kakaoPlaceUrl: 'https://place.map.kakao.com/hanpan-example-g',
     description: '[예시] 개발용 가상 파티룸이에요. 실제 공간 정보가 아니에요.',
     isPublic: true,
     verifiedDaysAgo: 14,
@@ -835,8 +859,13 @@ const SEED_VENUE_ID_BY_NAME = new Map(SEED_VENUES.map((venue) => [venue.name, ve
 /** 예시 공간 레코드(기준 시각 now 기준 정보 확인일) */
 export function createSeedVenues(now: Date): MockVenueRecord[] {
   const createdAt = new Date(now.getTime() - 60 * 24 * HOUR_MS).toISOString();
-  return SEED_VENUES.map(({ verifiedDaysAgo, ...venue }) => ({
+  return SEED_VENUES.map(({ verifiedDaysAgo, phone, latitude, longitude, naverPlaceUrl, kakaoPlaceUrl, ...venue }) => ({
     ...venue,
+    phone: phone ?? null,
+    latitude: latitude ?? null,
+    longitude: longitude ?? null,
+    naverPlaceUrl: naverPlaceUrl ?? null,
+    kakaoPlaceUrl: kakaoPlaceUrl ?? null,
     infoVerifiedAt: verifiedDaysAgo === null ? null : new Date(now.getTime() - verifiedDaysAgo * 24 * HOUR_MS).toISOString(),
     createdAt,
     updatedAt: createdAt,

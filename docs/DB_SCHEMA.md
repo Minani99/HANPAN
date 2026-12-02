@@ -1,7 +1,7 @@
 # DB 스키마 명세 (Supabase Postgres)
 
-상태: 모임 후기·평점 반영 (2026-11-30 — 마이그레이션 10: `meeting_reviews`·게임 확장·후기 RPC·모임의 게임 연결 검증, §2.1·§2.6·§9.19~§9.22). 이전: Phase 5 반영 (2026-11-25 — `is_admin()`에 계정 상태 반영(마이그레이션 9). Phase 4: 공간 조회 RPC·탐색 목록 공간 필터, 관리자 조회 RPC·관리자 테이블 쓰기 감사 트리거, 닉네임 예약어 '운영진'). Phase 3: 닉네임 예약어 완화 마이그레이션, Supabase 어댑터 매핑. 이 문서와 `supabase/migrations/*.sql`이 일치해야 한다. 스키마를 바꿀 때는 이 문서를 먼저 고친다.
-검증: `npm run test:db`(PGlite) — 결과와 한계는 [TEST_PLAN §5](./TEST_PLAN.md#5-db-테스트-목록-pglite), 어댑터 → SQL 계약은 [TEST_PLAN §6](./TEST_PLAN.md#6-어댑터-계약-테스트-pglite). 실제 Supabase(개발 프로젝트, 마이그레이션 1~9 적용)에서는 RLS 활성·일부 권한만 재확인했다(2026-11-26, [DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용)). 마이그레이션 10은 미적용.
+상태: 공간 연락처·지도 반영 (2026-12-02 — 마이그레이션 11: venues `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개, `_venues_before_write`·`venue_to_json` 교체, §2.3·§9.17·§9.18·§17). 이전: 모임 후기·평점 반영 (2026-11-30 — 마이그레이션 10: `meeting_reviews`·게임 확장·후기 RPC·모임의 게임 연결 검증, §2.1·§2.6·§9.19~§9.22). 이전: Phase 5 반영 (2026-11-25 — `is_admin()`에 계정 상태 반영(마이그레이션 9). Phase 4: 공간 조회 RPC·탐색 목록 공간 필터, 관리자 조회 RPC·관리자 테이블 쓰기 감사 트리거, 닉네임 예약어 '운영진'). Phase 3: 닉네임 예약어 완화 마이그레이션, Supabase 어댑터 매핑. 이 문서와 `supabase/migrations/*.sql`이 일치해야 한다. 스키마를 바꿀 때는 이 문서를 먼저 고친다.
+검증: `npm run test:db`(PGlite) — 결과와 한계는 [TEST_PLAN §5](./TEST_PLAN.md#5-db-테스트-목록-pglite), 어댑터 → SQL 계약은 [TEST_PLAN §6](./TEST_PLAN.md#6-어댑터-계약-테스트-pglite). 실제 Supabase(개발 프로젝트)에서는 RLS 활성·일부 권한만 재확인했다(2026-11-26 마이그레이션 1~9, [DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용)). 2026-12-02 기준 개발 프로젝트에는 마이그레이션 10까지 적용돼 있다(운영자 전달 — 이 문서에서 직접 확인한 기록은 아님). 마이그레이션 11은 미적용([DEPLOYMENT §3.2.2](./DEPLOYMENT.md#322-마이그레이션-11-적용--push-순서-공간-연락처지도-2026-12-02)).
 관련 문서: [ARCHITECTURE](./ARCHITECTURE.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md) · [OPERATIONS](./OPERATIONS.md)
 
 ## 0. 공통 규칙
@@ -24,6 +24,7 @@
 | `20261124000800_nickname_rules_v2.sql` | 닉네임 예약어 포함 금지에 `운영진` 추가(§9.12). 함수만 `create or replace` |
 | `20261124000900_admin_requires_active.sql` | `is_admin()`을 "admin_roles 행 + `profiles.status = 'active'`"로 교체(§9.1, Phase 5 검수). 함수만 `create or replace` — 정책은 함수를 OID로 참조하므로 다시 만들지 않는다. 권한 revoke/grant는 마이그레이션 2와 같게 다시 명시 |
 | `20261130000100_meeting_reviews.sql` | 모임 후기·평점(§2.6, §9.19~§9.22): games에 `is_story`·`description` + 쓰기 보정 트리거 `_games_before_write`, 칭찬 태그 허용 목록 `_review_host_tags()`, 테이블 `meeting_reviews`(RLS·권한 없음 — RPC만), `reports.target_review_id`, `_meeting_input` 교체(게임 활성·카테고리 일치 §9.4), `admin_list_report_items` 교체(reviewId·reviewComment), 후기·게임 RPC 13개. enum은 추가하지 않는다(같은 트랜잭션에서 새 enum 값을 쓰면 실패). 교체한 두 함수는 원본 본문 + `-- (마이그레이션 10)` 표시 줄만 다르다(DB 테스트가 비교). 마이그레이션 1~9 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
+| `20261202000100_venue_contact_map.sql` | 공간 연락처·지도(§2.3, §9.17·§9.18): venues에 `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개(전화 형식·좌표 쌍·위도 범위·경도 범위·네이버/카카오 링크 접두사), `_venues_before_write` 교체(새 텍스트 컬럼도 공백 제거·빈 값 null), `venue_to_json` 교체(새 키 5개, 기존 키 유지). 교체한 두 함수는 원본 본문 + `-- (마이그레이션 11)` 표시 줄만 다르다(DB 테스트가 비교). 감사 트리거는 그대로(바뀐 필드 이름만). 마이그레이션 1~10 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
 
   정책이 `is_admin()`·`is_meeting_host()`를 참조하므로 이 두 함수는 ②에 둔다(처음 제안한 ②권한 ③함수 순서에서 조정).
 - 마이그레이션은 Supabase와 PGlite 테스트 하네스 양쪽에서 돈다. `auth` 스키마·`auth.users`를 만들지 않고(Supabase에 이미 있음, 테스트는 스텁), 확장(extension)을 쓰지 않는다. 스토리지 버킷도 만들지 않는다(§18).
@@ -128,6 +129,10 @@
 | `address` | text | not null, 1~200자 |
 | `venue_type` | venue_type | not null |
 | `website_url`, `booking_url` | text | null, `check (x ~ '^https://' and char_length(x) <= 500)` |
+| `phone` (마이그레이션 11) | text | null. 대표 전화. `venues_phone_format`: `phone ~ '^[0-9]+(-[0-9]+)*$'`(숫자로 시작·끝, 하이픈은 숫자 사이 하나씩) and 숫자 9~12자리 |
+| `latitude`, `longitude` (마이그레이션 11) | double precision | null. WGS84. `venues_coordinates_pair`: 둘 다 있거나 둘 다 null. `venues_latitude_range`: 33~39, `venues_longitude_range`: 124~132(경계 포함, NaN·무한대 거부) |
+| `naver_place_url` (마이그레이션 11) | text | null. `venues_naver_place_url_format`: ≤500자, `^https://(map\.naver\.com\|m\.place\.naver\.com\|pcmap\.place\.naver\.com\|naver\.me)/`로 시작, 공백·제어 문자 없음 |
+| `kakao_place_url` (마이그레이션 11) | text | null. `venues_kakao_place_url_format`: ≤500자, `^https://(place\.map\.kakao\.com\|map\.kakao\.com\|kko\.to)/`로 시작, 공백·제어 문자 없음 |
 | `description` | text | not null default '', ≤1000 |
 | `is_public` | boolean | not null default false |
 | `info_verified_at` | timestamptz | null. 공식 출처로 정보를 확인한 시각 |
@@ -136,7 +141,10 @@
 
 인덱스: `(region_code)`, `(is_public)`.
 
-트리거(마이그레이션 7): `venues_set_updated_at`(updated_at), `venues_before_write`(앞뒤 공백 제거·빈 링크 null, API 요청이면 `created_by = auth.uid()` 고정 — 입력값 무시, 수정 때 `created_by`·`created_at`·`id` 유지), `venues_audit`(감사 로그, §9.18). 형식·길이 위반은 위 check 제약(23514)이 거부한다.
+트리거(마이그레이션 7, 11에서 보정 함수 교체): `venues_set_updated_at`(updated_at), `venues_before_write`(앞뒤 공백 제거·빈 링크 null — 마이그레이션 11부터 `phone`·`naver_place_url`·`kakao_place_url`도, API 요청이면 `created_by = auth.uid()` 고정 — 입력값 무시, 수정 때 `created_by`·`created_at`·`id` 유지), `venues_audit`(감사 로그, §9.18). 형식·길이 위반은 위 check 제약(23514)이 거부한다(check는 BEFORE 트리거가 공백을 지운 뒤 검사).
+
+- 새 컬럼(마이그레이션 11)은 운영자가 확인한 **사실 정보**만 담는다. 지도 서비스의 사진·리뷰·별점·메뉴·영업시간 원문을 담는 컬럼은 없다([OPERATIONS §4](./OPERATIONS.md#4-공간-정보-등록-기준)).
+- 지도 링크 접두사 목록은 프론트 `src/lib/externalUrl.ts`(`NAVER_PLACE_URL_PREFIXES`·`KAKAO_PLACE_URL_PREFIXES`)와 같다. 같은 입력에 같은 결과인지 DB 테스트(`venue-contact-map.test.ts`)가 비교한다. 목록을 바꾸려면 새 마이그레이션으로 제약을 바꾼다.
 
 ### 2.4 모임
 
@@ -484,7 +492,7 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 
 | 함수 | 보안 | 반환 |
 |---|---|---|
-| `venue_to_json(v venues)` | security invoker, 순수 변환(`set timezone to 'UTC'`) | `Venue` = `{ id, name, regionCode, address, venueType, websiteUrl\|null, bookingUrl\|null, description, isPublic, infoVerifiedAt\|null, createdAt, updatedAt }` — 실시간 영업·좌석·가격 키 없음, created_by 미노출 |
+| `venue_to_json(v venues)` | security invoker, 순수 변환(`set timezone to 'UTC'`) | `Venue` = `{ id, name, regionCode, address, venueType, websiteUrl\|null, bookingUrl\|null, phone\|null, latitude\|null, longitude\|null, naverPlaceUrl\|null, kakaoPlaceUrl\|null, description, isPublic, infoVerifiedAt\|null, createdAt, updatedAt }` — 실시간 영업·좌석·가격 키 없음, created_by 미노출. 전화·좌표·지도 링크 키는 마이그레이션 11에서 추가(좌표는 jsonb 숫자) |
 | `list_public_venues(p_region text default null, p_type text default null)` | security invoker, anon 가능 | `Venue[]`. **공개 공간만**(`is_public` 명시 필터 — 관리자도 공개 화면에서는 공개만). 권역 정렬 → 이름 → id, 최대 200. 모르는 권역·유형은 0건(text 비교라 enum 캐스팅 오류 없음) |
 | `get_venue(p_venue_id uuid)` | security invoker, anon 가능 | `Venue` 또는 null(없음·비공개 — 관리자도 null) |
 
@@ -492,8 +500,8 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 
 - 공간·카테고리·게임 쓰기는 기존 설계(§7·§8)대로 **테이블 직접 DML**이다(authenticated grant + RLS `is_admin()`). RPC가 아니므로 감사 기록은 트리거가 남긴다.
   - 일반 사용자: insert는 RLS with check 거부(42501), update·delete는 0행(오류 없음). anon은 grant 없음(42501).
-- `_venues_before_write()`(before insert/update on venues, **security invoker**): 텍스트 앞뒤 공백 제거·빈 링크 null. API 요청(`auth.uid()` 있음)이면 insert 시 `created_by`를 요청자로 고정(입력값 무시), update 시 `created_by`·`created_at`·`id`를 원래 값으로 유지. SQL Editor(`auth.uid()` 없음)에서 넣은 값은 그대로. 형식 검사는 check 제약이 한다.
-- `_audit_admin_table_change()`(after insert/update/delete on venues·categories·games, **security definer** — audit_logs insert 권한): §12의 `admin.venue_*`·`admin.category_*`·`admin.game_*`. meta는 바뀐 컬럼 이름 배열(`fields`, updated_at 제외)과 공개·활성 여부만 — 이름·주소·링크 같은 값은 남기지 않는다. 바뀐 컬럼이 없는 update는 기록하지 않는다. SQL Editor에서 고친 경우에도 actor_id null로 기록된다.
+- `_venues_before_write()`(before insert/update on venues, **security invoker**): 텍스트 앞뒤 공백 제거·빈 링크 null(마이그레이션 11에서 교체 — `phone`·`naver_place_url`·`kakao_place_url`도 공백 제거·빈 값 null, 그 밖은 같은 본문). API 요청(`auth.uid()` 있음)이면 insert 시 `created_by`를 요청자로 고정(입력값 무시), update 시 `created_by`·`created_at`·`id`를 원래 값으로 유지. SQL Editor(`auth.uid()` 없음)에서 넣은 값은 그대로. 형식 검사는 check 제약이 한다.
+- `_audit_admin_table_change()`(after insert/update/delete on venues·categories·games, **security definer** — audit_logs insert 권한): §12의 `admin.venue_*`·`admin.category_*`·`admin.game_*`. meta는 바뀐 컬럼 이름 배열(`fields`, updated_at 제외)과 공개·활성 여부만 — 이름·주소·링크·전화·좌표 같은 값은 남기지 않는다(마이그레이션 11의 새 컬럼도 이름만 — DB 테스트로 확인). 바뀐 컬럼이 없는 update는 기록하지 않는다. SQL Editor에서 고친 경우에도 actor_id null로 기록된다.
 - 트리거 함수는 EXECUTE 권한이 없어도 실행된다(트리거 발동 시 EXECUTE를 검사하지 않음 — PGlite에서 일반 역할 DML로 확인).
 
 ### 9.19 후기 작성자 RPC (마이그레이션 10)
@@ -602,7 +610,7 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | `admin.report_update` | report | from, to |
 | `admin.meeting_hidden` | meeting | hidden |
 | `admin.user_status` | user | from, to, note |
-| `admin.venue_create` / `admin.venue_update` / `admin.venue_delete` (트리거) | venue / 공간 id | (update) fields, (insert·update) is_public |
+| `admin.venue_create` / `admin.venue_update` / `admin.venue_delete` (트리거) | venue / 공간 id | (update) fields(예: `phone`·`latitude`·`naver_place_url` — 이름만), (insert·update) is_public |
 | `admin.category_create` / `_update` / `_delete` (트리거) | category / 카테고리 id | (update) fields, is_active |
 | `admin.game_create` / `_update` / `_delete` (트리거) | game / 게임 id | (update) fields, is_active |
 | `review.create` (마이그레이션 10) | review / 후기 id | meeting_id, has_rating, tag_count |
@@ -735,7 +743,7 @@ MyProfile = {
 | `adminSearchUsers(query)` | `admin_search_users({ p_query, p_limit: 20 })` — 행 snake_case | `AdminUser[]` |
 | `adminSetUserStatus(id, status, note)` | `admin_set_user_status({ p_user_id, p_status, p_note })` | void |
 | `adminListVenues()` / `adminListCategories()` | `admin_list_venues()` / `admin_list_categories()` | `Venue[]` / `AdminCategory[]` |
-| `adminSaveVenue(id \| null, input)` | 테이블: `venues.insert(row).select('id')` 또는 `venues.update(row).eq('id', id).select('id')`. row = `{ name, region_code, address, venue_type, website_url, booking_url, description, is_public, info_verified_at }`(created_by 등은 보내지 않음) | id |
+| `adminSaveVenue(id \| null, input)` | 테이블: `venues.insert(row).select('id')` 또는 `venues.update(row).eq('id', id).select('id')`. row = `{ name, region_code, address, venue_type, website_url, booking_url, phone, latitude, longitude, naver_place_url, kakao_place_url, description, is_public, info_verified_at }`(전화·좌표·지도 링크는 마이그레이션 11. created_by 등은 보내지 않음) | id |
 | `adminSetVenuePublic(id, isPublic)` / `adminSetCategoryActive(id, isActive)` | 테이블: `venues.update({ is_public })` / `categories.update({ is_active })` `.eq('id', id).select('id')` | void |
 | `getGame(id)` (마이그레이션 10) | `get_game({ p_game_id })` — uuid가 아니면 요청 없이 null | `Game \| null` |
 | `listGames({ q?, category? })` | `list_public_games({ p_q, p_category })` — 빈 값·모르는 카테고리는 생략 | `Game[]`(프론트가 모르는 카테고리의 게임은 빼고 경고) |
@@ -757,7 +765,7 @@ MyProfile = {
 - uuid 형식이 아닌 id는 요청하지 않는다(조회 null, 쓰기 `NOT_FOUND`). PostgREST의 `22P02`(잘못된 uuid) 오류를 피하려는 것이다.
 - `listMeetings`의 `date`는 `kstDayRange`로 `p_date_from`/`p_date_to`(UTC ISO)로 바꾸고, 빈 필터는 생략한다. `p_sort`·`p_limit`(1~50 보정)·`p_offset`은 항상 보낸다.
 - `create_meeting`/`update_meeting`의 `p`는 항상 17개 키 전체를 보낸다(`start_at`은 오프셋 포함 ISO → UTC `Z`로 정규화, 오프셋 없는 값은 보내지 않고 `VALIDATION_FAILED`(start_at)). `game_id`(Phase 4): 등록된 게임에 연결된 모임을 수정하면서 게임명을 바꾸지 않았으면 `game_id` = 원래 id, `game_name` = null로 연결을 유지한다. 게임명을 바꾸거나 비우면 `game_id` = null + `game_name`(직접 입력). 그 밖에는 항상 `game_id: null`. 둘을 동시에 보내지 않는다(`VALIDATION_FAILED`/game).
-- 관리자 테이블 쓰기 오류: check·not null·FK·unique·enum 위반(23514·23502·23503·23505·22P02 등) → `VALIDATION_FAILED`(detail은 오류 메시지의 제약·컬럼 **이름**에서만 — 예 `venues_website_url_format` → `website_url`, `games_players_order` → `min_players`, `games_category_id_fkey` → `category_id`, 게임 이름 중복 `games_name_lower_key` → `name_taken`; 입력 행 값이 담긴 details는 쓰지 않음), 42501 → `NOT_ADMIN`. RLS에 막힌 update는 0행이므로 `is_admin()`을 불러 `NOT_ADMIN`/`NOT_FOUND`를 가른다(안내용, 경계 아님).
+- 관리자 테이블 쓰기 오류: check·not null·FK·unique·enum 위반(23514·23502·23503·23505·22P02 등) → `VALIDATION_FAILED`(detail은 오류 메시지의 제약·컬럼 **이름**에서만 — 예 `venues_website_url_format` → `website_url`, 마이그레이션 11의 `venues_phone_format` → `phone`·`venues_coordinates_pair` → `coordinates`(폼은 위도 칸)·`venues_latitude_range` → `latitude`·`venues_longitude_range` → `longitude`·`venues_naver_place_url_format` → `naver_place_url`·`venues_kakao_place_url_format` → `kakao_place_url`, `games_players_order` → `min_players`, `games_category_id_fkey` → `category_id`, 게임 이름 중복 `games_name_lower_key` → `name_taken`; 입력 행 값이 담긴 details는 쓰지 않음), 42501 → `NOT_ADMIN`. RLS에 막힌 update는 0행이므로 `is_admin()`을 불러 `NOT_ADMIN`/`NOT_FOUND`를 가른다(안내용, 경계 아님).
 - void 함수의 응답 본문은 쓰지 않는다. 시각은 응답 검증 때 `YYYY-MM-DDTHH:mm:ss.sssZ`로 정규화한다(마이크로초는 밀리초로 자름).
 - `MyParticipation`(src/data/types.ts)은 `Participation`의 부분집합이라 그대로 쓸 수 있다. `Participant`는 `list_meeting_participants` 원소와 같다.
 

@@ -9,7 +9,14 @@ vi.mock('@supabase/supabase-js', async (importOriginal) => ({
 
 import { DataAdapterError } from '../adapter';
 import { callRpc, createSupabaseBrowserClient, readSessionUserId, type SupabaseClientLike } from './client';
-import { checkPublicSupabaseConfig, decodeJwtPayload, findServiceRoleEnvNames, inspectSupabaseKey } from './keyGuard';
+import {
+  checkPublicSupabaseConfig,
+  decodeJwtPayload,
+  describeKakaoServerKeyEnvNames,
+  findKakaoServerKeyEnvNames,
+  findServiceRoleEnvNames,
+  inspectSupabaseKey,
+} from './keyGuard';
 
 function base64url(value: string): string {
   return btoa(value).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -77,6 +84,22 @@ describe('supabase/keyGuard (service_role 키 가드)', () => {
     expect(checkPublicSupabaseConfig({ anonKey: ANON_JWT, envNames: ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'] })).toEqual({
       ok: true,
     });
+  });
+
+  it('카카오: 이름에 KAKAO와 REST·ADMIN·SECRET이 함께 있으면 서버 전용 키로 본다(값은 보지 않음), 지도 JavaScript 키·로그인 플래그는 통과', () => {
+    expect(
+      findKakaoServerKeyEnvNames([
+        'VITE_KAKAO_MAP_JS_KEY',
+        'VITE_AUTH_KAKAO_ENABLED',
+        'VITE_KAKAO_REST_API_KEY',
+        'VITE_KAKAO_ADMIN_KEY',
+        'VITE_kakao_client_secret',
+        'VITE_REST_URL',
+      ]),
+    ).toEqual(['VITE_KAKAO_REST_API_KEY', 'VITE_KAKAO_ADMIN_KEY', 'VITE_kakao_client_secret']);
+    const message = describeKakaoServerKeyEnvNames(['VITE_KAKAO_REST_API_KEY']);
+    expect(message).toContain('VITE_KAKAO_REST_API_KEY');
+    expect(message).toContain('JavaScript 키');
   });
 });
 

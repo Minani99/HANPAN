@@ -3,7 +3,7 @@
  * src/data/index.ts에서 `import.meta.env.DEV || MODE === 'e2e'`일 때만 동적 import 된다. 정적 import 금지.
  *
  * - 규칙은 ./rules.ts·./reviewRules.ts(DB RPC 흉내), 초기 데이터는 ./seed.ts.
- * - 브라우저에서는 상태(모임·신청·프로필·로그인 계정·게임·후기)를 localStorage `hanpan.mock.v3`에 저장해
+ * - 브라우저에서는 상태(모임·신청·프로필·로그인 계정·게임·후기)를 localStorage `hanpan.mock.v4`에 저장해
  *   새로고침·라우트 이동 후에도 유지한다. 단위 테스트(MODE=test)에서는 메모리에만 둔다.
  * - 로그인은 실제 OAuth가 아니라 개발용 테스트 계정 선택이다(auth.listDevAccounts / signInAsDev).
  */
@@ -131,8 +131,9 @@ function consumeFailure(method: MockMethod): void {
  * localStorage 키. 구조가 바뀌면 버전을 올린다(이전 값은 무시하고 새로 만든다).
  * v2(Phase 4): 공간·신고·카테고리 추가
  * v3(후기·평점, 마이그레이션 10): 게임·후기·끝난 예시 모임 추가 — 이전(v2) 값은 읽지 않고 새로 만든다
+ * v4(공간 연락처·지도, 마이그레이션 11): 공간에 대표 전화·좌표·지도 장소 링크 추가 — 이전(v3) 값은 읽지 않고 새로 만든다
  */
-export const MOCK_STORAGE_KEY = 'hanpan.mock.v3';
+export const MOCK_STORAGE_KEY = 'hanpan.mock.v4';
 
 /** 저장된 예시 데이터가 이보다 오래되면 새로 만든다(예시 일정이 모두 지난 상태를 피하려고) */
 const SEED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -140,7 +141,7 @@ const SEED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 type MockStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 interface PersistedState {
-  version: 3;
+  version: 4;
   seededAt: string;
   sessionUserId: string | null;
   db: MockDb;
@@ -150,7 +151,7 @@ function isPersistedState(value: unknown): value is PersistedState {
   if (typeof value !== 'object' || value === null) return false;
   const state = value as Partial<PersistedState>;
   return (
-    state.version === 3 &&
+    state.version === 4 &&
     typeof state.seededAt === 'string' &&
     (state.sessionUserId === null || typeof state.sessionUserId === 'string') &&
     typeof state.db === 'object' &&
@@ -234,7 +235,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockDataAda
 
   function loadState(): PersistedState {
     const initial = (): PersistedState => ({
-      version: 3,
+      version: 4,
       seededAt: now().toISOString(),
       sessionUserId: options.sessionUserId ?? null,
       db: fresh(),
@@ -296,7 +297,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockDataAda
 
   async function resetDevData(): Promise<void> {
     await wait(delayMs);
-    state = { version: 3, seededAt: now().toISOString(), sessionUserId: null, db: fresh() };
+    state = { version: 4, seededAt: now().toISOString(), sessionUserId: null, db: fresh() };
     save();
     emit();
   }

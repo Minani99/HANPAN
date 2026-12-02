@@ -6,7 +6,12 @@ import react from '@vitejs/plugin-react';
 import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { HEADERS_FILE_NAME, headersForPath, parseHeadersFile } from './scripts/lib/security-headers.mjs';
-import { checkPublicSupabaseConfig, describeUnsafeSupabaseConfig } from './src/data/supabase/keyGuard.ts';
+import {
+  checkPublicSupabaseConfig,
+  describeKakaoServerKeyEnvNames,
+  describeUnsafeSupabaseConfig,
+  findKakaoServerKeyEnvNames,
+} from './src/data/supabase/keyGuard.ts';
 
 /**
  * `vite preview` 전용: 빌드 결과의 `_headers`(scripts/write-headers.mjs가 생성)를 Cloudflare Pages처럼 응답에 붙인다.
@@ -47,12 +52,20 @@ export default defineConfig(({ command, mode }) => {
    * service_role 키 가드(빌드 시점): 브라우저에 노출되는 VITE_ 변수 이름에 SERVICE_ROLE이 있거나
    * VITE_SUPABASE_ANON_KEY가 service_role/secret 키로 보이면 빌드를 멈춘다(개발 서버는 경고만 하고
    * 앱이 런타임 가드로 Supabase 연결을 거부한다). 키 값은 출력하지 않는다.
+   * 카카오: VITE_ 이름에 KAKAO와 REST·ADMIN·SECRET이 함께 있으면 빌드를 멈춘다(개발 서버는 경고만).
    */
   const publicEnv = loadEnv(mode, process.cwd(), 'VITE_');
   const publicEnvNames = Object.keys(publicEnv).sort();
   const keyCheck = checkPublicSupabaseConfig({ anonKey: publicEnv.VITE_SUPABASE_ANON_KEY ?? '', envNames: publicEnvNames });
   if (!keyCheck.ok) {
     const message = describeUnsafeSupabaseConfig(keyCheck);
+    if (command === 'build') throw new Error(`${message} 빌드를 중단합니다.`);
+    console.warn(message);
+  }
+  // 카카오 서버 전용 키(REST API·Admin·Client Secret)로 보이는 VITE_ 이름 — 이름으로만 판단(값 형식은 JavaScript 키와 같다)
+  const kakaoServerKeyNames = findKakaoServerKeyEnvNames(publicEnvNames);
+  if (kakaoServerKeyNames.length > 0) {
+    const message = describeKakaoServerKeyEnvNames(kakaoServerKeyNames);
     if (command === 'build') throw new Error(`${message} 빌드를 중단합니다.`);
     console.warn(message);
   }

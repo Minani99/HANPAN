@@ -1,9 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { RouteObject } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockAdapter } from '../data/mock/adapter';
 import { createSeedDb } from '../data/mock/seed';
+import { VENUE_CONTACT_NOTICE } from '../domain/venues';
+import { resetKakaoMapSdkForTests } from '../lib/kakaoMapSdk';
+import { createFakeKakaoMaps, kakaoSdkScripts, removeFakeKakao } from '../test/fakeKakaoMaps';
 import { renderRoutes } from '../test/renderWithProviders';
 import { VenueDetailPage } from './VenueDetailPage';
 import { VenuesPage } from './VenuesPage';
@@ -84,6 +87,15 @@ describe('VenuesPage', () => {
 });
 
 describe('VenueDetailPage', () => {
+  // 로컬 .env.local의 카카오 키와 무관하게: 기본은 키 없음(지도 없음, 외부 지도 링크만)
+  beforeEach(() => {
+    vi.stubEnv('VITE_KAKAO_MAP_JS_KEY', '');
+  });
+  afterEach(() => {
+    resetKakaoMapSdkForTests();
+    removeFakeKakao();
+  });
+
   it('상세: 외부 링크(https만, 새 창, rel), 정보 확인일, 고정 안내, 예정 모임 목록', async () => {
     render('/venues/seed-venue-01');
     expect(await screen.findByRole('heading', { level: 1, name: '보드게임 카페 A' })).toBeInTheDocument();
@@ -112,6 +124,70 @@ describe('VenueDetailPage', () => {
     expect(screen.queryByTestId('venue-website')).not.toBeInTheDocument();
     expect(screen.queryByTestId('venue-booking')).not.toBeInTheDocument();
     expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
+  });
+
+  it('대표 전화(tel: 숫자만)·네이버 지도·카카오맵 길찾기(좌표) 링크가 홈페이지·예약과 같은 줄에, 키가 없으면 지도 없음(SDK 안 부름)', async () => {
+    render('/venues/seed-venue-01');
+    await screen.findByRole('heading', { level: 1, name: '보드게임 카페 A' });
+    const phone = screen.getByTestId('venue-phone');
+    expect(phone).toHaveTextContent('042-000-0000');
+    expect(phone).toHaveAttribute('href', 'tel:0420000000');
+    expect(screen.getByTestId('venue-info')).toHaveTextContent('전화042-000-0000');
+
+    const links = screen.getByTestId('venue-links');
+    const naver = within(links).getByTestId('venue-naver-map');
+    const kakao = within(links).getByTestId('venue-kakao-map');
+    expect(naver).toHaveAccessibleName(/네이버 지도에서 보기\(외부\)/);
+    expect(naver).toHaveAttribute('href', 'https://map.naver.com/p/entry/place/hanpan-example-a');
+    expect(kakao).toHaveAccessibleName(/카카오맵 길찾기\(외부\)/);
+    expect(kakao).toHaveAttribute(
+      'href',
+      `https://map.kakao.com/link/to/${encodeURIComponent('보드게임 카페 A')},36.3518,127.3786`,
+    );
+    for (const link of [naver, kakao]) {
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+    expect(within(links).getByTestId('venue-website')).toBeInTheDocument();
+    expect(screen.getByTestId('venue-notice')).toHaveTextContent(VENUE_CONTACT_NOTICE);
+    expect(screen.queryByTestId('venue-map')).not.toBeInTheDocument();
+    expect(kakaoSdkScripts()).toHaveLength(0);
+  });
+
+  it('좌표 없이 카카오 장소 링크만 있으면 "카카오맵에서 보기", 정보가 없으면 전화·지도 링크·확인일 기준 문장 없음', async () => {
+    render('/venues/seed-venue-09');
+    await screen.findByRole('heading', { level: 1, name: '파티룸 G' });
+    expect(screen.getByTestId('venue-kakao-map')).toHaveAccessibleName(/카카오맵에서 보기\(외부\)/);
+    expect(screen.getByTestId('venue-kakao-map')).toHaveAttribute('href', 'https://place.map.kakao.com/hanpan-example-g');
+    expect(screen.queryByTestId('venue-naver-map')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('venue-phone')).not.toBeInTheDocument();
+
+    const empty = render('/venues/seed-venue-03');
+    await within(empty.container).findByRole('heading', { level: 1, name: '보드게임 카페 C' });
+    expect(within(empty.container).queryByTestId('venue-links')).not.toBeInTheDocument();
+    expect(within(empty.container).queryByTestId('venue-phone')).not.toBeInTheDocument();
+    expect(within(empty.container).getByTestId('venue-notice')).not.toHaveTextContent(VENUE_CONTACT_NOTICE);
+  });
+
+  it('카카오맵 키와 좌표가 있으면 지도(가짜 SDK) — 주소와 외부 지도 링크도 그대로 보인다', async () => {
+    vi.stubEnv('VITE_KAKAO_MAP_JS_KEY', 'test-key');
+    const fake = createFakeKakaoMaps();
+    fake.installReady();
+    render('/venues/seed-venue-01');
+    const region = await screen.findByRole('region', { name: '보드게임 카페 A 위치 지도' });
+    await waitFor(() => expect(region).toHaveAttribute('data-status', 'ready'));
+    expect(fake.calls.markers).toHaveLength(1);
+    expect(screen.getByTestId('venue-address')).toHaveTextContent('대전 서구 예시로 12 (가상 주소)');
+    expect(screen.getByTestId('venue-kakao-map')).toBeInTheDocument();
+    expect(screen.getByTestId('venue-naver-map')).toBeInTheDocument();
+  });
+
+  it('키가 있어도 좌표가 없는 공간은 지도를 그리지 않는다(SDK 안 부름)', async () => {
+    vi.stubEnv('VITE_KAKAO_MAP_JS_KEY', 'test-key');
+    render('/venues/seed-venue-09');
+    await screen.findByRole('heading', { level: 1, name: '파티룸 G' });
+    expect(screen.queryByTestId('venue-map')).not.toBeInTheDocument();
+    expect(kakaoSdkScripts()).toHaveLength(0);
   });
 
   it('비공개·없는 공간은 "공간을 찾을 수 없어요"', async () => {

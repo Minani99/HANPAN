@@ -9,11 +9,24 @@ import { ButtonLink } from '../components/ui/Button';
 import { ExternalLink } from '../components/ui/ExternalLink';
 import { Icon } from '../components/ui/Icon';
 import { Notice } from '../components/ui/Notice';
+import { VenueMap } from '../components/venue/VenueMap';
+import { VenueMapLinks } from '../components/venue/VenueMapLinks';
 import { useDataAdapter } from '../data';
 import type { Meeting, PageResult, Venue } from '../data/types';
 import { useAsyncData } from '../data/useAsyncData';
 import { getRegionName } from '../domain/regions';
-import { VENUE_NOTICE, VENUE_TYPE_LABEL, formatVerifiedDay } from '../domain/venues';
+import {
+  VENUE_CONTACT_NOTICE,
+  VENUE_NOTICE,
+  VENUE_TYPE_LABEL,
+  formatVerifiedDay,
+  hasVenueContactInfo,
+  normalizeVenuePhone,
+  venueMapLinks,
+  venuePhoneHref,
+} from '../domain/venues';
+import { readPublicEnv } from '../lib/env';
+import { safeExternalUrl } from '../lib/externalUrl';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 const UPCOMING_LIMIT = 10;
@@ -27,6 +40,8 @@ interface VenueDetailData {
 /**
  * 공간 상세 (`/venues/:id`). 공개 공간만.
  * 외부 링크는 https만 새 창으로(rel="noopener noreferrer"). 실시간 영업 상태·예약 가능 시간은 표시하지 않는다.
+ * 마이그레이션 11: 대표 전화(tel: 링크), 카카오맵 지도(키와 좌표가 모두 있을 때만 SDK 지연 로드), 네이버·카카오 외부 지도 링크.
+ * 지도는 보조 수단이다 — 텍스트 주소와 외부 지도 링크가 항상 함께 보인다.
  */
 export function VenueDetailPage() {
   const { id = '' } = useParams();
@@ -58,7 +73,13 @@ export function VenueDetailPage() {
   }
 
   const meetings = detail.data.meetings;
-  const hasLinks = Boolean(venue.websiteUrl || venue.bookingUrl);
+  const mapLinks = venueMapLinks(venue);
+  const hasLinks = Boolean(
+    safeExternalUrl(venue.websiteUrl) || safeExternalUrl(venue.bookingUrl) || mapLinks.naver || mapLinks.kakao,
+  );
+  const phone = normalizeVenuePhone(venue.phone);
+  const phoneHref = venuePhoneHref(venue.phone);
+  const kakaoMapJsKey = readPublicEnv().kakaoMapJsKey;
 
   return (
     <PageContainer className="pt-2 pb-12 md:pt-4 md:pb-20">
@@ -82,8 +103,27 @@ export function VenueDetailPage() {
               <Icon name="pin" size="1.1em" className="mt-[0.3em]" />
               주소
             </dt>
-            <dd className="min-w-0 text-base leading-relaxed text-ink text-wrap-ko">{venue.address}</dd>
+            <dd className="min-w-0 text-base leading-relaxed text-ink text-wrap-ko" data-testid="venue-address">
+              {venue.address}
+            </dd>
           </div>
+          {phone && phoneHref ? (
+            <div className="grid grid-cols-[minmax(4.5rem,auto)_minmax(0,1fr)] gap-x-4 py-3 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
+              <dt className="flex items-start gap-1.5 text-sm leading-relaxed font-semibold text-muted">
+                <Icon name="phone" size="1.1em" className="mt-[0.3em]" />
+                전화
+              </dt>
+              <dd className="min-w-0 text-base leading-relaxed text-ink">
+                <a
+                  href={phoneHref}
+                  className="rounded-xs font-bold text-ink underline underline-offset-4 hover:text-text"
+                  data-testid="venue-phone"
+                >
+                  {phone}
+                </a>
+              </dd>
+            </div>
+          ) : null}
           <div className="grid grid-cols-[minmax(4.5rem,auto)_minmax(0,1fr)] gap-x-4 py-3 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
             <dt className="flex items-start gap-1.5 text-sm leading-relaxed font-semibold text-muted">
               <Icon name="check-circle" size="1.1em" className="mt-[0.3em]" />
@@ -95,25 +135,35 @@ export function VenueDetailPage() {
               ) : (
                 '확인일 없음'
               )}
-              <span className="block text-sm text-muted">운영자가 공식 채널에서 정보를 확인한 날이에요.</span>
+              <span className="block text-sm text-muted">운영자가 공식 채널·지도 서비스에서 정보를 확인한 날이에요.</span>
             </dd>
           </div>
         </dl>
 
-        <Notice tone="info" className="mt-5" data-testid="venue-notice">
-          {VENUE_NOTICE}
-        </Notice>
+        <VenueMap
+          appKey={kakaoMapJsKey}
+          name={venue.name}
+          latitude={venue.latitude}
+          longitude={venue.longitude}
+          className="mt-5"
+        />
 
         {hasLinks ? (
-          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1" data-testid="venue-links">
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1" data-testid="venue-links">
             <ExternalLink href={venue.websiteUrl} data-testid="venue-website">
               공식 홈페이지(외부)
             </ExternalLink>
             <ExternalLink href={venue.bookingUrl} data-testid="venue-booking">
               예약 페이지(외부)
             </ExternalLink>
+            <VenueMapLinks venue={venue} />
           </div>
         ) : null}
+
+        <Notice tone="info" className="mt-5" data-testid="venue-notice">
+          {VENUE_NOTICE}
+          {hasVenueContactInfo(venue) ? <span className="block">{VENUE_CONTACT_NOTICE}</span> : null}
+        </Notice>
 
         <section aria-labelledby="venue-description" className="mt-8">
           <h2 id="venue-description" className="text-lg leading-snug font-heavy text-ink">

@@ -138,6 +138,12 @@ export function toVenueRow(input: VenueInput): Record<string, unknown> {
     venue_type: input.venueType,
     website_url: input.websiteUrl,
     booking_url: input.bookingUrl,
+    // 마이그레이션 11. 형식은 DB check 제약이 다시 검사한다(위반 → VALIDATION_FAILED, detail = 컬럼)
+    phone: input.phone,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    naver_place_url: input.naverPlaceUrl,
+    kakao_place_url: input.kakaoPlaceUrl,
     description: input.description,
     is_public: input.isPublic,
     info_verified_at: input.infoVerifiedAt === null ? null : toOffsetIso(input.infoVerifiedAt, 'info_verified_at'),

@@ -13,8 +13,9 @@ import { z } from 'zod';
 import { isCategoryId } from '../../domain/categories';
 import { isRegionCode } from '../../domain/regions';
 import { isHostPraiseTag } from '../../domain/reviews';
+import { normalizeVenuePhone, venueCoordinates } from '../../domain/venues';
 import { devWarn } from '../../lib/devConsole';
-import { safeExternalUrl } from '../../lib/externalUrl';
+import { safeExternalUrl, safeKakaoPlaceUrl, safeNaverPlaceUrl } from '../../lib/externalUrl';
 import { DataAdapterError } from '../adapter';
 import type {
   AdminCategory,
@@ -134,21 +135,49 @@ const externalUrl = z
   .nullable()
   .transform((value) => (value === null ? null : safeExternalUrl(value)));
 
+/**
+ * 마이그레이션 11의 새 키(대표 전화·좌표·지도 장소 링크): 형식이 틀린 값은 그 값만 버린다(null) — 화면 전체를 실패시키지 않는다.
+ * 키가 없으면(마이그레이션 11 전 응답) null로 본다. 키가 실제로 있는지는 DB 테스트가 확인한다.
+ */
+const venuePhone = z
+  .string()
+  .nullable()
+  .optional()
+  .transform((value) => (typeof value === 'string' ? normalizeVenuePhone(value) : null));
+const venueCoordinate = z.number().nullable().optional().transform((value) => value ?? null);
+const placeUrl = (safe: (value: string) => string | null) =>
+  z
+    .string()
+    .nullable()
+    .optional()
+    .transform((value) => (typeof value === 'string' ? safe(value) : null));
+
 /** venue_to_json */
-export const venueRowSchema = z.object({
-  id: uuid,
-  name: z.string().min(1),
-  regionCode,
-  address: z.string(),
-  venueType: z.enum(['board_game_cafe', 'party_room', 'other']),
-  websiteUrl: externalUrl,
-  bookingUrl: externalUrl,
-  description: z.string(),
-  isPublic: z.boolean(),
-  infoVerifiedAt: timestamp.nullable(),
-  createdAt: timestamp,
-  updatedAt: timestamp,
-});
+export const venueRowSchema = z
+  .object({
+    id: uuid,
+    name: z.string().min(1),
+    regionCode,
+    address: z.string(),
+    venueType: z.enum(['board_game_cafe', 'party_room', 'other']),
+    websiteUrl: externalUrl,
+    bookingUrl: externalUrl,
+    phone: venuePhone,
+    latitude: venueCoordinate,
+    longitude: venueCoordinate,
+    naverPlaceUrl: placeUrl(safeNaverPlaceUrl),
+    kakaoPlaceUrl: placeUrl(safeKakaoPlaceUrl),
+    description: z.string(),
+    isPublic: z.boolean(),
+    infoVerifiedAt: timestamp.nullable(),
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  })
+  // 좌표는 둘 다 있고 대한민국 범위일 때만 쓴다(한쪽만·범위 밖이면 둘 다 null — 지도·길찾기를 만들지 않음)
+  .transform((row) => {
+    const coordinates = venueCoordinates(row);
+    return { ...row, latitude: coordinates?.latitude ?? null, longitude: coordinates?.longitude ?? null };
+  });
 
 const reportReason = z.enum(['spam', 'inappropriate', 'gambling', 'harassment', 'no_show', 'commercial', 'other']);
 const reportStatus = z.enum(['received', 'reviewing', 'resolved', 'dismissed']);
@@ -439,6 +468,11 @@ export function toVenue(row: VenueRow): Venue {
     venueType: row.venueType,
     websiteUrl: row.websiteUrl,
     bookingUrl: row.bookingUrl,
+    phone: row.phone,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    naverPlaceUrl: row.naverPlaceUrl,
+    kakaoPlaceUrl: row.kakaoPlaceUrl,
     description: row.description,
     isPublic: row.isPublic,
     infoVerifiedAt: row.infoVerifiedAt,

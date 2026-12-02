@@ -9,22 +9,26 @@ import { useAsyncData } from '../../data/useAsyncData';
 import { charLength } from '../../domain/limits';
 import { REGIONS, getRegionName } from '../../domain/regions';
 import {
-  VENUE_FIELD_MESSAGES,
   VENUE_LIMITS,
   VENUE_SERVER_FIELD_MAP,
   VENUE_TYPES,
   VENUE_TYPE_LABEL,
   emptyVenueFormValues,
+  formatCoordinateInput,
   formatVerifiedDate,
   validateVenueForm,
   venuePath,
+  venueServerFieldMessage,
   venueToFormValues,
   type VenueFormErrors,
   type VenueFormField,
   type VenueFormValues,
 } from '../../domain/venues';
 import { toKstDateKey } from '../../lib/date';
+import { readPublicEnv } from '../../lib/env';
+import { KAKAO_PLACE_URL_PREFIXES, NAVER_PLACE_URL_PREFIXES } from '../../lib/externalUrl';
 import { focusFormField } from '../../lib/focusField';
+import { geocodeAddress } from '../../lib/kakaoMapSdk';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/Checkbox';
@@ -65,8 +69,9 @@ export function AdminVenuesTab() {
   return (
     <div data-testid="admin-venues">
       <Notice tone="info">
-        공식 홈페이지·공식 예약 페이지·공식 SNS에서 확인한 정보만 등록하고, 확인한 날짜를 정보 확인일로 적어 주세요. 링크는
-        https 주소만 쓸 수 있어요. 공간은 삭제하지 않고 비공개로 바꿔요(연결된 모임은 유지돼요).
+        공식 홈페이지·공식 예약 페이지·공식 SNS, 네이버 지도·카카오맵의 해당 장소에서 운영자가 직접 확인한 사실 정보(이름·주소·대표
+        전화·위치)만 등록하고, 확인한 날짜를 정보 확인일로 적어 주세요. 지도 서비스의 사진·리뷰·별점·메뉴·영업시간은 옮기지 않아요.
+        링크는 https 주소만 쓸 수 있어요. 공간은 삭제하지 않고 비공개로 바꿔요(연결된 모임은 유지돼요).
       </Notice>
 
       {editing ? (
@@ -186,8 +191,10 @@ function VenueEditor({
   const [errors, setErrors] = useState<VenueFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [geocode, setGeocode] = useState<GeocodeState>({ kind: 'idle' });
   const formRef = useRef<HTMLFormElement>(null);
   const today = toKstDateKey(new Date());
+  const kakaoMapJsKey = readPublicEnv().kakaoMapJsKey;
 
   const set = <K extends VenueFormField>(field: K, value: VenueFormValues[K]) => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -197,6 +204,38 @@ function VenueEditor({
       delete next[field];
       return next;
     });
+  };
+
+  /** '주소로 좌표 찾기': 카카오 주소 검색 첫 결과의 좌표를 채운다(결과가 여럿이면 확인 안내). 키가 없으면 버튼이 없다 */
+  const findCoordinates = async () => {
+    if (!kakaoMapJsKey || geocode.kind === 'busy') return;
+    const address = values.address.trim();
+    if (!address) {
+      setGeocode({ kind: 'error', message: '주소를 먼저 적어 주세요.' });
+      return;
+    }
+    setGeocode({ kind: 'busy' });
+    try {
+      const result = await geocodeAddress(kakaoMapJsKey, address);
+      if (result.status === 'ok') {
+        set('latitude', formatCoordinateInput(result.latitude));
+        set('longitude', formatCoordinateInput(result.longitude));
+        setGeocode(
+          result.count > 1
+            ? {
+                kind: 'warning',
+                message: `검색 결과 ${result.count}개 중 첫 번째 좌표를 넣었어요. 지도 서비스에서 위치가 맞는지 꼭 확인해 주세요.`,
+              }
+            : { kind: 'success', message: '주소로 좌표를 채웠어요. 지도 서비스에서 위치가 맞는지 확인해 주세요.' },
+        );
+      } else if (result.status === 'zero') {
+        setGeocode({ kind: 'error', message: '이 주소로 좌표를 찾지 못했어요. 주소를 확인하거나 위도·경도를 직접 적어 주세요.' });
+      } else {
+        setGeocode({ kind: 'error', message: GEOCODE_UNAVAILABLE });
+      }
+    } catch {
+      setGeocode({ kind: 'error', message: GEOCODE_UNAVAILABLE });
+    }
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -215,12 +254,11 @@ function VenueEditor({
       await adapter.adminSaveVenue(editing.id, result.input);
       await onSaved(editing.id ? '공간 정보를 저장했어요.' : '공간을 등록했어요.');
     } catch (error) {
-      const field =
-        getErrorCode(error) === 'VALIDATION_FAILED' && isDataAdapterError(error) && error.detail
-          ? VENUE_SERVER_FIELD_MAP[error.detail]
-          : undefined;
-      if (field) {
-        flushSync(() => setErrors({ [field]: serverFieldMessage(field) }));
+      const detail = getErrorCode(error) === 'VALIDATION_FAILED' && isDataAdapterError(error) ? error.detail : undefined;
+      const field = detail ? VENUE_SERVER_FIELD_MAP[detail] : undefined;
+      if (detail && field) {
+        const message = venueServerFieldMessage(detail);
+        flushSync(() => setErrors({ [field]: message }));
         focusFormField(formRef.current, field);
       } else {
         setFormError(adminErrorMessage(error));
@@ -283,6 +321,59 @@ function VenueEditor({
           error={errors.address}
           required
         />
+        <TextField
+          data-field="latitude"
+          inputMode="decimal"
+          label="위도 (선택)"
+          placeholder="36.3504"
+          value={values.latitude}
+          onChange={(event) => set('latitude', event.target.value)}
+          maxLength={20}
+          hint={`${VENUE_LIMITS.latitudeMin}~${VENUE_LIMITS.latitudeMax} 사이 숫자(대한민국). 경도와 함께 적어요.`}
+          error={errors.latitude}
+        />
+        <TextField
+          data-field="longitude"
+          inputMode="decimal"
+          label="경도 (선택)"
+          placeholder="127.3845"
+          value={values.longitude}
+          onChange={(event) => set('longitude', event.target.value)}
+          maxLength={20}
+          hint={`${VENUE_LIMITS.longitudeMin}~${VENUE_LIMITS.longitudeMax} 사이 숫자(대한민국). 위도와 함께 적어요.`}
+          error={errors.longitude}
+        />
+        <div className="md:col-span-2" data-testid="venue-geocode">
+          {kakaoMapJsKey ? (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={findCoordinates}
+                loading={geocode.kind === 'busy'}
+                loadingLabel="좌표를 찾는 중"
+                data-testid="venue-geocode-button"
+              >
+                주소로 좌표 찾기
+              </Button>
+              {geocode.kind === 'success' || geocode.kind === 'warning' || geocode.kind === 'error' ? (
+                <Notice
+                  tone={geocode.kind === 'error' ? 'danger' : geocode.kind}
+                  role={geocode.kind === 'error' ? 'alert' : 'status'}
+                  className="mt-3"
+                  data-testid="venue-geocode-message"
+                >
+                  {geocode.message}
+                </Notice>
+              ) : null}
+            </>
+          ) : (
+            <p className="text-sm leading-relaxed text-muted text-wrap-ko" data-testid="venue-geocode-manual">
+              카카오맵 키가 설정되지 않아 주소로 좌표를 찾을 수 없어요. 네이버 지도·카카오맵에서 장소를 찾아 위도·경도를 직접 적어
+              주세요.
+            </p>
+          )}
+        </div>
         <ChoiceGroup
           legend="공간 유형"
           name="venueType"
@@ -294,6 +385,20 @@ function VenueEditor({
           className="md:col-span-2"
           required
         />
+        <TextField
+          data-field="phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="off"
+          label="대표 전화 (선택)"
+          placeholder="042-000-0000"
+          value={values.phone}
+          onChange={(event) => set('phone', event.target.value)}
+          maxLength={20}
+          hint={`숫자와 하이픈(-), 숫자 ${VENUE_LIMITS.phoneDigitsMin}~${VENUE_LIMITS.phoneDigitsMax}자리. 공식 채널·지도 서비스에서 확인한 번호만 적어요.`}
+          error={errors.phone}
+        />
+        <div aria-hidden="true" className="hidden md:block" />
         <TextField
           data-field="websiteUrl"
           type="url"
@@ -318,6 +423,30 @@ function VenueEditor({
           hint="확인된 공식 예약 페이지만 적어 주세요."
           error={errors.bookingUrl}
         />
+        <TextField
+          data-field="naverPlaceUrl"
+          type="url"
+          inputMode="url"
+          label="네이버 지도 링크 (선택)"
+          placeholder="https://map.naver.com/"
+          value={values.naverPlaceUrl}
+          onChange={(event) => set('naverPlaceUrl', event.target.value)}
+          maxLength={VENUE_LIMITS.urlMax}
+          hint={`해당 장소 페이지 주소. ${NAVER_PLACE_URL_PREFIXES.join(' · ')}로 시작해야 해요.`}
+          error={errors.naverPlaceUrl}
+        />
+        <TextField
+          data-field="kakaoPlaceUrl"
+          type="url"
+          inputMode="url"
+          label="카카오맵 링크 (선택)"
+          placeholder="https://place.map.kakao.com/"
+          value={values.kakaoPlaceUrl}
+          onChange={(event) => set('kakaoPlaceUrl', event.target.value)}
+          maxLength={VENUE_LIMITS.urlMax}
+          hint={`해당 장소 페이지 주소. ${KAKAO_PLACE_URL_PREFIXES.join(' · ')}로 시작해야 해요.`}
+          error={errors.kakaoPlaceUrl}
+        />
         <Textarea
           data-field="description"
           label="소개 (선택)"
@@ -336,7 +465,7 @@ function VenueEditor({
           value={values.infoVerifiedOn}
           max={today}
           onChange={(event) => set('infoVerifiedOn', event.target.value)}
-          hint="공식 출처에서 정보를 확인한 날(한국 시간)이에요."
+          hint="공식 채널·지도 서비스에서 정보를 확인한 날(한국 시간)이에요."
           error={errors.infoVerifiedOn}
         />
         <Checkbox
@@ -359,24 +488,9 @@ function VenueEditor({
   );
 }
 
-function serverFieldMessage(field: VenueFormField): string {
-  switch (field) {
-    case 'name':
-      return VENUE_FIELD_MESSAGES.name;
-    case 'address':
-      return VENUE_FIELD_MESSAGES.address;
-    case 'regionCode':
-      return VENUE_FIELD_MESSAGES.regionCode;
-    case 'venueType':
-      return VENUE_FIELD_MESSAGES.venueType;
-    case 'websiteUrl':
-    case 'bookingUrl':
-      return VENUE_FIELD_MESSAGES.url;
-    case 'description':
-      return VENUE_FIELD_MESSAGES.description;
-    case 'infoVerifiedOn':
-      return VENUE_FIELD_MESSAGES.infoVerifiedOn;
-    default:
-      return '입력한 내용을 다시 확인해 주세요.';
-  }
-}
+type GeocodeState =
+  | { kind: 'idle' }
+  | { kind: 'busy' }
+  | { kind: 'success' | 'warning' | 'error'; message: string };
+
+const GEOCODE_UNAVAILABLE = '지도 서비스에 연결하지 못해 좌표를 찾지 못했어요. 위도·경도를 직접 적어 주세요.';

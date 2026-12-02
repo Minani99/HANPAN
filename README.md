@@ -7,7 +7,7 @@
 
 | 항목 | 상태 |
 |---|---|
-| 단계 | **MVP**. Phase 0~5(출시 전 QA·접근성·보안 점검, Cloudflare Pages 배포 준비)까지 마쳤습니다. 2026-11-30 **모임 후기·평점**(게임 평가·모임장 칭찬 태그·게임 페이지)을 추가했습니다 — 개발용 Supabase에는 아직 마이그레이션 10을 적용하지 않았습니다([DEPLOYMENT §3.2.1](docs/DEPLOYMENT.md#321-새-마이그레이션-적용--push자동-배포-순서-마이그레이션-10-2026-11-30)) |
+| 단계 | **MVP**. Phase 0~5(출시 전 QA·접근성·보안 점검, Cloudflare Pages 배포 준비)까지 마쳤습니다. 2026-11-30 **모임 후기·평점**(게임 평가·모임장 칭찬 태그·게임 페이지), 2026-12-02 **공간 연락처·지도**(대표 전화·좌표·네이버/카카오 지도 링크, 카카오맵 지도 — 키가 있을 때만)를 추가했습니다. 개발용 Supabase에는 마이그레이션 10까지 적용돼 있고 11은 아직입니다([DEPLOYMENT §3.2.2](docs/DEPLOYMENT.md#322-마이그레이션-11-적용--push-순서-공간-연락처지도-2026-12-02)). 카카오맵 키는 아직 발급하지 않았습니다(지도 없이 외부 지도 링크만 보임 — [DEPLOYMENT §5.1](docs/DEPLOYMENT.md#51-카카오맵지도-설정-선택-2026-12-02)) |
 | 배포 | **개발용 Supabase에 연결된 공유용 사이트를 Cloudflare Pages에 배포했습니다(운영 출시 아님, 2026-11-26).** 주소는 운영자에게 문의하세요. 로그인은 Google 테스트 사용자로 등록된 계정만 됩니다(최대 100명). 운영 출시에는 운영 Supabase 프로젝트·정책 확정·사용자 승인이 필요합니다([출시 체크리스트](docs/NEXT_STEPS.md), [DEPLOYMENT §8.1](docs/DEPLOYMENT.md#81-개발용-공유-사이트-운영-메모)) |
 | 데이터 | `.env.local`(Supabase 환경 변수)이 **없으면** 개발 서버는 **개발용 mock 데이터**로 동작합니다. 모임·공간·계정은 모두 가상이고, 모임 제목은 `[예시]`로 시작합니다. 실제 모임이 아닙니다. `.env.local`이 **있으면** `npm run dev`는 그 Supabase 프로젝트의 실제 데이터를 씁니다(예시 데이터는 `npm run dev:e2e`) |
 | Supabase | **개발 프로젝트에 연결해 핵심 흐름 일부를 확인했습니다**(2026-11-26): 마이그레이션 9개 적용, Google 로그인 왕복, 최초 설정, 모임 만들기·상세·내 모임, 관리자 지정·관리자 화면 조회. **아직 확인하지 않은 항목이 남아 있습니다**: 두 번째 계정이 필요한 흐름(참가 신청·승인·거절·출석·대기), 신고, 관리자 쓰기(공간 저장·숨김·계정 제한 등), 오류 응답 형식, 동시 신청 경쟁, Kakao, 운영 프로젝트([DEPLOYMENT §6.1](docs/DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트)). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로도 확인합니다 |
@@ -71,10 +71,10 @@ npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터
 | `npm run db:bundle` | 마이그레이션을 한 파일로 묶기 → `supabase/.bundle/all-migrations.sql` (Git 제외, seed 미포함, SQL Editor 붙여 넣기용). 이미 적용한 프로젝트는 `npm run db:bundle -- --after 20261124000900`처럼 마지막으로 적용한 파일의 타임스탬프를 주면 그 뒤 파일만 `supabase/.bundle/migrations-after-<타임스탬프>.sql`로 묶는다(begin … commit) |
 | `npm run test:e2e` | E2E 테스트 (Playwright, Chromium, mock) — 개발 서버(포트 5179)를 자동으로 띄웁니다. 접근성(axe 390·1280px, 키보드, 글자 200%), 브라우저 시간대가 KST가 아닐 때(LA·UTC)의 KST 표시·저장 포함 |
 | `npm run test:csp` | CSP 스모크 테스트 — 빌드 2종(mock·가짜 Supabase env)을 임시 폴더에 만들고 생성된 `_headers`를 붙여 주요 화면의 CSP 위반 0건 확인(끝나면 임시 폴더 삭제). verify에는 없음 |
-| `npm run screenshots` | 홈 6개 뷰포트 + 상세·만들기(390/1280)·내 모임(390)·참가자 관리(1280)·로그인(390) → `docs/screenshots/phase1`, 공간 목록(390/1280)·공간 상세(390)·관리자 신고 탭(1280)·운영정책(390) → `docs/screenshots/phase4`, 글자 200% 대표 화면 5장 → `docs/screenshots/phase5`, 후기 대화상자(390)·게임 페이지(390/1280)·끝난 모임 상세(390)·관리자 게임/후기 탭(1280) → `docs/screenshots/reviews`, 비교용 시안 → `docs/screenshots/reference` |
+| `npm run screenshots` | 홈 6개 뷰포트 + 상세·만들기(390/1280)·내 모임(390)·참가자 관리(1280)·로그인(390) → `docs/screenshots/phase1`, 공간 목록(390/1280)·공간 상세(390)·관리자 신고 탭(1280)·운영정책(390) → `docs/screenshots/phase4`, 글자 200% 대표 화면 5장 → `docs/screenshots/phase5`, 후기 대화상자(390)·게임 페이지(390/1280)·끝난 모임 상세(390)·관리자 게임/후기 탭(1280) → `docs/screenshots/reviews`, 공간 상세(390/1280, 카카오맵 키 없음 — 전화·외부 지도 링크)·관리자 공간 수정 폼(1280) → `docs/screenshots/venues-map`, 비교용 시안 → `docs/screenshots/reference` |
 | `npm run check:seed` | `dist/`에 개발용 seed 데이터가 섞이지 않았는지 검사 (빌드 후 실행) |
 | `npm run check:dist` | 배포 산출물 점검: `404.html`·`_redirects` 없음(Pages SPA 폴백), `_headers`가 현재 env와 일치, `index.html` 인라인 코드 없음, 비밀 키 값 없음, `robots.txt` |
-| `npm run check:builds` | 운영 빌드 변형 검증(임시 폴더, 끝나면 삭제): env 없음·가짜 Supabase env는 성공, service_role·`sb_secret_`·`SERVICE_ROLE` 이름·http·경로 있는 URL은 빌드 실패 |
+| `npm run check:builds` | 운영 빌드 변형 검증(임시 폴더, 끝나면 삭제): env 없음·가짜 Supabase env·가짜 카카오맵 키(`kakao-js-key-dummy` — CSP에 카카오 출처)는 성공, service_role·`sb_secret_`·`SERVICE_ROLE` 이름·카카오 REST 키 이름(`VITE_KAKAO_REST_API_KEY` 등)·http·경로 있는 URL·형식이 틀린 카카오 키는 빌드 실패 |
 | `npm run verify` | typecheck → lint → test → test:db → build → check:seed → check:dist 순차 실행 |
 
 ## CI
@@ -96,7 +96,7 @@ npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터
 - 워크플로가 시작되는지(시작되지 않으면 저장소 Settings → Actions에서 Actions 허용 여부).
 - 로그의 actions 버전: `actions/checkout`·`actions/setup-node`·`actions/upload-artifact` 모두 `@v5`로 받아지는지, Node 런타임 사용 중단 경고가 없는지. 이 버전은 워크플로를 만들 때 확인하지 못했다.
 - `npm ci`가 오류 없이 끝나는지(Linux용 네이티브 패키지 포함), Node 버전이 `.nvmrc`(24.18.0)인지.
-- 통과 수(2026-11-30 로컬 기준): 단위 494(UTC·LA 각각), DB 267, E2E 77, CSP 5, 빌드 변형 15/15(첫 실행 때는 438·232·69). `flaky`(재시도 후 통과) 표시가 있으면 원인을 본다.
+- 통과 수(2026-12-02 로컬 기준): 단위 536(UTC·LA 각각), DB 281, E2E 78, CSP 5, 빌드 변형 24/24(첫 실행 때는 438·232·69). `flaky`(재시도 후 통과) 표시가 있으면 원인을 본다.
 - 실패했다면 실행 화면 아래 Artifacts의 `playwright-report-attempt-<n>`을 받아 `npx playwright show-report <압축 푼 폴더>/playwright-report`(CSP는 `playwright-report/csp`) 또는 `npx playwright show-trace <trace.zip>`으로 연다.
 - 걸린 시간(예상 약 20분). 오래 걸리면 `timeout-minutes`를 조정한다.
 
@@ -116,10 +116,10 @@ npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터
 - mock은 기본 300ms 지연(테스트 0ms)이 있고, 오류 상태 재현용으로 `__setMockFailure()`를 제공합니다.
   개발 서버 브라우저 콘솔에서는 `window.__HANPAN_MOCK__.setFailure({ methods: ['listMeetings'], times: 1 })`처럼 쓸 수 있습니다.
 - 예시 모임은 현재 시각(KST) 기준 앞으로 7일 안에 생성되며 모든 제목이 `[예시]`로 시작합니다. 장소는 '보드게임 카페 A' 같은 가상의 이름입니다.
-- 예시 공간 11곳(공개 10·비공개 1)은 가상의 이름, '대전 서구 예시로 12 (가상 주소)' 같은 명백한 예시 주소, `https://example.com/...` 또는 빈 링크만 씁니다. 관리자 화면 확인용 예시 신고 3건도 있습니다.
+- 예시 공간 11곳(공개 10·비공개 1)은 가상의 이름, '대전 서구 예시로 12 (가상 주소)' 같은 명백한 예시 주소, `https://example.com/...` 또는 빈 링크만 씁니다. 대표 전화는 `042-000-0000`처럼 배정되지 않는 가짜 번호, 좌표는 대전 시내 대략값(실제 매장 위치 아님), 지도 장소 링크는 허용 접두사 형식의 가짜 주소(`https://map.naver.com/p/entry/place/hanpan-example-a` 등)입니다. 관리자 화면 확인용 예시 신고 3건도 있습니다.
 - mock은 DB RPC 규칙(`docs/DB_SCHEMA.md` §4~§11)을 `src/data/mock/rules.ts`에서 흉내 냅니다(정원은 모임장 포함, 대기자 자동 승격 없음, 시작 30분~90일, 레이트 리밋 등). **보안 경계가 아니며** 규칙의 정답은 DB입니다.
 - 예시 게임 8개(스토리형 3개는 `[예시] 저택의 마지막 밤` 같은 가상 이름, 1개는 비활성)와 끝난 예시 모임 4개·예시 후기 8개(스포일러 1개 포함)가 있습니다. 예시사용자A가 아직 후기를 쓰지 않은 끝난 모임은 `/meetings/seed-meeting-17`입니다.
-- 상태(모임·신청·프로필·로그인 계정·공간·신고·카테고리·게임·후기)는 브라우저 `localStorage`의 `hanpan.mock.v3`에 저장돼 새로고침해도 유지됩니다(Phase 4에서 v1 → v2, 후기·평점에서 v2 → v3 — 이전 값은 버리고 새로 만듦). 24시간이 지나면 예시 데이터를 새로 만듭니다.
+- 상태(모임·신청·프로필·로그인 계정·공간·신고·카테고리·게임·후기)는 브라우저 `localStorage`의 `hanpan.mock.v4`에 저장돼 새로고침해도 유지됩니다(Phase 4에서 v1 → v2, 후기·평점에서 v2 → v3, 공간 연락처·지도에서 v3 → v4 — 이전 값은 버리고 새로 만듦). 24시간이 지나면 예시 데이터를 새로 만듭니다.
   로그인 화면 아래 **"개발용 테스트 계정"** 섹션에서 계정을 고르거나 **"개발 데이터 초기화"**로 처음 상태로 되돌릴 수 있습니다(mock 모드에서만 보임).
 
 ### 개발용 테스트 계정 (mock 전용, 실제 사용자 아님)
@@ -145,7 +145,7 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
 6. 관리자는 첫 로그인 후 SQL Editor에서 `admin_roles`에 추가합니다(DEPLOYMENT §3.4 — SQL Editor가 띄우는 RLS 경고는 오탐).
 7. Cloudflare Pages: 빌드 명령 `npm run build`, 출력 `dist`, Node는 `.nvmrc`. 프리뷰에는 개발용 Supabase 프로젝트를 씁니다(DEPLOYMENT §2·§7·§8). 2026-11-26 배포한 공유용 사이트는 프로덕션·미리 보기 모두 개발 프로젝트 값입니다. main에 push하면 CI와 별개로 자동 배포됩니다 — CI가 실패해도 배포됩니다(DEPLOYMENT §7.1). 관리자 도구 사용 절차와 점검 쿼리는 [`docs/OPERATIONS.md`](docs/OPERATIONS.md) §6.1·§7.
 
-- `VITE_` 이름에 `SERVICE_ROLE`이 들어간 변수가 있거나 anon 키 자리에 service_role JWT·`sb_secret_` 키를 넣으면 `npm run build`가 멈춥니다(개발 서버는 경고 후 빈 상태).
+- `VITE_` 이름에 `SERVICE_ROLE`이 들어간 변수가 있거나 anon 키 자리에 service_role JWT·`sb_secret_` 키를 넣으면 `npm run build`가 멈춥니다(개발 서버는 경고 후 빈 상태). 이름에 `KAKAO`와 `REST`·`ADMIN`·`SECRET`이 함께 든 `VITE_` 변수(예: `VITE_KAKAO_REST_API_KEY`)도 빌드를 멈춥니다.
 - 어댑터 계약 테스트는 PGlite로 실제 SQL 함수까지만 확인합니다. PostgREST(HTTP) 계층과 실제 OAuth는 개발 프로젝트에서 일부 확인했습니다(정상 응답·Google 왕복). 오류 응답 형식은 아직입니다.
 
 ## 환경 변수
@@ -158,6 +158,7 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
 | `VITE_SUPABASE_ANON_KEY` | Supabase publishable 키(`sb_publishable_…`, 또는 레거시 anon 키). **secret(`sb_secret_…`)·service_role 키는 절대 넣지 마세요.** `VITE_` 값은 브라우저 번들에 그대로 포함됩니다. |
 | `VITE_AUTH_KAKAO_ENABLED` | 카카오 로그인 허용 여부 (`true`일 때만 버튼 노출·요청). Supabase Kakao provider 설정을 마친 뒤 켭니다 |
 | `VITE_SITE_URL` | 서비스 기준 URL. 모임 상세 공유 링크에만 사용(없으면 현재 주소의 origin). OAuth 리디렉션에는 쓰지 않습니다 |
+| `VITE_KAKAO_MAP_JS_KEY` | 카카오맵 **JavaScript 키**(선택). 있으면 공간 상세에 지도, 관리자 공간 폼에 "주소로 좌표 찾기", CSP에 카카오 출처가 더해집니다. 비우면 지도 없이 주소·외부 지도 링크만 보입니다. Kakao Developers에 등록한 사이트 도메인에서만 동작합니다. **REST API 키·Admin 키는 넣지 마세요**([DEPLOYMENT §5.1](docs/DEPLOYMENT.md#51-카카오맵지도-설정-선택-2026-12-02)) |
 
 - `.env.local`은 개발 서버(`npm run dev`)와 단위 테스트(`npm run test`)가 함께 읽습니다. Supabase 값을 넣으면 개발 서버가 실제 Supabase로 바뀌고, `VITE_SITE_URL` 같은 값이 테스트 결과에 영향을 줄 수 있습니다(위 "빠른 시작").
 
@@ -197,7 +198,7 @@ src/
   components/meeting/        MeetingRow, MeetingList, DateStrip, CategoryChips, RegionDialog, CategoryPlaceholder,
                              AvailabilityLabel, MeetingInfoList, PeopleSummary, DetailCtaContent, ApplyDialog,
                              HoldemNotice, MeetingForm, useMeetingFormOptions(공개 공간·활성 카테고리)
-  components/venue/          VenueRow(공간 목록 행)
+  components/venue/          VenueRow(공간 목록 행), VenueMap(카카오맵 위치 지도 — 키·좌표가 있을 때만), VenueMapLinks(네이버·카카오 외부 지도 버튼)
   components/report/         ReportDialog(신고 접수)
   components/admin/          AdminReportsTab, AdminMeetingsTab, AdminReviewsTab, AdminUsersTab, AdminVenuesTab, AdminGamesTab, AdminCategoriesTab, adminShared
   components/review/         StarRating(별점 라디오 그룹·읽기 전용 별), ReviewDialog(게임 평가 + 모임장 칭찬)
@@ -208,7 +209,8 @@ src/
                              AuthCallback, Profile, AccountDeletionRequested, Venues, VenueDetail, Game, Admin, Policy,
                              NotFound, RouteError
   lib/                       date.ts(KST), filters.ts(URL ↔ 필터), returnTo.ts(로그인 후 복귀 경로 검증), env.ts,
-                             focusField.ts, cn.ts, useDocumentTitle.ts, externalUrl.ts(https 확인), markdown.ts(부분집합 파서),
+                             focusField.ts, cn.ts, useDocumentTitle.ts, externalUrl.ts(https 확인·지도 링크 허용 접두사), markdown.ts(부분집합 파서),
+                             kakaoMapSdk.ts(카카오맵 SDK 지연 로더·주소 검색 — npm 의존성 없이 <script>),
                              devConsole.ts(개발 모드 전용 콘솔), zodConfig.ts(Zod jitless — CSP에서 eval 시험 끄기, main.tsx 첫 import)
   domain/                    categories, regions, meetingPhase, skillLevels, limits(서버와 같은 한도),
                              meetingSchema·profileSchema(Zod), detailCta(상세 CTA 상태표), myMeetings(분류),
@@ -218,7 +220,7 @@ src/
                              unconfigured.ts, useMeetingList.ts, useAsyncData.ts,
                              mock/(개발 전용: adapter, rules, reviewRules, seed, records, query),
                              supabase/(동적 import: adapter, auth, client, keyGuard, rpcArgs, mapping, errors)
-supabase/                    migrations/(10개), seed.sql(개발 전용), tests/(PGlite DB 테스트·어댑터 계약 테스트)
+supabase/                    migrations/(11개), seed.sql(개발 전용), tests/(PGlite DB 테스트·어댑터 계약 테스트)
 scripts/                     check-no-seed.mjs(빌드 결과 seed 유입 검사), bundle-migrations.mjs(db:bundle), race-test.ts(동시성, BLOCKED),
                              write-headers.mjs(빌드 후 dist/_headers 생성), check-dist.mjs(산출물 점검), check-builds.mjs(빌드 변형 검증),
                              csp-preview.mjs(CSP 스모크용 빌드·미리보기 서버), test-tz.mjs(test:tz — 다른 시스템 시간대로 단위 테스트),
@@ -248,13 +250,14 @@ public/robots.txt            /admin·/auth/만 Disallow(보안 수단 아님). S
   (sessionStorage, 내부 경로만), 최초 설정(`/profile?onboarding=1`: 닉네임·선호 권역·관심 장르·약관/개인정보 초안 동의) 후 원래 화면 복귀,
   헤더 프로필 버튼, 로그아웃
 - 프로필(`/profile`): 내 정보 수정, 로그아웃, 탈퇴 요청(확인 대화상자 → `/account/deletion-requested`), 관리자에게만 "관리자 도구" 링크
-- 공간(`/venues`, `/venues/:id`): 공개 공간만, 권역·유형 칩(URL `region`·`type`), 구분선 행(유형·이름·권역·주소·정보 확인일), 상세(주소·정보 확인일·고정 안내·
-  https 외부 링크(새 창, `noopener noreferrer`)·소개·이 공간의 예정 모임). 실시간 영업 상태·예약 가능 시간·지도 없음
+- 공간(`/venues`, `/venues/:id`): 공개 공간만, 권역·유형 칩(URL `region`·`type`), 구분선 행(유형·이름·권역·주소·정보 확인일), 상세(주소·대표 전화(`tel:`)·정보 확인일·
+  카카오맵 지도(키와 좌표가 있을 때만 SDK 지연 로드, 마커 1개·휠 확대 끔, 실패하면 작은 안내)·https 외부 링크 한 줄(공식 홈페이지·예약·네이버 지도에서 보기·카카오맵 길찾기 — 새 창, `noopener noreferrer`)·고정 안내·소개·이 공간의 예정 모임).
+  실시간 영업 상태·예약 가능 시간·지도 서비스의 사진·리뷰·별점 없음. 모임 상세의 공간 카드에도 외부 지도 링크(2026-12-02)
 - 신고(`ReportDialog`): 사유 7종(필수), 상세 내용(기타면 필수, 1000자), 자동 제재 없음 안내, 실제 접수 성공 시에만 "신고가 접수됐어요",
   중복·하루 10건·자기 신고 등 오류 문구. 진입점: 모임 상세(이 모임/모임장), 참가자 관리(참가자 행 "신고")
 - 모임 후기·평점(2026-11-30, 마이그레이션 10): 끝난 모임의 확정 참가자(모임장 포함)·결석 아님·종료 후 14일 안·active 계정이 후기 1개(수정·삭제 가능). 게임 평가(게임 연결 모임만 — 별점 1~5·난이도·한 줄 평 200자·스포일러 표시)는 게임 페이지(`/games/:id`)에 공개, 모임장 칭찬 태그(긍정 6종, 모임장 자기 칭찬 불가)는 개수만 익명 집계 — **사람에게 숫자 평점은 없음**. 불편한 점은 신고로. 모임 상세에 게임 링크·평점·모임장 칭찬·후기 CTA(마감일 KST)·스토리형 이미 플레이 안내, 모임 만들기·수정에 게임 선택(장르의 활성 게임 + 직접 입력), 내 모임 완료 탭 후기 배지·링크, 관리자 후기 탭(숨김 사유 필수)·게임 탭(등록·수정·활성 전환), 게임 페이지 후기 신고(후기 id로 — 작성자 id 비공개). 공개 게임 목록 화면은 아직 없음
 - 관리자 도구(`/admin`): 로그인 + 관리자만(아니면 권한 없음, **서버 권한이 진짜 경계**). 탭 — 신고(상태 필터·상태/메모 저장, 후기 신고 표시), 모임(검색·숨김만·숨김/해제·취소), 후기(전체/숨김만·숨김/해제), 게임(등록·수정·활성 전환),
-  사용자(검색·이용 제한/해제), 공간(등록·수정·공개 전환), 카테고리(활성/비활성)
+  사용자(검색·이용 제한/해제), 공간(등록·수정·공개 전환, 대표 전화·위도/경도·네이버/카카오 링크, 카카오맵 키가 있으면 "주소로 좌표 찾기"), 카테고리(활성/비활성)
 - 정책(`/policies/terms|privacy|operations`): 초안 배너 + 의존성 없는 마크다운 부분집합 렌더러(HTML 해석 없음), 정해지지 않은 값은 "확정 전"
 - 오류 경계: 라우트 오류 화면 + 앱 전역 오류 경계(데이터 계층 오류는 코드별 문구), 콘솔 출력은 개발 모드 전용(`devWarn`/`devError`)
 - 데이터 계약: `DataAdapter`(조회·신청·취소·생성·수정·모임 취소·모집 전환·내 모임·참가자·승인/거절·출석·프로필·탈퇴·공간·신고·관리자 12종) + `AuthAdapter`,
@@ -265,6 +268,7 @@ public/robots.txt            /admin·/auth/만 Disallow(보안 수단 아님). S
   + 공간 공개 조회·탐색 목록 공간 필터(마이그레이션 6) + 관리자 조회 RPC·공간 쓰기 보정·관리자 테이블 감사 트리거(7) + 예약어 '운영진'(8)
   + 관리자 권한은 active 계정만(`is_admin()`에 계정 상태 반영 — 9, Phase 5 검수)
   + 모임 후기·평점(`meeting_reviews`·games 확장·후기 RPC 13개·모임의 게임 활성·카테고리 일치 검증 — 10)
+  + 공간 대표 전화·좌표·네이버/카카오 장소 링크(check 제약 6개 — 전화 형식·좌표 쌍/범위·링크 도메인 접두사, 쓰기 보정·`venue_to_json` 교체 — 11)
 - 탈퇴한 모임장(`hostId`·`hostNickname` null): 상세 모임장 행에 "탈퇴한 사용자", 신청 대신 마감 안내
 - 404 화면(없는 경로·없는 정책 slug)
 - Phase 5(출시 전 점검): 보안 헤더(CSP 등) 빌드 생성(`dist/_headers`, Supabase origin은 env에서), Zod JIT 끄기(CSP unsafe-eval 없이), SPA 폴백을 Pages 기본 동작으로(`_redirects` 삭제), `.nvmrc`, `robots.txt`,
@@ -310,5 +314,8 @@ public/robots.txt            /admin·/auth/만 Disallow(보안 수단 아님). S
 
 - 출시 전 마무리: 단위 테스트 전체를 시스템 시간대 America/Los_Angeles로 한 번 더(`npm run test:tz` — CI의 `npm run test`는 UTC), E2E `e2e/timezone.spec.ts`(브라우저 시간대 LA·UTC + `page.clock`으로 KST 자정 직전·직후 고정 — 날짜 칸의 오늘, 날짜 필터, 목록·상세 시각, 모임 만들기 날짜·시간 저장과 수정 화면 왕복),
   관리자 취소의 판단 순서(없는·숨김 모임 `NOT_FOUND`가 `NOT_ADMIN`보다 먼저)를 mock·Supabase 어댑터 계약 테스트에서 같은 결과로 확인
+
+- 공간 연락처·지도(2026-12-02): DB `venue-contact-map.test.ts`(check 제약을 프론트 검증과 같은 입력으로 비교 — 전화·좌표·지도 링크 접두사, 트리거 공백 정리, 감사 로그에 필드 이름만, 새 응답 키·비공개 공간 숨김, 교체 함수 = 원본 + 표시 줄, 권한), `bundle.test.ts`(`--after 20261130000100` = 마이그레이션 11 한 파일·한 트랜잭션), 계약 테스트(저장·조회·제약 detail이 mock과 같음),
+  단위(전화·좌표·카카오 링크·지도 링크 허용 접두사·폼 검증·응답 매핑·키 가드 이름·환경 변수·SDK 로더 캐시/재시도/시간 초과·가짜 `window.kakao`로 지도 생성·마커·확대 끔·키 없음·좌표 없음·로드 실패·관리자 좌표 찾기), CSP 생성(키 있음·없음), E2E(전화·지도 링크 속성, 320px 줄바꿈·넘침 없음), CSP 스모크(키 없는 빌드에서 카카오 요청 0건), 빌드 변형(가짜 키 빌드·REST 키 이름·키 형식)
 
 자동 테스트가 접근성·보안을 보장하지는 않습니다. 스크린리더 실기기 확인, hover 등 상태별 색 대비 전수 점검, Safari/iOS 실기기 확인은 아직 하지 않았습니다.

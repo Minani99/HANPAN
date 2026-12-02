@@ -127,6 +127,10 @@ test.describe('mock 빌드(--mode e2e)', () => {
 
   test('비로그인: 홈·탐색 필터·지역 선택·상세·공간 목록/상세·게임 페이지·정책·로그인·404 @mock', async ({ page }) => {
     const watch = await watchCsp(page);
+    const kakaoRequests: string[] = [];
+    page.on('request', (request) => {
+      if (/kakao\.com|daumcdn\.net/.test(new URL(request.url()).hostname)) kakaoRequests.push(request.url());
+    });
     await visit(page, '/');
     await expect(page.getByTestId('meeting-row').first()).toBeVisible();
     await page.getByRole('button', { name: '전략', exact: true }).click();
@@ -143,6 +147,12 @@ test.describe('mock 빌드(--mode e2e)', () => {
     await visit(page, '/venues');
     await expect(page.getByTestId('venue-row').first()).toBeVisible();
     await visit(page, '/venues/seed-venue-01');
+    // 카카오맵 키가 없는 빌드: 지도 없이 전화·외부 지도 링크만 보이고, 카카오 SDK·타일 요청이 없다(CSP도 그대로)
+    await expect(page.getByTestId('venue-phone')).toBeVisible();
+    await expect(page.getByTestId('venue-naver-map')).toBeVisible();
+    await expect(page.getByTestId('venue-kakao-map')).toBeVisible();
+    await expect(page.getByTestId('venue-map')).toHaveCount(0);
+    expect(kakaoRequests).toEqual([]);
     // 게임 페이지: 난이도 막대 폭은 React style prop(CSSOM)이라 style-src에 막히지 않아야 한다. 스포일러 펼침까지
     await visit(page, '/games/seed-game-06');
     await expect(page.getByTestId('game-difficulty')).toBeVisible();

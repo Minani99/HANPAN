@@ -127,6 +127,13 @@ const CONSTRAINT_FIELDS: Readonly<Record<string, string>> = {
   venues_website_url_format: 'website_url',
   venues_booking_url_format: 'booking_url',
   venues_description_length: 'description',
+  // 마이그레이션 11: 대표 전화·좌표·지도 장소 링크. 좌표 한쪽만 있음은 'coordinates'(폼은 위도 칸에 '함께 적어 주세요')
+  venues_phone_format: 'phone',
+  venues_coordinates_pair: 'coordinates',
+  venues_latitude_range: 'latitude',
+  venues_longitude_range: 'longitude',
+  venues_naver_place_url_format: 'naver_place_url',
+  venues_kakao_place_url_format: 'kakao_place_url',
   categories_name_length: 'name',
   categories_description_length: 'description',
   // games(마이그레이션 1·10). 이름 중복(lower(name) unique)은 길이 오류와 구분한다

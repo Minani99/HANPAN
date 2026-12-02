@@ -85,7 +85,7 @@ describe('공간 공개 조회 (list_public_venues · get_venue)', () => {
     expect(await listVenues(null, null, 'casino')).toEqual([]);
   });
 
-  it('응답 모양: camelCase, 시각은 UTC 오프셋, 실시간 영업·좌석·가격 키 없음', async () => {
+  it('응답 모양: camelCase, 시각은 UTC 오프셋, 실시간 영업·좌석·가격 키 없음(마이그레이션 11의 전화·좌표·지도 링크 키 포함)', async () => {
     const id = await insertVenue({ name: '카페', website: 'https://example.com/a' });
     const venue = await db.rpc<Record<string, unknown>>(null, 'select public.get_venue($1)', [id]);
     expect(Object.keys(venue).sort()).toEqual(
@@ -97,7 +97,12 @@ describe('공간 공개 조회 (list_public_venues · get_venue)', () => {
         'id',
         'infoVerifiedAt',
         'isPublic',
+        'kakaoPlaceUrl',
+        'latitude',
+        'longitude',
         'name',
+        'naverPlaceUrl',
+        'phone',
         'regionCode',
         'updatedAt',
         'venueType',

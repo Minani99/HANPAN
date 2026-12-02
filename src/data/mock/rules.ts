@@ -20,9 +20,9 @@ import {
 import { isAttendanceWindowOpen } from '../../domain/participation';
 import { isRegionCode } from '../../domain/regions';
 import { REPORT_LIMITS, REPORT_REASONS, REPORT_STATUSES } from '../../domain/reports';
-import { VENUE_LIMITS, VENUE_TYPES } from '../../domain/venues';
+import { VENUE_LIMITS, VENUE_TYPES, isValidLatitude, isValidLongitude, normalizeVenuePhone } from '../../domain/venues';
 import { normalizeQuery } from '../../lib/filters';
-import { safeExternalUrl } from '../../lib/externalUrl';
+import { safeExternalUrl, safeKakaoPlaceUrl, safeNaverPlaceUrl } from '../../lib/externalUrl';
 import { DataAdapterError, normalizePageRequest } from '../adapter';
 import type {
   AdminCategory,
@@ -1131,7 +1131,14 @@ export function adminViewVenues(db: MockDb, actorId: string | null): Venue[] {
   return sortVenues(db.venues).map(toVenue);
 }
 
-/** DB check 제약·트리거와 같은 규칙(앞뒤 공백 제거, 길이, https만) */
+/** 좌표 한 칸: null이면 null, 숫자가 아니거나 범위 밖이면 VALIDATION_FAILED(detail) */
+function venueCoordinate(value: unknown, isValid: (value: number) => boolean, detail: string): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'number' || !isValid(value)) fail('VALIDATION_FAILED', detail);
+  return value;
+}
+
+/** DB check 제약·트리거와 같은 규칙(앞뒤 공백 제거, 길이, https만, 마이그레이션 11의 전화·좌표·지도 링크 접두사) */
 function normalizeVenueInput(input: VenueInput): VenueInput {
   const V = VENUE_LIMITS;
   const name = (optionalText(input.name) ?? '');
@@ -1144,6 +1151,17 @@ function normalizeVenueInput(input: VenueInput): VenueInput {
   if (websiteUrl !== null && safeExternalUrl(websiteUrl) === null) fail('VALIDATION_FAILED', 'website_url');
   const bookingUrl = optionalText(input.bookingUrl);
   if (bookingUrl !== null && safeExternalUrl(bookingUrl) === null) fail('VALIDATION_FAILED', 'booking_url');
+  const phone = optionalText(input.phone);
+  if (phone !== null && normalizeVenuePhone(phone) === null) fail('VALIDATION_FAILED', 'phone');
+  const hasLatitude = input.latitude !== null && input.latitude !== undefined;
+  const hasLongitude = input.longitude !== null && input.longitude !== undefined;
+  if (hasLatitude !== hasLongitude) fail('VALIDATION_FAILED', 'coordinates');
+  const latitude = venueCoordinate(input.latitude, isValidLatitude, 'latitude');
+  const longitude = venueCoordinate(input.longitude, isValidLongitude, 'longitude');
+  const naverPlaceUrl = optionalText(input.naverPlaceUrl);
+  if (naverPlaceUrl !== null && safeNaverPlaceUrl(naverPlaceUrl) === null) fail('VALIDATION_FAILED', 'naver_place_url');
+  const kakaoPlaceUrl = optionalText(input.kakaoPlaceUrl);
+  if (kakaoPlaceUrl !== null && safeKakaoPlaceUrl(kakaoPlaceUrl) === null) fail('VALIDATION_FAILED', 'kakao_place_url');
   const description = optionalText(input.description) ?? '';
   if (charLength(description) > V.descriptionMax) fail('VALIDATION_FAILED', 'description');
   if (typeof input.isPublic !== 'boolean') fail('VALIDATION_FAILED', 'is_public');
@@ -1156,6 +1174,11 @@ function normalizeVenueInput(input: VenueInput): VenueInput {
     venueType: input.venueType,
     websiteUrl,
     bookingUrl,
+    phone,
+    latitude,
+    longitude,
+    naverPlaceUrl,
+    kakaoPlaceUrl,
     description,
     isPublic: input.isPublic,
     infoVerifiedAt: verifiedMs === null ? null : new Date(verifiedMs).toISOString(),

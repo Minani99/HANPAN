@@ -21,10 +21,35 @@ export const MAX_HEADERS_LINE_LENGTH = 2000;
  */
 export const FONT_CDN_SOURCE = 'https://cdn.jsdelivr.net/gh/sun-typeface/';
 
+/*
+ * 카카오맵 JavaScript SDK 출처(VITE_KAKAO_MAP_JS_KEY가 있는 빌드에만 넣는다 — 키가 없으면 정책은 그대로).
+ * 2026-12-02 SDK 파일을 받아 확인한 근거(docs/SECURITY.md §7.1):
+ * - 로더 https://dapi.kakao.com/v2/maps/sdk.js(키 필요 — 가짜 키로는 401) → 본 스크립트·services 라이브러리는 t1.daumcdn.net
+ *   (mapjsapi/js/main/<버전>/kakao.js, mapjsapi/js/libs/services/<버전>/services.js — 공개 CDN에서 받아 확인).
+ * - 이미지: kakao.js가 t1.daumcdn.net(mapjsapi/images/, localimg/localimages/07/mapjsapi/ — 마커·컨트롤·로고),
+ *   s1.daumcdn.net(dmaps/apis/white.png — 범위 밖 타일), 타일 "map" + (x & 3) + ".daumcdn.net"(map0~map3)을 만든다.
+ *   기본 지도(ROADMAP) 타일 함수는 로더(sdk.js)에 있어 실제 키로 다시 확인해야 한다(docs/DEPLOYMENT.md 카카오 체크리스트).
+ * - services.js는 XMLHttpRequest로 https://dapi.kakao.com/v2/local/...(주소 검색)을 부른다 → connect-src.
+ * - 와일드카드(*.daumcdn.net)는 쓰지 않는다. 필요한 호스트만 적는다.
+ */
+export const KAKAO_MAP_SCRIPT_SOURCES = Object.freeze(['https://dapi.kakao.com', 'https://t1.daumcdn.net']);
+export const KAKAO_MAP_IMG_SOURCES = Object.freeze([
+  'https://t1.daumcdn.net',
+  'https://s1.daumcdn.net',
+  'https://map0.daumcdn.net',
+  'https://map1.daumcdn.net',
+  'https://map2.daumcdn.net',
+  'https://map3.daumcdn.net',
+]);
+export const KAKAO_MAP_CONNECT_SOURCES = Object.freeze(['https://dapi.kakao.com']);
+
+/** 앱(src/lib/env.ts KAKAO_MAP_JS_KEY_PATTERN)과 같은 규칙: 영문·숫자·_·- 1~128자 */
+const KAKAO_MAP_KEY_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+
 export class HeadersConfigError extends Error {
   /**
    * @param {string} message 사람이 읽을 안내(입력값은 넣지 않는다 — 제어 문자 등이 로그에 섞이지 않게)
-   * @param {'not_https' | 'has_path' | 'format'} reason
+   * @param {'not_https' | 'has_path' | 'format' | 'kakao_key_format'} reason
    */
   constructor(message, reason) {
     super(message);
@@ -86,21 +111,56 @@ export function parseSupabaseOrigin(raw) {
 }
 
 /**
+ * VITE_KAKAO_MAP_JS_KEY → 카카오맵 출처를 CSP에 넣을지.
+ * - 값이 없거나 공백뿐이면 false(지도 없음 → 정책 그대로).
+ * - 앞뒤 공백만 정리하고 영문·숫자·`_`·`-` 1~128자가 아니면 빌드 실패(키 값은 출력하지 않는다). 키는 헤더에 들어가지 않는다.
+ * @param {string | undefined | null} raw
+ * @returns {boolean}
+ * @throws {HeadersConfigError}
+ */
+export function parseKakaoMapKey(raw) {
+  if (raw === undefined || raw === null) return false;
+  if (typeof raw !== 'string') throw new HeadersConfigError('VITE_KAKAO_MAP_JS_KEY 형식이 올바르지 않습니다.', 'kakao_key_format');
+  const value = raw.trim();
+  if (value === '') return false;
+  if (!KAKAO_MAP_KEY_PATTERN.test(value)) {
+    throw new HeadersConfigError(
+      'VITE_KAKAO_MAP_JS_KEY 형식이 올바르지 않습니다(영문·숫자·_·-만, 128자 이하). 카카오 JavaScript 키를 그대로 넣어 주세요.',
+      'kakao_key_format',
+    );
+  }
+  return true;
+}
+
+/**
  * CSP 지시어 목록. [지시어, 값 목록, 이유] — 이유는 문서·주석용(헤더에는 넣지 않는다).
  * @param {string | null} supabaseOrigin
+ * @param {{ kakaoMap?: boolean }} [options] kakaoMap: VITE_KAKAO_MAP_JS_KEY가 있는 빌드(카카오맵 SDK 출처 추가)
  * @returns {Array<[string, string[], string]>}
  */
-export function cspDirectives(supabaseOrigin) {
+export function cspDirectives(supabaseOrigin, options = {}) {
+  const kakao = options.kakaoMap === true;
+  const connect = ["'self'"];
+  if (supabaseOrigin) connect.push(supabaseOrigin);
+  if (kakao) connect.push(...KAKAO_MAP_CONNECT_SOURCES);
   return [
     ['default-src', ["'none'"], '아래에 적지 않은 종류(frame·worker·media·manifest·object 등)는 모두 막는다. 앱이 쓰지 않는다.'],
-    ['script-src', ["'self'"], "번들 JS만. 인라인 스크립트·eval 없음(index.html·빌드 결과에 인라인 script 없음, Zod JIT는 꺼 둠)."],
-    ['style-src', ["'self'", FONT_CDN_SOURCE], "번들 CSS + SUIT 글꼴 CSS. 인라인 <style>·style 속성 없음(React style prop은 CSSOM이라 해당 없음)."],
+    [
+      'script-src',
+      kakao ? ["'self'", ...KAKAO_MAP_SCRIPT_SOURCES] : ["'self'"],
+      "번들 JS만(+ 카카오맵 키가 있으면 SDK 로더·본 스크립트 호스트). 인라인 스크립트·eval 허용 없음(Zod JIT는 꺼 둠, SDK의 eval 시험은 막혀도 SDK가 삼킨다).",
+    ],
+    ['style-src', ["'self'", FONT_CDN_SOURCE], "번들 CSS + SUIT 글꼴 CSS. 인라인 <style>·style 속성 없음(React style prop·SDK의 element.style은 CSSOM이라 해당 없음)."],
     ['font-src', [FONT_CDN_SOURCE], 'SUIT 글꼴 파일만. 자체 호스팅으로 바꾸면 이 줄을 \'self\'로 바꾼다.'],
-    ['img-src', ["'self'"], '파비콘·public/images만. data: 이미지 사용처 없음, 모임 사진(외부 저장소)은 아직 없다.'],
+    [
+      'img-src',
+      kakao ? ["'self'", ...KAKAO_MAP_IMG_SOURCES] : ["'self'"],
+      '파비콘·public/images만(+ 카카오맵 키가 있으면 타일·마커 이미지 호스트). data: 이미지 사용처 없음, 모임 사진(외부 저장소)은 아직 없다.',
+    ],
     [
       'connect-src',
-      supabaseOrigin ? ["'self'", supabaseOrigin] : ["'self'"],
-      'Supabase REST·Auth(https)만. Realtime(wss)은 쓰지 않는다. 설정이 없으면 self만.',
+      connect,
+      'Supabase REST·Auth(https)만(+ 카카오맵 키가 있으면 주소 검색 dapi.kakao.com). Realtime(wss)은 쓰지 않는다. 설정이 없으면 self만.',
     ],
     ['frame-ancestors', ["'none'"], '다른 사이트의 iframe 안에 넣지 못하게(클릭재킹).'],
     ['base-uri', ["'self'"], '<base> 주입으로 상대 경로를 바꾸지 못하게.'],
@@ -109,24 +169,27 @@ export function cspDirectives(supabaseOrigin) {
   ];
 }
 
-/** @param {string | null} supabaseOrigin */
-export function buildCsp(supabaseOrigin) {
-  return cspDirectives(supabaseOrigin)
+/**
+ * @param {string | null} supabaseOrigin
+ * @param {{ kakaoMap?: boolean }} [options]
+ */
+export function buildCsp(supabaseOrigin, options = {}) {
+  return cspDirectives(supabaseOrigin, options)
     .map(([name, values]) => `${name} ${values.join(' ')}`)
     .join('; ');
 }
 
 /**
  * `_headers` 규칙. 순서대로 쓰며, Cloudflare Pages는 경로에 맞는 규칙의 헤더를 모두 합쳐서 붙인다.
- * @param {{ supabaseOrigin: string | null }} options
+ * @param {{ supabaseOrigin: string | null, kakaoMap?: boolean }} options
  * @returns {Array<{ path: string, headers: Array<[string, string]> }>}
  */
-export function buildHeaderRules({ supabaseOrigin }) {
+export function buildHeaderRules({ supabaseOrigin, kakaoMap = false }) {
   return [
     {
       path: '/*',
       headers: [
-        ['Content-Security-Policy', buildCsp(supabaseOrigin)],
+        ['Content-Security-Policy', buildCsp(supabaseOrigin, { kakaoMap })],
         // MIME 추측 금지(업로드 기능은 없지만 기본값으로 둔다)
         ['X-Content-Type-Options', 'nosniff'],
         // 다른 사이트로는 origin만 보낸다(외부 링크는 noreferrer도 붙인다)

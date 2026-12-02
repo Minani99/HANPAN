@@ -24,6 +24,7 @@ import { ExternalLink } from '../components/ui/ExternalLink';
 import { Icon } from '../components/ui/Icon';
 import { Notice } from '../components/ui/Notice';
 import { useToast } from '../components/ui/Toast';
+import { VenueMapLinks } from '../components/venue/VenueMapLinks';
 import { useDataAdapter } from '../data';
 import type { Game, HostPraise, Meeting, MyParticipation, MyReviewState, ParticipantStatus, Venue } from '../data/types';
 import { useAsyncData } from '../data/useAsyncData';
@@ -35,8 +36,9 @@ import { HOLDEM_CATEGORY_ID } from '../domain/meetingSchema';
 import { getRegionName } from '../domain/regions';
 import { STORY_PLAYED_NOTICE, formatRatingAverage, praiseSummaryText } from '../domain/reviews';
 import { getSkillLevelLabel } from '../domain/skillLevels';
-import { VENUE_NOTICE, VENUE_TYPE_LABEL, venuePath } from '../domain/venues';
+import { VENUE_NOTICE, VENUE_TYPE_LABEL, venueMapLinks, venuePath } from '../domain/venues';
 import { readPublicEnv } from '../lib/env';
+import { safeExternalUrl } from '../lib/externalUrl';
 import { saveReturnTo } from '../lib/returnTo';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
@@ -165,6 +167,8 @@ function MeetingDetailView({
   const cta: DetailCta = getDetailCta({ mode: adapter.mode, meeting, participation, user, now, review });
   const here = meetingPath(meeting.id);
   const isHost = Boolean(user && user.id === meeting.hostId);
+  const venueMap = venue ? venueMapLinks(venue) : null;
+  const venueHasLinks = Boolean(venue && (safeExternalUrl(venue.bookingUrl) || venueMap?.naver || venueMap?.kakao));
 
   /** 쓰기 요청 성공 후: 최신 상태 반영 → 대화상자 닫기 → CTA로 포커스 */
   const settleAfterWrite = async (close: () => void) => {
@@ -368,10 +372,14 @@ function MeetingDetailView({
                   {venue.name}
                 </Link>
                 <p className="mt-1 text-md leading-relaxed text-text text-wrap-ko">{venue.address}</p>
-                {venue.bookingUrl ? (
-                  <ExternalLink href={venue.bookingUrl} className="mt-1 text-md" data-testid="meeting-venue-booking">
-                    예약 페이지(외부)
-                  </ExternalLink>
+                {/* 예약 링크와 외부 지도 링크(네이버·카카오)를 한 줄에 — 좁으면 줄바꿈. 링크가 없으면 줄도 없다. 전화·지도는 공간 상세에서 */}
+                {venueHasLinks ? (
+                  <div className="mt-1 flex flex-wrap gap-x-4" data-testid="meeting-venue-links">
+                    <ExternalLink href={venue.bookingUrl} className="text-md" data-testid="meeting-venue-booking">
+                      예약 페이지(외부)
+                    </ExternalLink>
+                    <VenueMapLinks venue={venue} linkClassName="text-md" testIdPrefix="meeting-venue" />
+                  </div>
                 ) : null}
                 <p className="mt-2 text-sm leading-relaxed text-muted text-wrap-ko">{VENUE_NOTICE}</p>
               </div>

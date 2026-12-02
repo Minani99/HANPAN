@@ -1,10 +1,26 @@
 # 변경 기록
 
-상태: 모임 후기·평점(코드·테스트·문서, 커밋 전)까지 기록 (2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
+상태: 공간 연락처·지도(코드·테스트·문서, 커밋 전)까지 기록 (2026-12-02). 이전: 모임 후기·평점(2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따른다. 각 항목에는 실제로 끝난 작업과 실제로 실행한 검증만 적는다.
 
 ## [Unreleased]
+
+### 추가 — 공간 연락처·지도 (2026-12-02)
+
+공간(보드게임 카페)에 운영자가 직접 확인한 **사실 정보**(대표 전화·좌표)와 네이버 지도·카카오맵 **장소 링크**를 넣고, 공간 상세에 카카오맵 지도를 붙였다(키가 있을 때만). 지도 서비스의 사진·리뷰·별점·메뉴·영업시간 원문, 지도 캡처, 대량 자동 수집은 넣지 않는다. 개발 프로젝트에는 아직 적용하지 않았고, 카카오맵 키도 아직 없다.
+
+- **DB — 마이그레이션 11** `20261202000100_venue_contact_map.sql`(기존 1~10 미수정): venues `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개(전화: 숫자·하이픈, 숫자 9~12자리 / 좌표: 둘 다 또는 둘 다 없음, 위도 33~39·경도 124~132 / 링크: 허용 접두사로 시작하는 https·500자·공백 없음). `_venues_before_write` 교체(새 텍스트 컬럼도 공백 제거·빈 값 null), `venue_to_json` 교체(새 키 5개, 기존 키 유지) — 두 함수 모두 원본 + `-- (마이그레이션 11)` 표시 줄만 다르다(DB 테스트가 비교). 감사 트리거는 그대로(새 컬럼도 이름만 기록 — 테스트로 확인). 1~10 뒤에 한 트랜잭션으로 적용해도 성공.
+- **지도 링크 도메인 고정**: 네이버 `map.naver.com`·`m.place.naver.com`·`pcmap.place.naver.com`·`naver.me`, 카카오 `place.map.kakao.com`·`map.kakao.com`·`kko.to`(모두 `https://…/` 접두사). DB check = 프론트 `src/lib/externalUrl.ts` — 같은 입력에 같은 결과인지 DB 테스트가 비교.
+- **데이터 계층**: `Venue`·`VenueInput` 새 필드, Supabase 응답 검증(형식이 틀린 값은 그 값만 null, 키가 없는 이전 응답도 null), `toVenueRow`, 제약 이름 → 필드(`venues_coordinates_pair` → `coordinates` 등), mock 규칙(DB와 같은 detail), mock 예시 공간 5곳에 가짜 값(`042-000-0000`·`010-0000-0000`·`0507-0000-0000`, 대전 시내 대략 좌표, `hanpan-example-…` 장소 링크) — 저장 키 `hanpan.mock.v3` → `v4`.
+- **카카오맵**: `src/lib/kakaoMapSdk.ts`(npm 의존성 없이 `<script>` 지연 로드 — `autoload=false`·`libraries=services`, 한 번만·Promise 캐시, 실패·15초 시간 초과면 캐시를 지워 다시 시도, 주소 검색), `src/components/venue/VenueMap.tsx`(키와 좌표가 모두 있을 때만, 마커 1개·레벨 3·휠 확대 끔 + `setZoomable(false)`·`role="region"` "{이름} 위치 지도"·높이 220/300px·실패하면 작은 안내), 환경 변수 `VITE_KAKAO_MAP_JS_KEY`(공개 JavaScript 키). 키 가드: 이름에 `KAKAO`와 `REST`·`ADMIN`·`SECRET`이 함께 든 `VITE_` 변수가 있으면 빌드 중단(이름으로만 — 값은 JavaScript 키와 같은 모양).
+- **화면**: 공간 상세에 전화(`tel:` 숫자만)·지도·외부 링크 한 줄(공식 홈페이지·예약·"네이버 지도에서 보기(외부)"·"카카오맵 길찾기(외부)" — 좌표가 없으면 "카카오맵에서 보기(외부)", 둘 다 없으면 없음)·안내 둘째 줄 "지도·연락처 정보는 운영자가 확인한 날 기준이에요.". 모임 상세 공간 카드에 지도 링크(전화·지도는 넣지 않음, 링크가 없으면 줄도 없음). 관리자 공간 폼에 대표 전화·위도·경도·네이버/카카오 링크(형식 안내·검증 문구·첫 오류 포커스)와 "주소로 좌표 찾기"(키가 있을 때만 — 첫 결과, 여러 개면 확인 안내, 없으면 오류 / 키가 없으면 직접 입력 안내). 아이콘 `phone` 추가. 새 색·토큰·의존성 없음.
+- **보안 헤더**: `VITE_KAKAO_MAP_JS_KEY`가 있는 빌드에서만 CSP에 `script-src` `https://dapi.kakao.com https://t1.daumcdn.net`, `img-src` `https://t1.daumcdn.net https://s1.daumcdn.net https://map0~3.daumcdn.net`, `connect-src` `https://dapi.kakao.com`. 키가 없으면 정책 그대로. 와일드카드·`unsafe-*`·`style-src-attr` 없음. 키 형식이 틀리면 빌드 실패. 근거: SDK 파일(kakao.js 4.4.25·services.js 1.0.2)을 받아 호스트·`eval`·style 속성·`javascript:` 사용처를 확인(로더는 가짜 키로 401 — 받을 수 없어 기본 타일 호스트는 `미확인:`) — SECURITY §7.1.
+- **정책·운영**: 운영정책 §9 "공간 정보 기준"(무엇을 어디서 확인하는지·확인일·출처 링크·넣지 않는 것·지도는 카카오맵 제공·업주 수정/삭제 요청 — 운영 이메일 확정 전), OPERATIONS §4(0507 가상번호 주의는 운영 문서에만), 개인정보처리방침 초안 위탁 표에 Kakao(지도 표시), 이용약관 초안 '공간 정보' 정의.
+- **테스트**: 단위 +42(SDK 로더·가짜 `window.kakao` 지도 컴포넌트·도메인·URL 접두사·매핑·키 가드·CSP 키 있음/없음·페이지), DB +14(`venue-contact-map.test.ts` 12, `bundle.test.ts` +2) + 계약 테스트 보강, E2E +1(320px 링크 줄바꿈), CSP 스모크 보강(카카오 요청 0건), 빌드 변형 15 → 24, 스크린샷 +3(`docs/screenshots/venues-map/`).
+- **검증(실제 실행)**: `npm run verify` 통과(단위 536, DB 281, build, check:seed, check:dist), `npm run test:tz` 536, `npm run test:e2e` 78, `npm run test:csp` 5, `npm run check:builds` 24/24, `npm run screenshots` 38장, `npm run db:bundle -- --after 20261130000100`(새 파일 1개만). 기존 스크린샷 변화는 TEST_PLAN §13.
+- **판단**: 네이버 링크의 `lat`·`lng` 쿼리로 좌표를 채우는 보조 기능은 넣지 않았다(요즘 공유 링크·단축 주소에는 거의 없음). 모임 상세 카드에는 지도 링크만(전화·지도는 공간 상세에서).
+- **문서**: DB_SCHEMA(§0·§2.3·§9.17·§9.18·§12·§17), SECURITY(§4·§6·§7.1·§13·§14), DEPLOYMENT(§2·§3.2.2·§5.1 카카오 설정 순서·실제 키 체크리스트·§7·§11), ARCHITECTURE(§1·§3·§4.2·§11·§12·D11·D12), UI_SPEC(§4.2·§4.7·§4.8), TEST_PLAN(§1·§5·§6·§7·§13), OPERATIONS §4, NEXT_STEPS, README. README·DB_SCHEMA의 "개발 프로젝트에 마이그레이션 10 미적용" 문구를 운영자 전달(2026-12-02, 10까지 적용)대로 고쳤다.
 
 ### 추가 — 모임 후기·평점 (2026-11-30)
 

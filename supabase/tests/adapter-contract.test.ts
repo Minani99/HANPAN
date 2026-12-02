@@ -548,6 +548,11 @@ describe('계약: 관리자', () => {
     venueType: 'other' as const,
     websiteUrl: null,
     bookingUrl: null,
+    phone: null,
+    latitude: null,
+    longitude: null,
+    naverPlaceUrl: null,
+    kakaoPlaceUrl: null,
     description: '',
     isPublic: true,
     infoVerifiedAt: null,
@@ -752,6 +757,11 @@ describe('계약: 관리자', () => {
       venueType: 'board_game_cafe' as const,
       websiteUrl: 'https://example.com/site',
       bookingUrl: null,
+      phone: null as string | null,
+      latitude: null as number | null,
+      longitude: null as number | null,
+      naverPlaceUrl: null as string | null,
+      kakaoPlaceUrl: null as string | null,
       description: '소개',
       isPublic: false,
       infoVerifiedAt: kstDateTimeToIso(toKstDateKey(new Date()), '00:00'),
@@ -769,6 +779,41 @@ describe('계약: 관리자', () => {
 
     await expectCode(adapter.adminSaveVenue(id, { ...base, websiteUrl: 'http://example.com' }), 'VALIDATION_FAILED', 'website_url');
     await expectCode(adapter.adminSaveVenue(null, { ...base, name: '   ' }), 'VALIDATION_FAILED', 'name');
+
+    // 마이그레이션 11: 전화·좌표·지도 장소 링크 — 행 그대로 저장되고 get_venue 응답 검증을 통과, 제약 위반은 detail로
+    const mockAdmin = createMockAdapter({ delayMs: 0, persist: false, sessionUserId: DEV_ACCOUNT_IDS.admin });
+    await adapter.adminSaveVenue(id, {
+      ...base,
+      name: '바뀐 공간',
+      isPublic: true,
+      phone: '042-000-0000',
+      latitude: 36.3504,
+      longitude: 127.3845,
+      naverPlaceUrl: 'https://map.naver.com/p/entry/place/hanpan-contract',
+      kakaoPlaceUrl: 'https://place.map.kakao.com/hanpan-contract',
+    });
+    expect(await adapter.getVenue(id)).toMatchObject({
+      phone: '042-000-0000',
+      latitude: 36.3504,
+      longitude: 127.3845,
+      naverPlaceUrl: 'https://map.naver.com/p/entry/place/hanpan-contract',
+      kakaoPlaceUrl: 'https://place.map.kakao.com/hanpan-contract',
+    });
+    expect((await adapter.listVenues({})).find((venue) => venue.id === id)).toMatchObject({ phone: '042-000-0000', latitude: 36.3504 });
+    for (const [patch, detail] of [
+      [{ phone: '1588-0000' }, 'phone'],
+      [{ latitude: 36.35, longitude: null }, 'coordinates'],
+      [{ latitude: 40, longitude: 127.38 }, 'latitude'],
+      [{ latitude: 36.35, longitude: 140 }, 'longitude'],
+      [{ naverPlaceUrl: 'https://map.naver.com.evil.example/1' }, 'naver_place_url'],
+      [{ kakaoPlaceUrl: 'https://map.naver.com/1' }, 'kakao_place_url'],
+    ] as const) {
+      await expectCode(adapter.adminSaveVenue(id, { ...base, isPublic: true, ...patch }), 'VALIDATION_FAILED', detail);
+      // mock도 같은 detail(규칙 정답은 DB — 폼이 같은 칸에 오류를 붙인다)
+      await expectCode(mockAdmin.adminSaveVenue('seed-venue-01', { ...base, isPublic: true, ...patch }), 'VALIDATION_FAILED', detail);
+    }
+    // 위반한 저장은 반영되지 않았다
+    expect(await adapter.getVenue(id)).toMatchObject({ phone: '042-000-0000', naverPlaceUrl: 'https://map.naver.com/p/entry/place/hanpan-contract' });
     await expectCode(adapter.adminSetVenuePublic('00000000-0000-4000-8000-000000000000', true), 'NOT_FOUND');
 
     const categories = await adapter.adminListCategories();
@@ -786,6 +831,7 @@ describe('계약: 관리자', () => {
     );
     expect(actions.map((row) => row.action)).toEqual([
       'admin.venue_create',
+      'admin.venue_update',
       'admin.venue_update',
       'admin.venue_update',
       'admin.category_update',

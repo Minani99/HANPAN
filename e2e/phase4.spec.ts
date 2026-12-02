@@ -40,6 +40,36 @@ test.describe('공간', () => {
     await expect(page.getByTestId('venue-website')).toContainText('공식 홈페이지(외부)');
     await expect(page.getByTestId('venue-booking')).toContainText('예약 페이지(외부)');
     await expect(page.getByTestId('meeting-row').first()).toBeVisible();
+
+    // 대표 전화(tel: 숫자만)·외부 지도 링크(마이그레이션 11). E2E는 카카오맵 키 없이 → 지도 영역 없음
+    await expect(page.getByTestId('venue-phone')).toHaveAttribute('href', 'tel:0420000000');
+    await expect(page.getByTestId('venue-naver-map')).toHaveAttribute('href', /^https:\/\/map\.naver\.com\//);
+    await expect(page.getByTestId('venue-kakao-map')).toHaveAttribute('href', /^https:\/\/map\.kakao\.com\/link\/to\/.+,36\.3518,127\.3786$/);
+    for (const testId of ['venue-naver-map', 'venue-kakao-map']) {
+      await expect(page.getByTestId(testId)).toHaveAttribute('target', '_blank');
+      await expect(page.getByTestId(testId)).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+    await expect(page.getByTestId('venue-map')).toHaveCount(0);
+  });
+
+  test('320px 공간 상세: 전화·홈페이지·예약·네이버·카카오 링크가 줄바꿈되고 화면 밖으로 넘치지 않는다', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const id of ['seed-venue-01', 'seed-venue-07']) {
+      await page.goto(`/venues/${id}`);
+      await waitForPage(page);
+      const links = page.getByTestId('venue-links').getByRole('link');
+      expect(await links.count()).toBeGreaterThanOrEqual(3);
+      const tops = new Set<number>();
+      for (const link of await links.all()) {
+        const rect = await box(link);
+        expect(rect.x, `${id}: 링크 왼쪽`).toBeGreaterThanOrEqual(0);
+        expect(rect.x + rect.width, `${id}: 링크 오른쪽`).toBeLessThanOrEqual(320);
+        tops.add(Math.round(rect.y));
+      }
+      expect(tops.size, `${id}: 여러 줄로 나뉨`).toBeGreaterThan(1);
+      await expect(page.getByTestId('venue-phone')).toBeVisible();
+      await expectNoHorizontalOverflow(page, `/venues/${id} links @320`);
+    }
   });
 
   test('모임 상세: 장소명이 공간 상세 링크, 예약 링크(외부)', async ({ page }) => {
@@ -47,6 +77,8 @@ test.describe('공간', () => {
     await waitForPage(page);
     await expect(page.getByTestId('meeting-venue-link')).toHaveAttribute('href', '/venues/seed-venue-01');
     await expect(page.getByTestId('meeting-venue-booking')).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(page.getByTestId('meeting-venue-naver-map')).toHaveAttribute('target', '_blank');
+    await expect(page.getByTestId('meeting-venue-kakao-map')).toHaveAttribute('rel', 'noopener noreferrer');
     await page.getByTestId('meeting-venue-link').click();
     await expect(page).toHaveURL(/\/venues\/seed-venue-01$/);
   });
@@ -190,7 +222,7 @@ test('320px 공간 찾기: 필터 줄 라벨(권역·유형)이 보이고 칩 �
 });
 
 test.describe('새 화면 가로 오버플로', () => {
-  const PUBLIC_PATHS = ['/venues', '/venues/seed-venue-07', '/policies/terms', '/policies/privacy', '/policies/operations'];
+  const PUBLIC_PATHS = ['/venues', '/venues/seed-venue-01', '/venues/seed-venue-07', '/policies/terms', '/policies/privacy', '/policies/operations'];
 
   for (const viewport of VIEWPORTS) {
     test(`${viewport.width}px: 공간·정책·관리자 화면`, async ({ page }) => {

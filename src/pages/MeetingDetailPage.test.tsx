@@ -284,6 +284,31 @@ describe('MeetingDetailPage 신청·취소', () => {
     renderDetail('seed-meeting-02');
     expect(await screen.findByTestId('meeting-venue')).toHaveTextContent('보드게임 카페 B');
     expect(screen.queryByTestId('meeting-venue-booking')).not.toBeInTheDocument();
+    // 공간 B: 네이버 링크만(좌표·카카오 링크 없음) → 카카오 버튼 없음. 전화는 공간 상세에서만
+    expect(screen.getByTestId('meeting-venue-naver-map')).toHaveAttribute('href', 'https://naver.me/hanpanExampleB');
+    expect(screen.queryByTestId('meeting-venue-kakao-map')).not.toBeInTheDocument();
+    expect(screen.getByTestId('meeting-venue')).not.toHaveTextContent('010-0000-0000');
+  });
+
+  it('공간: 예약·지도 링크가 하나도 없으면 링크 줄 자체를 만들지 않는다(빈 줄 여백 없음)', async () => {
+    renderDetail('seed-meeting-06');
+    expect(await screen.findByTestId('meeting-venue')).toHaveTextContent('보드게임 카페 F');
+    expect(screen.queryByTestId('meeting-venue-links')).not.toBeInTheDocument();
+  });
+
+  it('공간: 외부 지도 링크(네이버·카카오 길찾기)를 예약 링크와 같은 줄에 작게(새 창·noopener noreferrer)', async () => {
+    renderDetail('seed-meeting-01');
+    const row = await screen.findByTestId('meeting-venue-links');
+    const naver = within(row).getByTestId('meeting-venue-naver-map');
+    const kakao = within(row).getByTestId('meeting-venue-kakao-map');
+    expect(within(row).getByTestId('meeting-venue-booking')).toBeInTheDocument();
+    expect(naver).toHaveTextContent('네이버 지도에서 보기(외부)');
+    expect(kakao).toHaveTextContent('카카오맵 길찾기(외부)');
+    expect(kakao.getAttribute('href')).toMatch(/^https:\/\/map\.kakao\.com\/link\/to\//);
+    for (const link of [naver, kakao]) {
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
   });
 });
 

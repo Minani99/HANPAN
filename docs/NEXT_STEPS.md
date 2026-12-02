@@ -1,6 +1,6 @@
 # 다음 할 일 — 출시 체크리스트
 
-상태: 모임 후기·평점 코드 반영 (2026-11-30 — 다음 순서 1번에 마이그레이션 10 적용 → push 추가). 이전: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트 배포(운영 출시 아님), CI 첫 실행 성공, 다음 순서 갱신, 결정 #14 자동 배포·CI 연결 방식 추가). 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 개발 프로젝트·마이그레이션·Auth URL·Google OAuth·최초 관리자 지정·로컬 첫 연결(1차) 완료, 다음 순서 정리, 결정 #1에 Google 로그인 화면 표시 이름 연결). 출시 전 마무리 반영(2026-11-25 — 공개 Git 저장소 준비 완료, CI 워크플로 준비, 결정 항목 #11~#13 추가). Phase 5: 코드·문서 준비 완료, 실제 배포는 사용자 결정·외부 설정·승인 후. 관리자 권한의 계정 상태 문제는 마이그레이션 9로 결정·해결되어 결정 목록에서 뺐다
+상태: 공간 연락처·지도 코드 반영 (2026-12-02 — 다음 순서 0에 마이그레이션 11 적용 → push, 카카오맵 키 발급, 카페 정보 입력 추가). 이전: 모임 후기·평점 코드 반영 (2026-11-30 — 다음 순서 1번에 마이그레이션 10 적용 → push 추가). 이전: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트 배포(운영 출시 아님), CI 첫 실행 성공, 다음 순서 갱신, 결정 #14 자동 배포·CI 연결 방식 추가). 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 개발 프로젝트·마이그레이션·Auth URL·Google OAuth·최초 관리자 지정·로컬 첫 연결(1차) 완료, 다음 순서 정리, 결정 #1에 Google 로그인 화면 표시 이름 연결). 출시 전 마무리 반영(2026-11-25 — 공개 Git 저장소 준비 완료, CI 워크플로 준비, 결정 항목 #11~#13 추가). Phase 5: 코드·문서 준비 완료, 실제 배포는 사용자 결정·외부 설정·승인 후. 관리자 권한의 계정 상태 문제는 마이그레이션 9로 결정·해결되어 결정 목록에서 뺐다
 
 관련 문서: [ROADMAP](./ROADMAP.md) · [DEPLOYMENT](./DEPLOYMENT.md) · [OPERATIONS](./OPERATIONS.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md)
 
@@ -62,7 +62,13 @@
 
 **다음 순서**
 
-0. **후기·평점 반영**(2026-11-30 코드, 커밋 전): **개발 프로젝트에 새 마이그레이션 적용 → 그다음 push(자동 배포)** 순서를 지킨다 — 코드가 먼저 배포되면 게임 페이지·관리자 후기/게임 탭이 오류가 난다. 절차·확인 SQL은 [DEPLOYMENT §3.2.1](./DEPLOYMENT.md#321-새-마이그레이션-적용--push자동-배포-순서-마이그레이션-10-2026-11-30).
+0. **공간 연락처·지도 반영**(2026-12-02 코드, 커밋 전): 개발 프로젝트에는 마이그레이션 10까지 적용돼 있다(운영자 전달). **마이그레이션 11 적용 → 그다음 push** 순서를 지킨다(코드가 먼저 나가면 관리자 공간 저장이 실패한다). 절차·확인 SQL은 [DEPLOYMENT §3.2.2](./DEPLOYMENT.md#322-마이그레이션-11-적용--push-순서-공간-연락처지도-2026-12-02).
+   1. `npm run db:bundle -- --after 20261130000100` → `supabase/.bundle/migrations-after-20261130000100.sql`(파일 1개: `20261202000100_venue_contact_map.sql`, begin/commit)
+   2. 개발 프로젝트 SQL Editor에서 실행 → 확인 SQL 전부 기대값인지
+   3. 커밋 → main push → Pages 자동 배포 확인
+   4. **카카오맵 키 발급(선택)**: Kakao Developers 앱 → **JavaScript 키** → 플랫폼 Web 사이트 도메인(`http://localhost:5173`, `http://localhost:4173`, 공유 사이트 주소) → `.env.local`·Pages 환경 변수 `VITE_KAKAO_MAP_JS_KEY` → 재배포 → [DEPLOYMENT §5.1](./DEPLOYMENT.md#51-카카오맵지도-설정-선택-2026-12-02) 실제 키 체크리스트(지도·타일 호스트·CSP 위반·주소 검색). REST API 키·Admin 키는 넣지 않는다. 키 없이도 외부 지도 링크는 동작한다.
+   5. **카페 정보 입력**: 관리자 공간 탭에서 실제 공간을 [OPERATIONS §4](./OPERATIONS.md#4-공간-정보-등록-기준) 기준으로 한 곳씩 — 공식 채널·네이버 지도·카카오맵에서 직접 확인한 이름·주소·대표 전화(0507 가상번호 주의)·좌표·장소 링크, 정보 확인일. 사진·리뷰·별점·영업시간은 옮기지 않는다. 업주 수정·삭제 요청 창구(운영 이메일, 결정 #2)가 정해지면 운영정책의 "확정 전"을 고친다.
+0-1. **후기·평점 반영**(2026-11-30 코드 — 운영자 전달로는 개발 프로젝트에 마이그레이션 10 적용 완료, 아래 4는 남음): **개발 프로젝트에 새 마이그레이션 적용 → 그다음 push(자동 배포)** 순서를 지킨다 — 코드가 먼저 배포되면 게임 페이지·관리자 후기/게임 탭이 오류가 난다. 절차·확인 SQL은 [DEPLOYMENT §3.2.1](./DEPLOYMENT.md#321-새-마이그레이션-적용--push자동-배포-순서-마이그레이션-10-2026-11-30).
    1. `npm run db:bundle -- --after 20261124000900` → `supabase/.bundle/migrations-after-20261124000900.sql`(파일 1개: `20261130000100_meeting_reviews.sql`, begin/commit으로 감쌈)
    2. 개발 프로젝트 SQL Editor에서 실행 → 확인 SQL 전부 기대값인지
    3. 커밋 → main push → Pages 자동 배포 확인
@@ -95,7 +101,8 @@
 
 ## 5. 개발 쪽 남은 일 (실제 연결 후)
 
-0. 후기·평점(마이그레이션 10) 실서버 확인: publishable 키로 `meeting_reviews` 직접 조회 거부, 공개 RPC 응답에 작성자 id 없음, `games` 직접 insert/update(관리자)의 응답·제약 오류 메시지(`games_name_lower_key` → 이름 중복 문구, `games_players_order` 등)가 어댑터 매핑과 맞는지, `REVIEW_NOT_ELIGIBLE` 오류의 `details`가 detail로 오는지.
+0. 공간 연락처·지도(마이그레이션 11) 실서버 확인: 관리자 공간 저장(`table().insert/update`)에 새 컬럼이 들어가는지, 제약 위반 메시지의 제약 이름(`venues_phone_format` 등)이 어댑터 매핑대로 칸 오류가 되는지, 공개 RPC 응답의 새 키. 카카오맵 키가 생기면 DEPLOYMENT §5.1 체크리스트(특히 기본 지도 타일 호스트가 `map0~3.daumcdn.net`인지 — 다르면 `scripts/lib/security-headers.mjs`의 `KAKAO_MAP_IMG_SOURCES`와 SECURITY §7.1을 고친다).
+0-1. 후기·평점(마이그레이션 10) 실서버 확인: publishable 키로 `meeting_reviews` 직접 조회 거부, 공개 RPC 응답에 작성자 id 없음, `games` 직접 insert/update(관리자)의 응답·제약 오류 메시지(`games_name_lower_key` → 이름 중복 문구, `games_players_order` 등)가 어댑터 매핑과 맞는지, `REVIEW_NOT_ELIGIBLE` 오류의 `details`가 detail로 오는지.
 1. 실제 Supabase에서 PostgREST 오류 응답·`table().insert/update` 응답(`Prefer: return=representation`)·제약 오류 메시지 형식 확인 → 다르면 `src/data/supabase/errors.ts`·어댑터 수정(`BLOCKED:` — 개발 프로젝트는 준비됨, 위 2절 다음 순서 1에서 확인). 인자 직렬화와 응답 모양은 화면에서 부른 RPC(목록·상세·생성·내 모임·최초 설정·관리자 조회 3종)에서 정상이었다(2026-11-26).
 2. 마이그레이션 6의 `drop function` 후 PostgREST 스키마 캐시 갱신: 새 프로젝트에 한 번에 적용하면 해당 없음(2026-11-26 개발 프로젝트). 기존 프로젝트에 추가 적용할 때는 `미확인:`. 관리자 테이블 감사 트리거 실행 역할 확인(`미확인:` — 공간 저장을 확인할 때 함께).
 3. 스크린리더(VoiceOver/NVDA)·실기기 Safari 점검(`미확인:` 장비).

@@ -97,14 +97,20 @@ describe('소스 보안 감사 (src, 테스트 제외)', () => {
 describe('공개 환경 변수(VITE_) 목록이 코드와 문서에서 같다', () => {
   const namesIn = (text: string) => new Set([...text.matchAll(/\bVITE_[A-Z0-9_]+\b/g)].map((match) => match[0]));
   const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
-  // 문서에 '넣으면 안 되는 예'로만 나오는 이름
-  const FORBIDDEN_EXAMPLES = new Set(['VITE_SUPABASE_SERVICE_ROLE_KEY']);
+  // 문서에 '넣으면 안 되는 예'로만 나오는 이름(빌드가 멈추는 이름 — keyGuard)
+  const FORBIDDEN_EXAMPLES = new Set(['VITE_SUPABASE_SERVICE_ROLE_KEY', 'VITE_KAKAO_REST_API_KEY', 'VITE_KAKAO_ADMIN_KEY']);
 
   const used = new Set(FILES.flatMap((file) => [...namesIn(file.code)]));
   const declared = namesIn(read('src/vite-env.d.ts'));
 
   it('코드가 쓰는 이름 = vite-env.d.ts 선언 = .env.example', () => {
-    expect([...used].sort()).toEqual(['VITE_AUTH_KAKAO_ENABLED', 'VITE_SITE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_SUPABASE_URL']);
+    expect([...used].sort()).toEqual([
+      'VITE_AUTH_KAKAO_ENABLED',
+      'VITE_KAKAO_MAP_JS_KEY',
+      'VITE_SITE_URL',
+      'VITE_SUPABASE_ANON_KEY',
+      'VITE_SUPABASE_URL',
+    ]);
     expect([...declared].sort()).toEqual([...used].sort());
     expect([...namesIn(read('.env.example'))].sort()).toEqual([...used].sort());
   });

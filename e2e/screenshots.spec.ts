@@ -17,6 +17,9 @@ import { VIEWPORTS } from './viewports';
  * - docs/screenshots/reviews/{review-dialog-390|game-390|game-1280|finished-detail-390|admin-games-1280|admin-reviews-1280}.png
  *   : 후기·평점(마이그레이션 10) — 후기 대화상자(예시사용자A, 끝난 모임), 게임 페이지(스토리형·스포일러 가림), 끝난 모임 상세(후기 CTA),
  *     관리자 게임·후기 탭
+ * - docs/screenshots/venues-map/{venue-detail-390|venue-detail-1280|admin-venue-form-1280}.png
+ *   : 공간 연락처·지도(마이그레이션 11) — 공간 상세(카카오맵 키 없음 → 전화·외부 지도 링크만, 지도 영역 없음), 관리자 공간 수정 폼.
+ *     지도가 보이는 화면은 실제 키가 있어야 해서 찍지 않는다(playwright.config.ts가 E2E 서버의 키를 비운다)
  * 고정 요소(하단 내비)가 실제 위치에 찍히도록 뷰포트 높이를 문서 높이에 맞춘 뒤 캡처한다.
  */
 
@@ -153,10 +156,44 @@ const PAGE_SHOTS: readonly PageShot[] = [
       await expect(page.getByTestId('admin-review').first()).toBeVisible();
     },
   },
+  {
+    name: 'venue-detail-390',
+    phase: 'venues-map',
+    width: 390,
+    path: '/venues/seed-venue-01',
+    prepare: async (page) => {
+      await expect(page.getByTestId('venue-kakao-map')).toBeVisible();
+      await expect(page.getByTestId('venue-map')).toHaveCount(0);
+    },
+  },
+  {
+    name: 'venue-detail-1280',
+    phase: 'venues-map',
+    width: 1280,
+    path: '/venues/seed-venue-01',
+    prepare: async (page) => {
+      await expect(page.getByTestId('venue-kakao-map')).toBeVisible();
+      await expect(page.getByTestId('venue-map')).toHaveCount(0);
+    },
+  },
+  {
+    name: 'admin-venue-form-1280',
+    phase: 'venues-map',
+    width: 1280,
+    as: '예시관리계정',
+    path: '/admin?tab=venues',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: '보드게임 카페 A 수정', exact: true }).click();
+      const editor = page.getByTestId('venue-editor');
+      await expect(editor.getByLabel('대표 전화 (선택)')).toHaveValue('042-000-0000');
+      await expect(editor.getByTestId('venue-geocode-manual')).toBeVisible();
+    },
+  },
 ];
 
 for (const shot of PAGE_SHOTS) {
-  test(`page ${shot.name}`, async ({ page }) => {
+  // 폴더가 다르면 같은 파일 이름을 쓸 수 있도록 테스트 이름에 폴더를 붙인다(예: phase4/venue-detail-390, venues-map/venue-detail-390)
+  test(`page ${shot.phase ?? 'phase1'}/${shot.name}`, async ({ page }) => {
     await page.setViewportSize({ width: shot.width, height: 900 });
     await resetMockData(page);
     if (shot.as) {

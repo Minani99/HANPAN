@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   FONT_CDN_SOURCE,
   HeadersConfigError,
+  KAKAO_MAP_CONNECT_SOURCES,
+  KAKAO_MAP_IMG_SOURCES,
+  KAKAO_MAP_SCRIPT_SOURCES,
   MAX_HEADERS_LINE_LENGTH,
   buildCsp,
   buildHeaderRules,
@@ -9,6 +12,7 @@ import {
   headersForPath,
   parseCsp,
   parseHeadersFile,
+  parseKakaoMapKey,
   parseSupabaseOrigin,
   pathMatches,
   renderHeadersFile,
@@ -165,6 +169,18 @@ describe('CSP와 _headers 생성', () => {
     expect(() => renderHeadersFile([{ path: '/*', headers: [['X-Long', 'a'.repeat(MAX_HEADERS_LINE_LENGTH)]] }])).toThrow(/2000/);
   });
 
+  it('_headers 파일: 카카오맵 키가 있는 빌드도 한 줄 2000자 안, 되읽으면 같은 규칙', () => {
+    const rules = buildHeaderRules({ supabaseOrigin: 'https://example-ref.supabase.co', kakaoMap: true });
+    const text = renderHeadersFile(rules);
+    expect(parseHeadersFile(text)).toEqual(rules);
+    for (const line of text.split('\n')) expect(line.length).toBeLessThanOrEqual(MAX_HEADERS_LINE_LENGTH);
+    expect(headersForPath(rules, '/venues/abc')['Content-Security-Policy']).toBe(
+      buildCsp('https://example-ref.supabase.co', { kakaoMap: true }),
+    );
+    // 기본값(kakaoMap 생략)은 키 없는 빌드와 같다
+    expect(buildHeaderRules({ supabaseOrigin: null })).toEqual(buildHeaderRules({ supabaseOrigin: null, kakaoMap: false }));
+  });
+
   it('경로 패턴: *는 아무 글자나(0개 이상), 나머지는 글자 그대로', () => {
     expect(pathMatches('/*', '/')).toBe(true);
     expect(pathMatches('/*', '/admin')).toBe(true);
@@ -178,5 +194,69 @@ describe('CSP와 _headers 생성', () => {
     expect(parseHeadersFile('# c\n\n/x\n  A: 1\n  B: a: b\n')).toEqual([{ path: '/x', headers: [['A', '1'], ['B', 'a: b']] }]);
     expect(() => parseHeadersFile('  A: 1\n')).toThrow();
     expect(() => parseHeadersFile('/x\n  broken\n')).toThrow();
+  });
+});
+
+describe('카카오맵 키가 있는 빌드의 CSP (VITE_KAKAO_MAP_JS_KEY — docs/SECURITY.md §7.1)', () => {
+  it('키가 없으면 기존 정책 그대로(옵션 생략·false 같음)', () => {
+    expect(buildCsp(null, { kakaoMap: false })).toBe(buildCsp(null));
+    expect(buildCsp('https://example-ref.supabase.co', {})).toBe(buildCsp('https://example-ref.supabase.co'));
+    const csp = parseCsp(buildCsp('https://example-ref.supabase.co'));
+    for (const values of Object.values(csp)) for (const value of values) expect(value).not.toMatch(/kakao|daumcdn/);
+  });
+
+  it('키가 있으면 script·img·connect에만 카카오 호스트를 더한다(나머지 지시어는 같다)', () => {
+    const withKakao = parseCsp(buildCsp('https://example-ref.supabase.co', { kakaoMap: true }));
+    const without = parseCsp(buildCsp('https://example-ref.supabase.co'));
+    expect(withKakao['script-src']).toEqual(["'self'", 'https://dapi.kakao.com', 'https://t1.daumcdn.net']);
+    expect(withKakao['img-src']).toEqual([
+      "'self'",
+      'https://t1.daumcdn.net',
+      'https://s1.daumcdn.net',
+      'https://map0.daumcdn.net',
+      'https://map1.daumcdn.net',
+      'https://map2.daumcdn.net',
+      'https://map3.daumcdn.net',
+    ]);
+    expect(withKakao['connect-src']).toEqual(["'self'", 'https://example-ref.supabase.co', 'https://dapi.kakao.com']);
+    expect(parseCsp(buildCsp(null, { kakaoMap: true }))['connect-src']).toEqual(["'self'", 'https://dapi.kakao.com']);
+    const others = (csp: Record<string, string[]>) => ({ ...csp, 'script-src': [], 'img-src': [], 'connect-src': [] });
+    expect(others(withKakao)).toEqual(others(without));
+    // 상수와 생성 결과가 같다
+    expect(withKakao['script-src']?.slice(1)).toEqual([...KAKAO_MAP_SCRIPT_SOURCES]);
+    expect(withKakao['img-src']?.slice(1)).toEqual([...KAKAO_MAP_IMG_SOURCES]);
+    expect(withKakao['connect-src']?.slice(2)).toEqual([...KAKAO_MAP_CONNECT_SOURCES]);
+  });
+
+  it('카카오 출처도 인라인·eval·와일드카드·스킴 전체·http를 허용하지 않는다(style-src는 그대로 self + 글꼴 경로)', () => {
+    const csp = parseCsp(buildCsp('https://example-ref.supabase.co', { kakaoMap: true }));
+    for (const values of Object.values(csp)) {
+      for (const value of values) {
+        expect(value).not.toMatch(/unsafe-|\*|^https:$|^http:|^data:$|^blob:$|^wss?:/);
+      }
+    }
+    expect(csp['style-src']).toEqual(["'self'", FONT_CDN_SOURCE]);
+    expect(csp['style-src-attr']).toBeUndefined();
+    expect(cspDirectives(null, { kakaoMap: true }).every(([, , reason]) => reason.length > 0)).toBe(true);
+  });
+
+  it('parseKakaoMapKey: 없음·공백 → false, 영문·숫자·_·- 128자 이하 → true, 그 밖은 빌드 실패(입력값은 메시지에 없음)', () => {
+    expect(parseKakaoMapKey(undefined)).toBe(false);
+    expect(parseKakaoMapKey(null)).toBe(false);
+    expect(parseKakaoMapKey('')).toBe(false);
+    expect(parseKakaoMapKey('   ')).toBe(false);
+    expect(parseKakaoMapKey('kakao-js-key-dummy')).toBe(true);
+    expect(parseKakaoMapKey(' 0123456789abcdef0123456789abcdef ')).toBe(true);
+    for (const bad of ['key with space', 'key;script-src *', 'key\nX-Injected: 1', 'a'.repeat(129), '한글키값']) {
+      let caught: unknown = null;
+      try {
+        parseKakaoMapKey(bad);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught, JSON.stringify(bad)).toBeInstanceOf(HeadersConfigError);
+      expect((caught as HeadersConfigError).reason).toBe('kakao_key_format');
+      expect((caught as Error).message).not.toContain(bad.trim());
+    }
   });
 });

@@ -8,6 +8,9 @@
  * 1) 공개(VITE_) 환경 변수 이름에 SERVICE_ROLE이 들어 있으면 거부 — 이름만 봐도 실수가 분명하다.
  * 2) 키가 JWT이고 payload의 role이 `service_role`이면 거부 — 기존 형식의 service_role 키.
  * 3) 키가 `sb_secret_`로 시작하면 거부 — 새 형식의 secret 키.
+ * 4) (카카오, 마이그레이션 11과 함께) 공개 환경 변수 이름에 KAKAO와 REST·ADMIN·SECRET이 함께 들어 있으면 빌드 거부 —
+ *    카카오 REST API 키·Admin 키·Client Secret은 서버 전용이다. 카카오 키는 값 형식(32자리 16진수)이 JavaScript 키와 같아
+ *    값으로는 구분할 수 없으므로 이름으로만 본다. 브라우저에 두는 카카오 키는 VITE_KAKAO_MAP_JS_KEY(JavaScript 키) 하나뿐이다.
  */
 
 export type UnsafeSupabaseConfigReason = 'service_role_env' | 'service_role_jwt' | 'secret_key';
@@ -61,6 +64,19 @@ export function checkPublicSupabaseConfig(input: {
   const keyReason = inspectSupabaseKey(input.anonKey);
   if (keyReason) return { ok: false, reason: keyReason, envNames: [] };
   return { ok: true };
+}
+
+const KAKAO_NAME = /KAKAO/i;
+const KAKAO_SERVER_KEY_NAME = /REST|ADMIN|SECRET/i;
+
+/** 이름에 KAKAO와 REST·ADMIN·SECRET이 함께 들어간 환경 변수(카카오 서버 전용 키로 보이는 이름) */
+export function findKakaoServerKeyEnvNames(names: Iterable<string>): string[] {
+  return [...names].filter((name) => KAKAO_NAME.test(name) && KAKAO_SERVER_KEY_NAME.test(name));
+}
+
+/** 카카오 서버 전용 키 이름 안내(키 값은 넣지 않는다) */
+export function describeKakaoServerKeyEnvNames(envNames: string[]): string {
+  return `[HANPAN] 공개 환경 변수에 카카오 REST API 키·Admin 키·Client Secret으로 보이는 이름이 있습니다(${envNames.join(', ')}). VITE_ 값은 브라우저 번들에 들어가므로 지우고, 노출됐다면 Kakao Developers에서 키를 재발급하세요. 지도에는 JavaScript 키만 씁니다.`;
 }
 
 /** 사람이 읽을 안내 문구(키 값은 넣지 않는다) */

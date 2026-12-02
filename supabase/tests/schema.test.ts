@@ -37,7 +37,7 @@ const PUBLIC_TABLES = [
 ];
 
 describe('마이그레이션 파일', () => {
-  it('YYYYMMDDHHMMSS_name.sql 10개가 정해진 순서로 있다', () => {
+  it('YYYYMMDDHHMMSS_name.sql 11개가 정해진 순서로 있다', () => {
     expect(migrationFiles().map((file) => basename(file))).toEqual([
       '20261124000100_schema.sql',
       '20261124000200_access_control.sql',
@@ -49,6 +49,7 @@ describe('마이그레이션 파일', () => {
       '20261124000800_nickname_rules_v2.sql',
       '20261124000900_admin_requires_active.sql',
       '20261130000100_meeting_reviews.sql',
+      '20261202000100_venue_contact_map.sql',
     ]);
   });
 

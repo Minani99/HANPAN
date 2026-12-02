@@ -259,6 +259,17 @@ export interface Venue {
   venueType: VenueType;
   websiteUrl: string | null;
   bookingUrl: string | null;
+  /**
+   * 마이그레이션 11 — 운영자가 확인한 사실 정보. 지도 서비스의 사진·리뷰·별점·영업시간은 담지 않는다.
+   * 대표 전화(숫자·하이픈, 숫자 9~12자리). 없으면 null
+   */
+  phone: string | null;
+  /** 위도·경도(WGS84). 둘 다 있거나 둘 다 null. 대한민국 범위(위도 33~39, 경도 124~132) */
+  latitude: number | null;
+  longitude: number | null;
+  /** 네이버 지도·카카오맵의 해당 장소 링크. 허용 접두사(src/lib/externalUrl.ts)로 시작하는 https 주소만 */
+  naverPlaceUrl: string | null;
+  kakaoPlaceUrl: string | null;
   description: string;
   /** 공개 화면에는 true인 공간만 나온다. false는 관리자 화면에서만 보인다 */
   isPublic: boolean;
@@ -281,6 +292,12 @@ export interface VenueInput {
   venueType: VenueType;
   websiteUrl: string | null;
   bookingUrl: string | null;
+  /** 마이그레이션 11: 대표 전화·좌표(둘 다 또는 둘 다 null)·지도 서비스 장소 링크 */
+  phone: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  naverPlaceUrl: string | null;
+  kakaoPlaceUrl: string | null;
   description: string;
   isPublic: boolean;
   /** ISO 8601(오프셋 포함). 없으면 null */

@@ -26,6 +26,8 @@ export default defineConfig({
   },
   webServer: {
     command: `npm run dev:e2e -- --host 127.0.0.1 --port ${PORT} --strictPort`,
+    // 로컬 .env.local에 카카오맵 키가 있어도 E2E·스크린샷은 지도 없이(SDK·외부 요청 없음, 결과가 환경에 따라 바뀌지 않게)
+    env: { VITE_KAKAO_MAP_JS_KEY: '' },
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

@@ -13,6 +13,11 @@ export interface PublicEnv {
   supabase: SupabasePublicConfig | null;
   kakaoAuthEnabled: boolean;
   siteUrl: string | null;
+  /**
+   * 카카오맵 JavaScript 키(공개용 — Kakao Developers에 등록한 사이트 도메인에서만 동작). 없거나 형식이 틀리면 null → 지도·좌표 찾기 없음.
+   * REST API 키·Admin 키는 넣지 않는다(이름에 KAKAO와 REST/ADMIN/SECRET이 함께 든 VITE_ 변수가 있으면 빌드가 멈춘다 — keyGuard).
+   */
+  kakaoMapJsKey: string | null;
 }
 
 type RawEnv = Partial<Record<keyof ImportMetaEnv, string | undefined>>;
@@ -29,6 +34,17 @@ function readHttpUrl(value: string | undefined): string | null {
   }
 }
 
+/**
+ * 카카오맵 JavaScript 키: 앞뒤 공백 제거 후 영문·숫자·`_`·`-`만, 128자 이하. 아니면 null.
+ * 빌드는 같은 규칙으로 CSP에 카카오 출처를 넣거나(키 있음) 빌드를 멈춘다(형식 오류) — scripts/lib/security-headers.mjs parseKakaoMapKey.
+ */
+export const KAKAO_MAP_JS_KEY_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+
+function readKakaoMapJsKey(value: string | undefined): string | null {
+  const trimmed = value?.trim() ?? '';
+  return KAKAO_MAP_JS_KEY_PATTERN.test(trimmed) ? trimmed : null;
+}
+
 export function parsePublicEnv(raw: RawEnv): PublicEnv {
   const supabaseUrl = readHttpUrl(raw.VITE_SUPABASE_URL);
   const anonKey = raw.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
@@ -36,6 +52,7 @@ export function parsePublicEnv(raw: RawEnv): PublicEnv {
     supabase: supabaseUrl && anonKey ? { url: supabaseUrl, anonKey } : null,
     kakaoAuthEnabled: raw.VITE_AUTH_KAKAO_ENABLED?.trim().toLowerCase() === 'true',
     siteUrl: readHttpUrl(raw.VITE_SITE_URL),
+    kakaoMapJsKey: readKakaoMapJsKey(raw.VITE_KAKAO_MAP_JS_KEY),
   };
 }
 
@@ -45,5 +62,6 @@ export function readPublicEnv(): PublicEnv {
     VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
     VITE_AUTH_KAKAO_ENABLED: import.meta.env.VITE_AUTH_KAKAO_ENABLED,
     VITE_SITE_URL: import.meta.env.VITE_SITE_URL,
+    VITE_KAKAO_MAP_JS_KEY: import.meta.env.VITE_KAKAO_MAP_JS_KEY,
   });
 }

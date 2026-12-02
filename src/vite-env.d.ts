@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_ANON_KEY?: string;
   readonly VITE_AUTH_KAKAO_ENABLED?: string;
   readonly VITE_SITE_URL?: string;
+  /** 카카오맵 JavaScript 키(공개용, 등록한 도메인에서만 동작). REST API 키·Admin 키 금지 */
+  readonly VITE_KAKAO_MAP_JS_KEY?: string;
 }
 
 interface ImportMeta {

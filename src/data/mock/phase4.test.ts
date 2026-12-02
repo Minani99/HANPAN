@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { normalizeVenuePhone, venueCoordinates } from '../../domain/venues';
+import { safeKakaoPlaceUrl, safeNaverPlaceUrl } from '../../lib/externalUrl';
 import type { MeetingInput, VenueInput } from '../types';
 import { createMockAdapter } from './adapter';
 import { createSeedDb, createSeedMeetings, DEV_ACCOUNT_IDS, SEED_VENUES } from './seed';
@@ -16,6 +18,11 @@ const VENUE_INPUT: VenueInput = {
   venueType: 'other',
   websiteUrl: null,
   bookingUrl: null,
+  phone: null,
+  latitude: null,
+  longitude: null,
+  naverPlaceUrl: null,
+  kakaoPlaceUrl: null,
   description: '',
   isPublic: false,
   infoVerifiedAt: null,
@@ -40,6 +47,43 @@ describe('mock seed: 공간', () => {
     }
     expect(SEED_VENUES.some((venue) => !venue.isPublic)).toBe(true);
     expect(SEED_VENUES.some((venue) => venue.verifiedDaysAgo === null)).toBe(true);
+  });
+
+  it('대표 전화·좌표·지도 링크(마이그레이션 11)는 명백한 가짜 값만, 형식은 DB 규칙과 같다', () => {
+    const venues = createSeedDb(NOW).venues;
+    for (const venue of venues) {
+      if (venue.phone !== null) {
+        expect(normalizeVenuePhone(venue.phone), venue.id).toBe(venue.phone);
+        // 국번 자리가 0으로 시작하는(배정되지 않는) 번호만
+        expect(venue.phone, venue.id).toMatch(/^0\d{1,3}-0{3,4}-0{4}$/);
+      }
+      expect(venue.latitude === null, venue.id).toBe(venue.longitude === null);
+      if (venue.latitude !== null) {
+        const coordinates = venueCoordinates(venue);
+        expect(coordinates, venue.id).not.toBeNull();
+        // 대전 시내 대략값
+        expect(coordinates!.latitude).toBeGreaterThan(36.2);
+        expect(coordinates!.latitude).toBeLessThan(36.5);
+        expect(coordinates!.longitude).toBeGreaterThan(127.2);
+        expect(coordinates!.longitude).toBeLessThan(127.6);
+      }
+      for (const [url, safe] of [
+        [venue.naverPlaceUrl, safeNaverPlaceUrl],
+        [venue.kakaoPlaceUrl, safeKakaoPlaceUrl],
+      ] as const) {
+        if (url === null) continue;
+        expect(safe(url), venue.id).toBe(url);
+        expect(url.toLowerCase(), venue.id).toContain('hanpan');
+        expect(url, venue.id).not.toContain('example.com');
+      }
+    }
+    // 화면 확인용 조합: 전부 있음(01·07), 전화+네이버(02), 좌표만(05), 카카오 링크만(09), 없음(03)
+    const byId = (id: string) => venues.find((venue) => venue.id === id)!;
+    expect(byId('seed-venue-01')).toMatchObject({ phone: '042-000-0000', naverPlaceUrl: expect.any(String), kakaoPlaceUrl: expect.any(String) });
+    expect(venueCoordinates(byId('seed-venue-05'))).not.toBeNull();
+    expect(byId('seed-venue-05')).toMatchObject({ naverPlaceUrl: null, kakaoPlaceUrl: null });
+    expect(byId('seed-venue-09')).toMatchObject({ latitude: null, kakaoPlaceUrl: expect.any(String) });
+    expect(byId('seed-venue-03')).toMatchObject({ phone: null, latitude: null, naverPlaceUrl: null, kakaoPlaceUrl: null });
   });
 });
 
@@ -287,5 +331,45 @@ describe('mock: 관리자 — 관리자 dev 계정만, 나머지는 NOT_ADMIN', 
 
     await admin.adminSetCategoryActive('mahjong_etc', false);
     expect((await admin.adminListCategories()).find((c) => c.id === 'mahjong_etc')?.isActive).toBe(false);
+  });
+
+  it('대표 전화·좌표·지도 링크: DB check 제약과 같은 규칙(공백 정리·빈 값 null·형식 오류 detail)', async () => {
+    const admin = adapterAs(DEV_ACCOUNT_IDS.admin);
+    const id = await admin.adminSaveVenue(null, {
+      ...VENUE_INPUT,
+      phone: '  042-000-0000 ',
+      latitude: 36.3504,
+      longitude: 127.3845,
+      naverPlaceUrl: ' https://naver.me/hanpanExample ',
+      kakaoPlaceUrl: '   ',
+      isPublic: true,
+    });
+    expect(await admin.getVenue(id)).toMatchObject({
+      phone: '042-000-0000',
+      latitude: 36.3504,
+      longitude: 127.3845,
+      naverPlaceUrl: 'https://naver.me/hanpanExample',
+      kakaoPlaceUrl: null,
+    });
+    const cases: Array<[Partial<VenueInput>, string]> = [
+      [{ phone: '042 000 0000' }, 'phone'],
+      [{ phone: '1588-0000' }, 'phone'],
+      [{ phone: '042--000-0000' }, 'phone'],
+      [{ latitude: 36.35, longitude: null }, 'coordinates'],
+      [{ latitude: null, longitude: 127.38 }, 'coordinates'],
+      [{ latitude: 40, longitude: 127.38 }, 'latitude'],
+      [{ latitude: 36.35, longitude: 123.9 }, 'longitude'],
+      [{ latitude: Number.NaN, longitude: 127.38 }, 'latitude'],
+      [{ naverPlaceUrl: 'https://map.naver.com.evil.example/x' }, 'naver_place_url'],
+      [{ naverPlaceUrl: 'http://map.naver.com/x' }, 'naver_place_url'],
+      [{ kakaoPlaceUrl: 'https://map.naver.com/x' }, 'kakao_place_url'],
+      [{ kakaoPlaceUrl: 'https://user@place.map.kakao.com/1' }, 'kakao_place_url'],
+    ];
+    for (const [patch, detail] of cases) {
+      await expect(admin.adminSaveVenue(id, { ...VENUE_INPUT, ...patch }), JSON.stringify(patch)).rejects.toMatchObject({
+        code: 'VALIDATION_FAILED',
+        detail,
+      });
+    }
   });
 });

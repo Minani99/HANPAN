@@ -1,6 +1,6 @@
 # 배포·설정 가이드 (Supabase + Cloudflare Pages)
 
-상태: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·Kakao·운영 배포는 `BLOCKED:`
+상태: 공간 연락처·지도 추가 (2026-12-02 — 마이그레이션 11 적용 → push 순서와 확인 SQL §3.2.2, 카카오맵 JavaScript 키 설정 순서·실제 키 확인 체크리스트 §5.1, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §2·§7). 이전: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·Kakao·운영 배포는 `BLOCKED:`
 
 > **현재 상태(2026-11-26):** **개발용** Supabase 프로젝트와 Google OAuth 클라이언트(게시 상태 "테스트 중")를 만들고, 로컬 개발 서버(`.env.local`)에서 로그인 왕복과 핵심 흐름 일부를 확인했다(§6.1). 같은 날 **개발용 Supabase에 연결된 공유·체험용 사이트**를 Cloudflare Pages에 배포했다(§7·§8). **운영 출시가 아니다**(§8.1). 두 번째 계정이 필요한 흐름·동시 신청 경쟁·Kakao는 아직 확인하지 않았다. **운영** Supabase 프로젝트, Kakao 앱, 운영 도메인은 아직 없다(`BLOCKED:`).
 > 아래 외부 콘솔 단계는 모두 **사용자가 직접** 수행한다. 실제 운영 배포는 사용자 승인 후에만 한다.
@@ -27,7 +27,7 @@
 |---|---|
 | Supabase 계정·프로젝트(운영용 1, 개발·프리뷰용 1 권장) | **개발용 1개 생성**(2026-11-26, 무료 플랜, 리전 Northeast Asia (Seoul) `ap-northeast-2`). 운영용은 `BLOCKED:` 미생성. `미확인:` 무료 플랜 프로젝트 수·비활성 일시중지 정책 |
 | Google Cloud 프로젝트(OAuth 클라이언트) | **개발용 생성**(2026-11-26, 게시 상태 "테스트 중" — §4). 운영용은 `BLOCKED:`(앱 이름·지원 이메일 미정 — [NEXT_STEPS #1·#2](./NEXT_STEPS.md#1-사용자-결정-필요)) |
-| Kakao Developers 앱(선택) | `BLOCKED:` 미설정(개발 프로젝트의 Kakao provider는 꺼져 있음 — §3.3) |
+| Kakao Developers 앱(선택) | `BLOCKED:` 미설정(개발 프로젝트의 Kakao provider는 꺼져 있음 — §3.3). 카카오맵(공간 상세 지도·관리자 좌표 찾기)도 같은 앱의 JavaScript 키를 쓴다(§5.1) — 키 미발급 |
 | Git 원격 저장소(Cloudflare Pages Git 연동 시) | 준비됨: 공개 GitHub 저장소 `Minani99/HANPAN`, 프로덕션 브랜치 `main`. CI 워크플로(`.github/workflows/ci.yml`) 첫 실행 성공(2026-11-26, 커밋 `461fb9d` main push, 약 8분 — README "CI"). Cloudflare Pages가 이 저장소에 연동됨(§7) |
 | Cloudflare 계정 | **준비됨**(2026-11-26). Pages 프로젝트 `hanpan`(Git 연동 — §7) |
 | 운영 도메인 | `BLOCKED:` 브랜드·도메인 미정. 그 전에는 `<프로젝트>.pages.dev` 사용(2026-11-26 공유용 사이트가 이 주소 — §7) |
@@ -41,12 +41,15 @@
 | `VITE_SUPABASE_ANON_KEY` | 운영 필수 | 공개(번들에 들어감 — RLS가 보호 경계) | 운영 프로젝트의 publishable 키(`sb_publishable_…` — §3.1. 레거시 anon 키도 받지만 은퇴 예정) | 개발용 프로젝트의 publishable 키 |
 | `VITE_AUTH_KAKAO_ENABLED` | 선택(기본 꺼짐) | 공개 | Kakao provider 설정을 끝낸 운영 프로젝트면 `true` | 개발용 프로젝트 설정에 맞춤 |
 | `VITE_SITE_URL` | 선택 | 공개 | 운영 주소(모임 공유 링크용. OAuth와 무관) | 비움(현재 주소 사용) 또는 프리뷰 주소 |
+| `VITE_KAKAO_MAP_JS_KEY` | 선택(비우면 지도 없음 — 주소·외부 지도 링크만) | 공개(번들에 들어감 — 등록한 사이트 도메인에서만 동작, CSP에 카카오 출처가 추가됨) | Kakao Developers 앱의 **JavaScript 키**(§5.1). REST API 키·Admin 키는 절대 넣지 않는다 | 같은 키(미리 보기 주소를 플랫폼 Web 사이트 도메인에 등록해야 지도가 뜬다) 또는 비움 |
 | `NODE_VERSION` | 선택 | 비밀 아님 | 보통 비움(`.nvmrc`의 `24.18.0`을 씀). `.nvmrc`를 못 읽는 빌드 이미지면 `24.18.0` | 같음 |
 
 - **프리뷰 배포에는 개발용 Supabase 프로젝트를 쓴다.** 프리뷰에서 운영 DB에 테스트 모임·신고가 쌓이거나 운영 사용자 데이터가 노출되지 않게 한다. 프리뷰 env를 비우면 앱은 빈 상태(`unconfigured`)로 뜨고 로그인할 수 없다.
 - **2026-11-26 현재 Pages 환경 변수**(개발용 공유 사이트 — §7): 개발 프로젝트 값 3개(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`(publishable), `VITE_AUTH_KAKAO_ENABLED=false`)를 넣었고, 생성 화면 설명에 따르면 프로덕션·미리 보기 환경 모두에 적용된다. 그래서 지금은 위 표의 운영(Production) 열과 달리 **main 배포도 개발 프로젝트**를 쓴다. 운영 출시 때 Production 값을 운영 프로젝트로 바꾼다(§11).
 - **Pages 빌드는 항상 운영 모드(`vite build`, mode=production)다.** mock(개발용 예시 데이터)은 `npm run dev`·`--mode e2e`에서만 동적 import 되므로 Pages 빌드에는 들어갈 수 없다(`npm run check:seed`가 seed 흔적을 찾으면 실패). 프리뷰에서 예시 데이터를 보여 주는 방법은 없다.
 - service role/secret 키, DB 비밀번호, OAuth client secret은 **어떤 환경 변수에도 넣지 않는다.** 넣으면 키 가드가 빌드를 멈춘다(이름에 `SERVICE_ROLE`이 들어간 `VITE_` 변수, service_role JWT, `sb_secret_` 키 — `npm run check:builds`로 확인).
+- 카카오 REST API 키·Admin 키·Client Secret도 `VITE_` 변수에 넣지 않는다. 이름에 `KAKAO`와 `REST`·`ADMIN`·`SECRET`이 함께 든 `VITE_` 변수(예: `VITE_KAKAO_REST_API_KEY`)가 있으면 빌드가 멈춘다. 다만 키 값의 모양은 JavaScript 키와 같아서, REST 키를 `VITE_KAKAO_MAP_JS_KEY`에 넣는 실수는 가드가 막지 못한다 — §5.1 2단계에서 **JavaScript 키**인지 꼭 확인한다.
+- `VITE_KAKAO_MAP_JS_KEY` 형식(영문·숫자·`_`·`-`, 128자 이하)이 틀리면 `npm run build`가 실패한다(보안 헤더 생성 단계). 값이 있으면 CSP에 카카오 출처가 더해진다([SECURITY §7.1](./SECURITY.md#71-카카오맵-sdk와-csp-2026-12-02)).
 - `VITE_SUPABASE_URL`이 https가 아니거나 경로·이상한 문자가 있으면 `npm run build`가 실패한다(보안 헤더 생성 단계 — [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp)).
 - `VITE_` 값은 빌드할 때 번들과 `_headers`에 들어간다. 값을 바꾸면 **재배포**해야 한다.
 - Pages 환경 변수에 `NODE_ENV=production`을 넣지 않는다. npm이 devDependencies(TypeScript·Vite 등 빌드 도구)를 설치하지 않아 빌드가 실패한다.
@@ -163,6 +166,36 @@ select count(*) from public.meeting_reviews;                                    
 ```
 추가 확인(publishable 키로 직접 — 브라우저 개발자 도구나 curl, 키·주소를 문서에 적지 않는다): `GET /rest/v1/meeting_reviews?select=id`가 권한 오류(401/403, 42501)인지, `POST /rest/v1/rpc/list_game_reviews` 응답 원소에 `authorNickname`만 있고 사용자 id가 없는지.
 
+### 3.2.2 마이그레이션 11 적용 → push 순서 (공간 연락처·지도, 2026-12-02)
+
+2026-12-02 기준 개발 프로젝트에는 마이그레이션 10까지 적용돼 있다(운영자 전달). 새 코드는 공간 응답에 새 키가 없어도 화면이 깨지지 않게 했지만(없으면 null — 전화·지도 링크가 안 보일 뿐), **관리자 공간 저장은 새 컬럼을 보내므로 DB를 먼저** 올린다. 코드가 먼저 배포되면 관리자 공간 등록·수정이 실패한다(PostgREST가 모르는 컬럼 오류).
+
+1. 로컬에서 `npm run verify` 통과 확인(커밋 전).
+2. `npm run db:bundle -- --after 20261130000100` → `supabase/.bundle/migrations-after-20261130000100.sql`에 `20261202000100_venue_contact_map.sql` **한 파일만** 들어 있는지 맨 위 주석으로 확인(또는 `supabase/migrations/20261202000100_venue_contact_map.sql`을 그대로 붙여 넣어도 된다 — 이때는 begin/commit 없이 실행).
+3. **개발 프로젝트** SQL Editor에서 실행 → 아래 확인 SQL. 실패하면 begin/commit 덕분에 아무것도 바뀌지 않는다 — 오류를 기록하고 멈춘다. 기존 공간 행은 새 컬럼이 모두 null이라 제약에 걸리지 않는다.
+4. 필요하면 `notify pgrst, 'reload schema';`(§3.2.1 4단계와 같은 이유 — 관리자 공간 저장이 "column … not found"로 실패할 때).
+5. 적용 기록(파일명·날짜)을 남긴다.
+6. 커밋·main push → Pages 자동 배포 → 공유용 사이트에서: 관리자 공간 탭에서 공간 하나에 대표 전화·좌표·네이버/카카오 링크를 넣고 저장 → 공간 상세에 전화(`tel:`)·외부 지도 링크가 보이는지. 카카오맵 키를 넣었다면 §5.1 체크리스트.
+7. 운영 프로젝트(출시 후)도 같은 순서: 백업(`pg_dump`) → 새 파일 적용 → 확인 SQL → 코드 배포.
+
+확인 SQL(마이그레이션 11, 개발 프로젝트):
+```sql
+select array_agg(column_name::text order by column_name) from information_schema.columns
+where table_schema = 'public' and table_name = 'venues'
+  and column_name in ('phone', 'latitude', 'longitude', 'naver_place_url', 'kakao_place_url');
+-- {kakao_place_url,latitude,longitude,naver_place_url,phone}
+select array_agg(conname::text order by conname) from pg_constraint
+where conrelid = 'public.venues'::regclass and conname in ('venues_phone_format', 'venues_coordinates_pair',
+  'venues_latitude_range', 'venues_longitude_range', 'venues_naver_place_url_format', 'venues_kakao_place_url_format');
+-- 6개
+select count(*) from public.venues where phone is not null or latitude is not null;   -- 0(적용 직후)
+select array_agg(k order by k) from (select v from public.venues v limit 1) s, jsonb_object_keys(public.venue_to_json(s.v)) as k;
+-- 공간이 하나라도 있으면 기존 키 + kakaoPlaceUrl·latitude·longitude·naverPlaceUrl·phone
+select has_function_privilege('anon', 'public.venue_to_json(public.venues)', 'EXECUTE') as anon_exec,   -- true
+       has_function_privilege('anon', 'public._venues_before_write()', 'EXECUTE') as anon_trigger;      -- false
+```
+추가 확인(publishable 키로 직접, 키·주소는 문서에 적지 않는다): `POST /rest/v1/rpc/get_venue`(공개 공간 id) 응답에 새 키가 있고, 비공개 공간 id는 `null`인지.
+
 ### 3.3 Auth URL 설정
 
 Authentication → URL Configuration(이름은 바뀔 수 있음):
@@ -271,6 +304,36 @@ from r returning target_id;
 - `미확인:` 이메일(`account_email`) 동의항목은 비즈 앱 전환·심사가 필요할 수 있다. Supabase Kakao 연동이 이메일을 필수로 요구하는지, 이메일 없는 사용자를 허용하는 설정이 있는지 콘솔에서 확인한다. 이메일 없이 가입이 막히면 Kakao는 끈 채로 출시한다.
 - `미확인:` Supabase Kakao provider가 기본으로 요청하는 동의항목 범위. 앱은 추가 scope를 요청하지 않는다. 확인 결과에 따라 [PRIVACY_DRAFT](./policies/PRIVACY_DRAFT.md) 수집 항목을 고친다.
 
+### 5.1 카카오맵(지도) 설정 (선택, 2026-12-02)
+
+공간 상세의 지도와 관리자 공간 탭의 "주소로 좌표 찾기"에 쓴다. **키가 없어도 앱은 정상 동작한다** — 지도 영역 없이 텍스트 주소·대표 전화·네이버/카카오 외부 지도 링크만 보이고, 관리자 폼은 위도·경도를 직접 입력하라고 안내한다. 카카오 로그인(§5)과는 별개다(같은 앱을 써도 된다). 콘솔 메뉴 이름은 바뀔 수 있다.
+
+1. [Kakao Developers](https://developers.kakao.com) → 내 애플리케이션 → 애플리케이션 추가(이미 카카오 로그인용 앱이 있으면 그 앱).
+2. 앱 설정 → **앱 키** → **JavaScript 키**를 복사한다. REST API 키·Admin 키·네이티브 앱 키가 아니다(값 모양이 같아 가드가 구분하지 못한다 — §2).
+3. 앱 설정 → **플랫폼** → Web → **사이트 도메인**에 지도를 띄울 출처를 정확히 등록한다(스킴·포트 포함, 경로 없음):
+   - `http://localhost:5173`(개발 서버 `npm run dev`·`npm run dev:e2e`)
+   - `http://localhost:4173`(`npm run preview` — 다만 http 페이지에서는 SDK가 이미지를 http로 불러 CSP에 막힐 수 있다. 로컬 지도 확인은 5173, CSP 확인은 https 배포에서 — [SECURITY §7.1](./SECURITY.md#71-카카오맵-sdk와-csp-2026-12-02))
+   - 공유 사이트 주소 `https://<프로젝트>.pages.dev`(실제 주소는 이 공개 저장소에 적지 않는다), 운영 도메인이 생기면 그 주소
+   - 브랜치 미리 보기 주소(`https://<해시>.<프로젝트>.pages.dev`)는 등록하지 않으면 미리 보기에서는 지도가 뜨지 않는다(링크는 정상). 필요할 때만 등록한다.
+4. `미확인:` 카카오맵 API를 쓰려면 콘솔에서 별도 "사용 설정"(제품 설정의 카카오맵 활성화 등)이 필요한지 — 콘솔에서 확인해 이 줄을 고친다. 무료 쿼터·초과 시 동작도 `미확인:`.
+5. 키 넣기 — **JavaScript 키만**:
+   - 로컬: `.env.local`에 `VITE_KAKAO_MAP_JS_KEY=<JavaScript 키>`(개발 서버를 다시 시작). 단위 테스트는 이 값과 무관하게 돈다(테스트가 `vi.stubEnv`로 고정, E2E·스크린샷·CSP 스모크·빌드 변형은 키를 비운다).
+   - Cloudflare Pages: 설정 → 환경 변수에 `VITE_KAKAO_MAP_JS_KEY`를 추가하고 **재배포**(값은 빌드 때 번들과 `_headers`에 들어간다 — §2). 프로덕션·미리 보기 적용 범위를 확인한다.
+   - REST API 키·Admin 키·Client Secret은 어디에도 `VITE_` 변수로 넣지 않는다(이름에 `KAKAO`+`REST`/`ADMIN`/`SECRET`이면 빌드 실패).
+6. 배포 후 응답 헤더 확인: `curl -sI "<주소>/" | grep -i content-security-policy` → `script-src`에 `https://dapi.kakao.com https://t1.daumcdn.net`, `img-src`에 `t1·s1·map0~3.daumcdn.net`, `connect-src`에 `https://dapi.kakao.com`이 있는지. 빌드 로그에 `[headers] VITE_KAKAO_MAP_JS_KEY가 있어 CSP에 카카오맵 SDK 출처…` 줄이 있는지.
+
+**실제 키로 확인할 체크리스트**(키 없이 할 수 없어 아직 아무것도 확인하지 않았다. 결과는 TEST_PLAN §4.2·CHANGELOG에 기록)
+
+- [ ] 로컬 `npm run dev`(5173, `.env.local`에 키 — mock이면 `npm run dev:e2e`): `/venues/seed-venue-01`에 지도가 뜨고 마커 1개, 확대 수준이 골목·건물 단위(레벨 3)인지. 마우스 휠로 페이지가 스크롤되고 지도가 확대되지 않는지, 끌어서 이동은 되는지.
+- [ ] 같은 화면 Network 탭: `dapi.kakao.com/v2/maps/sdk.js?appkey=…&autoload=false&libraries=services` 1번, `t1.daumcdn.net/mapjsapi/js/main/<버전>/kakao.js`·`…/libs/services/<버전>/services.js`, 타일 이미지 호스트가 **`map0~3.daumcdn.net`인지**(다르면 그 호스트를 `scripts/lib/security-headers.mjs`의 `KAKAO_MAP_IMG_SOURCES`에 추가하고 SECURITY §7.1을 고친다). 다른 화면(홈·모임 상세·공간 목록)에서는 카카오 요청이 0건인지.
+- [ ] https 배포(공유 사이트)에서 공간 상세 콘솔: CSP 위반이 SDK의 `eval` 시험 1건(`'unsafe-eval'` 관련 — 기능 영향 없음, SECURITY §7.1) 외에 없는지. 지도 타일·마커가 실제로 보이는지. 마커를 클릭했을 때 `javascript:` 관련 위반이 생기지 않는지.
+- [ ] 관리자 공간 탭: "주소로 좌표 찾기" → 위도·경도가 채워지는지(Network: `dapi.kakao.com/v2/local/search/address.json`), 결과가 여럿인 주소에서 "첫 번째 좌표를 넣었어요" 안내, 없는 주소에서 오류 문구.
+- [ ] 사이트 도메인에 **등록하지 않은** 출처(예: 미리 보기 주소)에서 열었을 때 지도 대신 "지도를 불러오지 못했어요" 안내만 나오고 주소·외부 링크·나머지 화면은 그대로인지(SDK 401 → `error`).
+- [ ] 휴대폰(390px 안팎)에서 지도 높이 220px 안팎, 데스크톱 300px 안팎, 회전·창 크기 변경 후에도 마커가 가운데인지.
+- [ ] 스크린리더로 지도 영역이 "<공간 이름> 위치 지도"로 읽히고, 그 아래 주소·외부 지도 링크로 같은 정보를 얻을 수 있는지.
+- [ ] 콘솔 사용량(쿼터) 화면에서 호출 수가 보이는지, 공유 사이트 트래픽에 비해 여유가 있는지(`미확인:` 쿼터).
+- [ ] 지도가 보이는 화면 스크린샷을 `docs/screenshots/venues-map/`에 추가(키 없이 찍을 수 없어 이번에는 없음).
+
 ## 6. 첫 연결 확인 순서 (개발용 프로젝트에서 먼저)
 
 2026-11-26 개발 프로젝트에서 처음 실행했다. 단계별 결과는 아래 **[결과]** 표시와 §6.1. 남은 단계도 이 순서로 확인하고 결과를 CHANGELOG와 [TEST_PLAN §4.2](./TEST_PLAN.md#42-실서버-수동-확인-기록-개발용-supabase)에 남긴다.
@@ -368,6 +431,7 @@ from r returning target_id;
    - `VITE_SUPABASE_URL` = 개발 프로젝트 Project URL, `VITE_SUPABASE_ANON_KEY` = 개발 프로젝트 publishable 키, `VITE_AUTH_KAKAO_ENABLED` = `false`.
    - 생성 화면 설명에 따르면 이 값은 **프로덕션과 미리 보기 환경 모두**에 적용된다. 그래서 main 배포와 다른 브랜치의 미리 보기 배포가 모두 개발 Supabase를 쓴다(§7.1).
    - `VITE_SITE_URL`은 넣지 않았다. 모임 공유 링크는 현재 origin(배포 주소)으로 만들어진다. `NODE_VERSION`도 넣지 않았다(위 3).
+   - `VITE_KAKAO_MAP_JS_KEY`(2026-12-02 추가)는 아직 넣지 않았다(키 미발급) — 넣는 순서는 §5.1. 넣지 않으면 공간 상세에 지도 없이 외부 지도 링크만 보인다.
    - 운영 출시 때는 §2 표대로 Production을 운영 프로젝트 값으로 바꾸고 Preview(개발 프로젝트)와 **따로** 둔다. 값을 바꾸면 재배포해야 반영된다(§2).
 5. 정적 파일 규칙(빌드 출력 루트에 둔다):
    - `_headers`: 저장소에 없다. `npm run build`가 env에 맞춰 생성한다(CSP connect-src = Supabase origin). 정책과 이유는 [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp).
@@ -469,6 +533,7 @@ Git 연동이라 push가 곧 배포다. 2026-11-26 설정 그대로일 때:
 ## 11. 배포 전 체크리스트
 
 - [ ] `npm run verify` 통과(타입·린트·단위·DB(계약 포함)·빌드·seed 점검·산출물 점검) — 결과를 CHANGELOG에 기록
+- [ ] 카카오맵을 켤 거라면: Pages 환경 변수 `VITE_KAKAO_MAP_JS_KEY`(JavaScript 키), 플랫폼 Web 사이트 도메인에 운영 주소 등록, §5.1 실제 키 체크리스트. 켜지 않으면 비워 둔다(CSP 그대로)
 - [ ] `npm run test:e2e`, `npm run test:csp`, `npm run check:builds` 통과(배포할 커밋의 GitHub Actions CI 통과로 대신할 수 있다 — `npm run test:tz` 포함). CI와 Pages 배포는 독립이라 CI 결과가 배포를 막지 않는다(§7.1)
 - [ ] 자동 배포·CI 연결 방식 결정(§7.1, [NEXT_STEPS #14](./NEXT_STEPS.md#1-사용자-결정-필요))
 - [ ] `dist/`에 실제 비밀 키 값이 없음 — `npm run check:dist`(role이 anon이 아닌 JWT·`sb_secret_` 키 값이 있으면 실패)
