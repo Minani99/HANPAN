@@ -13,10 +13,14 @@ export type CategoryId =
 
 export type RegionCode =
   | 'dunsan_tanbang'
+  | 'wolpyeong_galma'
   | 'gung_bongmyeong'
   | 'eunhaeng_daeheung'
   | 'noeun_jijok'
   | 'gwanjeo_gasuwon'
+  | 'doan'
+  | 'yongjeon_gayang'
+  | 'songchon_jungni'
   | 'etc_daejeon';
 
 /** 초보 환영 / 누구나 / 경험자 우대 */

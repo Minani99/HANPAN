@@ -475,6 +475,64 @@ describe('계약: 공간(공개 조회)', () => {
     expect(await adapter.getVenue(hidden)).toBeNull();
   });
 
+  it('새 권역(마이그레이션 12): 공간·모임·프로필에 새 코드를 쓰면 응답 검증을 통과하고, 공간 정렬·필터·권역명 검색이 mock과 같다', async () => {
+    const regionsOf = [
+      ['송촌 공간', 'songchon_jungni'],
+      ['궁동 공간', 'gung_bongmyeong'],
+      ['월평 공간', 'wolpyeong_galma'],
+      ['둔산 공간', 'dunsan_tanbang'],
+      ['도안 공간', 'doan'],
+    ] as const;
+    const ids = new Map<string, string>();
+    for (const [name, region] of regionsOf) ids.set(name, await ownerVenue(name, { region }));
+    const expectedOrder = ['둔산 공간', '월평 공간', '궁동 공간', '도안 공간', '송촌 공간'];
+    expect((await adapter.listVenues({})).map((venue) => venue.name)).toEqual(expectedOrder);
+    expect((await adapter.listVenues({ region: 'wolpyeong_galma' })).map((venue) => venue.name)).toEqual(['월평 공간']);
+
+    // mock 어댑터(권역 정렬 규칙 — src/data/mock/rules.ts)도 같은 순서
+    const seed = createSeedDb(new Date());
+    seed.venues = [];
+    const mockAdmin = createMockAdapter({ delayMs: 0, persist: false, db: seed, sessionUserId: DEV_ACCOUNT_IDS.admin });
+    for (const [name, region] of regionsOf) {
+      await mockAdmin.adminSaveVenue(null, {
+        name,
+        regionCode: region,
+        address: '대전 서구 예시로 1 (가상 주소)',
+        venueType: 'board_game_cafe',
+        websiteUrl: null,
+        bookingUrl: null,
+        phone: null,
+        latitude: null,
+        longitude: null,
+        naverPlaceUrl: null,
+        kakaoPlaceUrl: null,
+        description: '',
+        isPublic: true,
+        infoVerifiedAt: null,
+      });
+    }
+    expect((await mockAdmin.listVenues({})).map((venue) => venue.name)).toEqual(expectedOrder);
+
+    const host = await db.createUser();
+    const id = await as(host, () =>
+      adapter.createMeeting(input({ title: '월평 모임', regionCode: 'wolpyeong_galma', venueId: ids.get('월평 공간')!, venueNote: null })),
+    );
+    expect(await adapter.getMeeting(id)).toMatchObject({ regionCode: 'wolpyeong_galma', venueName: '월평 공간' });
+    await expectCode(
+      adapter.createMeeting(input({ regionCode: 'doan', venueId: ids.get('월평 공간')!, venueNote: null })),
+      'VALIDATION_FAILED',
+      'venue_id',
+    );
+    await adapter.updateMyProfile({ regionCode: 'songchon_jungni' });
+    expect(await adapter.getMyProfile()).toMatchObject({ regionCode: 'songchon_jungni' });
+    fake.signOutNow();
+    const titles = async (filters: Parameters<DataAdapter['listMeetings']>[0]) =>
+      (await adapter.listMeetings(filters, { limit: 20, offset: 0 })).items.map((m) => m.title);
+    expect(await titles({ region: 'wolpyeong_galma' })).toEqual(['월평 모임']);
+    expect(await titles({ q: '월평·갈마' })).toEqual(['월평 모임']);
+    expect(await titles({ region: 'doan' })).toEqual([]);
+  });
+
   it('listMeetings({ venueId }) → p_venue_id', async () => {
     const host = await db.createUser();
     const venueId = await ownerVenue('모임 공간');

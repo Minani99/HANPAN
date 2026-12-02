@@ -1,6 +1,6 @@
 # 테스트 계획
 
-상태: 공간 연락처·지도 반영 (2026-12-02 — DB `venue-contact-map.test.ts`·`bundle.test.ts` `--after 20261130000100`, 단위 SDK 로더·지도 컴포넌트(가짜 `window.kakao`), CSP 키 있음/없음, 빌드 변형 24개, 결과 §13). 이전: 모임 후기·평점 반영 (2026-11-30 — DB `reviews.test.ts`·`adapter-contract-reviews.test.ts`, E2E `reviews.spec.ts`, 결과 §12). 이전: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 배포 사이트 수동 확인 §4.2, GitHub Actions CI 첫 실행 결과 §11). 이전: 개발용 Supabase 첫 수동 확인 반영 (2026-11-26 — 실서버 수동 확인 기록 §4.2, `.env.local`이 단위 테스트에 주는 영향 §1). 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
+상태: 실서버 확인 기록 추가 (2026-12-03 — 개발 프로젝트에 마이그레이션 11·12 적용, 공유 사이트에서 카카오맵 지도·주소 검색, 관리자 공간 저장, §4·§4.2). 이전: 대전 권역 추가 반영 (2026-12-03 — DB `regions-v2.test.ts`·`bundle.test.ts` `--after 20261202000100`·계약 테스트 새 권역, 단위 권역 상수·관리자 폼 권역 도움말, E2E 권역 칩 10개, 결과 §14). 이전: 공간 연락처·지도 반영 (2026-12-02 — DB `venue-contact-map.test.ts`·`bundle.test.ts` `--after 20261130000100`, 단위 SDK 로더·지도 컴포넌트(가짜 `window.kakao`), CSP 키 있음/없음, 빌드 변형 24개, 결과 §13). 이전: 모임 후기·평점 반영 (2026-11-30 — DB `reviews.test.ts`·`adapter-contract-reviews.test.ts`, E2E `reviews.spec.ts`, 결과 §12). 이전: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 배포 사이트 수동 확인 §4.2, GitHub Actions CI 첫 실행 결과 §11). 이전: 개발용 Supabase 첫 수동 확인 반영 (2026-11-26 — 실서버 수동 확인 기록 §4.2, `.env.local`이 단위 테스트에 주는 영향 §1). 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
 
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [SECURITY](./SECURITY.md) · [UI_SPEC](./UI_SPEC.md) · [ARCHITECTURE](./ARCHITECTURE.md)
 
@@ -89,7 +89,7 @@
 
 ## 4. 실제 Supabase가 필요한 항목 (BLOCKED)
 
-2026-11-26부터 개발용 Supabase 프로젝트가 있다(마이그레이션 1~9 적용). 같은 날 그 프로젝트에 연결된 공유용 사이트를 Cloudflare Pages에 배포했다(운영 출시 아님). 항목별 상태는 표의 "상태(2026-11-26)" 열, 수동 확인 기록은 §4.2.
+2026-11-26부터 개발용 Supabase 프로젝트가 있다(마이그레이션 1~9 적용 — 2026-12-03 기준 12까지 적용). 같은 날 그 프로젝트에 연결된 공유용 사이트를 Cloudflare Pages에 배포했다(운영 출시 아님). 항목별 상태는 표의 "상태(2026-11-26)" 열, 수동 확인 기록은 §4.2.
 
 | 항목 | 필요한 것 | 방법 | 상태(2026-11-26) |
 |---|---|---|---|
@@ -100,8 +100,9 @@
 | RLS·GRANT 실환경 재확인 | 개발용 프로젝트 | anon 키로 PostgREST 직접 호출(수정·삭제·관리자 데이터 조회 시도) | **일부 통과**(SQL Editor): RLS 없는 테이블 0개, `has_table_privilege('anon','public.meetings','INSERT')` false. PostgREST 직접 호출은 미확인 |
 | CSP·보안 헤더 | Cloudflare Pages 프리뷰 | 빌드 결과 + 생성 헤더로는 확인함(`npm run test:csp`). 실제 Pages 응답 헤더·SPA 딥링크·콘솔 CSP 위반은 [DEPLOYMENT §8](./DEPLOYMENT.md#8-첫-프리뷰-배포-확인) | **대부분 통과**(2026-11-26 Pages 배포, §4.2): 보안 헤더 7종·CSP connect-src·`/assets/*` 캐시·SPA 딥링크, 홈·로그인 왕복·내 모임 콘솔 CSP 위반 0건. 상세·만들기·관리자 화면 콘솔, SUIT 글꼴, 빌드 로그 Node 버전은 미확인 |
 | 실기기 Safari | iPhone 등 | 안전 영역, 하단 고정 요소, 입력 확대 | 미실행 |
-| 후기·평점(마이그레이션 10) | 개발 프로젝트에 마이그레이션 10 적용, 두 번째 계정, 끝난 실제 모임 | [DEPLOYMENT §3.2.1](./DEPLOYMENT.md#321-새-마이그레이션-적용--push자동-배포-순서-마이그레이션-10-2026-11-30) 확인 SQL → publishable 키로 `meeting_reviews` 직접 조회 거부·공개 RPC 응답에 작성자 id 없음 → 끝난 모임에 두 계정으로 후기 → 게임 페이지·칭찬 → 관리자 숨김 → `REVIEW_NOT_ELIGIBLE` 오류의 `details` | 미실행(마이그레이션 10 미적용 — 2026-11-30) |
-| 공간 연락처·지도(마이그레이션 11)·카카오맵 | 개발 프로젝트에 마이그레이션 11 적용, 카카오맵 JavaScript 키(사이트 도메인 등록), https 배포 | [DEPLOYMENT §3.2.2](./DEPLOYMENT.md#322-마이그레이션-11-적용--push-순서-공간-연락처지도-2026-12-02) 확인 SQL → 관리자 공간 저장(새 컬럼·제약 오류 칸 연결) → [§5.1](./DEPLOYMENT.md#51-카카오맵지도-설정-선택-2026-12-02) 실제 키 체크리스트(지도·마커·타일 호스트·CSP 위반·주소 검색·미등록 도메인) | 미실행(마이그레이션 11 미적용·키 미발급 — 2026-12-02) |
+| 후기·평점(마이그레이션 10) | 개발 프로젝트에 마이그레이션 10 적용, 두 번째 계정, 끝난 실제 모임 | [DEPLOYMENT §3.2.1](./DEPLOYMENT.md#321-새-마이그레이션-적용--push자동-배포-순서-마이그레이션-10-2026-11-30) 확인 SQL → publishable 키로 `meeting_reviews` 직접 조회 거부·공개 RPC 응답에 작성자 id 없음 → 끝난 모임에 두 계정으로 후기 → 게임 페이지·칭찬 → 관리자 숨김 → `REVIEW_NOT_ELIGIBLE` 오류의 `details` | 미실행 — 마이그레이션 10은 적용됨(운영자 전달, 2026-12-02 기준). 확인 SQL 결과값·두 계정 후기 흐름은 기록 없음 |
+| 공간 연락처·지도(마이그레이션 11)·카카오맵 | 개발 프로젝트에 마이그레이션 11 적용, 카카오맵 JavaScript 키(사이트 도메인 등록), https 배포 | [DEPLOYMENT §3.2.2](./DEPLOYMENT.md#322-마이그레이션-11-적용--push-순서-공간-연락처지도-2026-12-02) 확인 SQL → 관리자 공간 저장(새 컬럼·제약 오류 칸 연결) → [§5.1](./DEPLOYMENT.md#51-카카오맵지도-설정-선택-2026-12-02) 실제 키 체크리스트(지도·마커·타일 호스트·CSP 위반·주소 검색·미등록 도메인) | **일부 통과**(2026-12-02~03, §4.2): 마이그레이션 11 적용·코드 배포, 관리자 공간 등록·수정(공간 12곳), 고친 CSP 빌드(`7031f4f`)에서 지도·마커 표시, SDK·타일 200, CSP 위반·콘솔 오류 없음, 주소로 좌표 찾기. 확인 SQL 결과값, 제약 오류 칸 연결, 마커 클릭, 좌표 찾기 결과 여럿/없음, 미등록 도메인은 미확인 |
+| 대전 권역 4개(마이그레이션 12) | 개발 프로젝트에 마이그레이션 12 적용, 새 코드 배포 | [DEPLOYMENT §3.2.3](./DEPLOYMENT.md#323-마이그레이션-12-적용--push-순서-대전-권역-추가-2026-12-03) 확인 SQL(10행·정렬값, 새 권역 공간 0) → (구 코드 상태에서 탐색·공간 목록이 그대로 뜨는지) → 새 코드 배포 후 지역 선택·공간 찾기 칩 10개, 관리자 공간 폼 권역 도움말, 새 권역 공간 저장·모임 생성 | **일부 통과**(2026-12-03, §4.2): 마이그레이션 12 적용(`--after 20261202000100` 묶음), 확인 SQL regions 10행·정렬 = `REGIONS`·모두 활성. 새 코드 배포 후 확인은 미실행(이 기록과 함께 push), 구 코드 상태의 탐색·공간 목록과 새 권역 공간 0은 기록 없음 |
 
 ### 4.1 동시 신청 경쟁 테스트 실행 절차 (개발용 Supabase)
 
@@ -180,6 +181,26 @@
 | `/venues/<id>`·없는 경로 404 화면·새로고침 화면, 상세·만들기·관리자 화면 콘솔, SUIT 글꼴 | - | 미확인(기록 없음) |
 | 브랜치 미리 보기 배포 | - | 미실행(주소가 Redirect URLs에 없어 로그인하면 Site URL로 감 — [DEPLOYMENT §7.1](./DEPLOYMENT.md#71-자동-배포와-미리-보기-배포)) |
 
+**2026-12-02~03 — 마이그레이션 11·12, 카카오맵, 공간 입력**
+
+- 환경: 개발용 Supabase 프로젝트 + 공유용 사이트(Pages 프로덕션 배포, 환경 변수 = 개발 프로젝트). 운영자가 SQL Editor·관리자 화면·브라우저 개발자 도구로 확인했다(운영자 전달 — 자동 테스트 아님).
+
+| 확인 항목 | 방법 | 결과 |
+|---|---|---|
+| 마이그레이션 11 적용(2026-12-02) | SQL Editor → 코드(`f308587`) main push → Pages 자동 배포 | 적용·배포됨. 확인 SQL([DEPLOYMENT §3.2.2](./DEPLOYMENT.md#322-마이그레이션-11-적용--push-순서-공간-연락처지도-2026-12-02))의 결과값은 기록 없음 |
+| 카카오맵 키 | Kakao Developers 앱(앱 이름 = 서비스 이름, 개발용 표시 없음)의 JavaScript 키 → Pages 환경 변수 `VITE_KAKAO_MAP_JS_KEY` | 설정함. 프로덕션·미리 보기 적용 범위는 기록 없음 |
+| 관리자 "주소로 좌표 찾기"(`f308587` 배포) | 관리자 공간 탭 | 실패 — CSP의 카카오 호스트가 틀림(`daumcdn.net`). 같은 날 `7031f4f`로 수정 |
+| 공간 상세 지도(`7031f4f` 배포 뒤) | 브라우저 | 통과 — 지도 타일·마커가 보임 |
+| 지도 SDK·타일 요청 | 개발자 도구 Network | 모두 200, CSP에 막힌 요청 없음 |
+| 공간 상세 콘솔 | 개발자 도구 Console | CSP 위반·오류 없음. SECURITY §7.1이 예상한 `eval` 위반 보고도 보이지 않음(이유 미확인) |
+| 관리자 "주소로 좌표 찾기"(`7031f4f` 배포 뒤) | 관리자 공간 탭 | 통과 — 실제 카카오 주소 검색으로 위도·경도가 채워짐 |
+| 관리자 공간 등록·수정(새 컬럼 포함) | 관리자 공간 탭, 보드게임 카페 12곳(2026-12-02~03) | 통과(저장됨 — [DEPLOYMENT §8.1](./DEPLOYMENT.md#81-개발용-공유-사이트-운영-메모)). 제약 위반 오류 메시지 형식은 미확인 |
+| 마이그레이션 12 적용(2026-12-03) | `npm run db:bundle -- --after 20261202000100` 묶음(파일 1개, begin/commit) → SQL Editor | 통과 — regions 10행, 정렬 순서 = 프론트 `REGIONS`, 모두 `is_active = true`. 새 권역 공간 수 확인은 기록 없음 |
+| 새 프론트(권역 10개) 배포 후 화면 | [DEPLOYMENT §3.2.3](./DEPLOYMENT.md#323-마이그레이션-12-적용--push-순서-대전-권역-추가-2026-12-03) 5단계 | 미실행 — 이 기록과 함께 push |
+| SDK 로더 1번·다른 화면 카카오 요청 0건, 마커 클릭 위반, 좌표 찾기 결과 여럿/없음 문구, 미등록 도메인, 로컬 지도, 화면 높이, 스크린리더, 쿼터 | [DEPLOYMENT §5.1](./DEPLOYMENT.md#51-카카오맵지도-설정-선택-2026-12-02) | 미확인 |
+
+- 운영 데이터: 공간 12곳은 사실 정보만 넣었다(전화·주소·좌표·장소 링크·정보 확인일 — 개별 상호·전화번호는 저장소에 적지 않음). 월평동 공간 1곳은 둔산·탄방에 들어가 있어 새 프론트 배포 직후 '월평·갈마'로 옮긴다.
+
 ## 5. DB 테스트 목록 (PGlite)
 
 - 실행: `npm run test:db` = `tsc -p tsconfig.db.json`(타입 검사) → `vitest run --config vitest.db.config.ts`. 전체 약 20초.
@@ -190,7 +211,7 @@
 | 파일 | 개수 | 내용 |
 |---|---|---|
 | `pglite-capabilities.test.ts` | 8 | 하네스 전제 확인(§5.1): 역할 전환, auth.uid() 두 GUC, RLS·컬럼 grant, security definer, auth.users 트리거, for update, advisory lock·생성 컬럼·P0001 |
-| `schema.test.ts` | 20 | 마이그레이션 파일 9개·이름 규칙, auth 스키마·확장·seed 미포함, 기준 데이터 6+6행·멱등, 마이그레이션만 적용 시 0행, 모든 테이블 RLS, **테이블·컬럼·함수 권한 매트릭스 정확 비교**(`has_table_privilege`/`has_column_privilege`/`has_function_privilege`), 모든 함수 `search_path = public, pg_temp`, 목록·상세는 security invoker, public 외 스키마 미생성(스토리지 없음), check·unique 제약, updated_at 트리거, 가입 트리거(임시 닉네임·메타데이터·이메일 미복사) |
+| `schema.test.ts` | 20 | 마이그레이션 파일 12개·이름 규칙, auth 스키마·확장·seed 미포함, 기준 데이터 권역 10·카테고리 6행·멱등(마이그레이션 4·12 재실행), 마이그레이션만 적용 시 0행, 모든 테이블 RLS, **테이블·컬럼·함수 권한 매트릭스 정확 비교**(`has_table_privilege`/`has_column_privilege`/`has_function_privilege`), 모든 함수 `search_path = public, pg_temp`, 목록·상세는 security invoker, public 외 스키마 미생성(스토리지 없음), check·unique 제약, updated_at 트리거, 가입 트리거(임시 닉네임·메타데이터·이메일 미복사) |
 | `public-read.test.ts` | 16 | anon 목록·상세·Meeting 필드 모양, profiles 공개 컬럼만(status 거부), 숨김 모임 노출 범위(anon·타인 X, 모임장·관리자 O, 공개 목록에는 아무에게도 X), 필터(날짜 [from,to)·카테고리·권역·recruiting), 정렬·잘못된 sort, 페이지·limit 1~50 보정·total, 검색(제목·게임명·공간명·장소 메모·권역명, `%`·`_`·`\` 문자 그대로, 50자 자름), 탈퇴 모임장(host_id null·참가 기록 보존·신청 불가), 비공개 공간 이름 |
 | `permissions.test.ts` | 37 | anon의 쓰기·로그인 RPC 20종 EXECUTE 거부, 내부 함수 거부, 테이블 직접 DML 10종 거부, 비공개 테이블 조회 거부 / A→B 모임 update·cancel·recruiting·decide·attendance·참가자 목록 `NOT_HOST`, 게스트도 불가, 직접 DML 거부(모임장 본인 포함), 타인 참가 행 0행 / `admin_*` `NOT_ADMIN`, admin_roles 조회·insert 거부, audit_logs 0행, update_my_profile의 `is_admin` 등 키 무시, JWT claim으로 관리자 불가, 공간·카테고리·게임 쓰기 RLS, regions는 관리자도 불가 / status 직접 조회 거부, user_private 본인만, 신고 본인만·`admin_note`·`handled_by` 거부, 참가 행 본인·모임장·관리자만 |
 | `meetings.test.ts` | 30 | 생성: 모임장 행·카운트 1/0/0·audit, 정의 외 키 무시, 시작 29/31분·89/90일·오프셋 없음·과거, KST 오프셋 변환, 소요 29/30/720/721·문자열·소수, 정원 1/2/30/31·min 1·min>max, 제목 1/2/60/61(공백 제거)·각종 길이, enum·참조·비활성 카테고리, game_id+game_name, 공간 비공개·권역 불일치, 홀덤 동의, 계정 상태 3종, 24시간 6번째·진행 예정 11번째 `RATE_LIMITED` / 수정: 바뀐 필드 audit, 시작 시각 미변경 시 30분 규칙 미적용, 일시 변경 audit·end_at 재계산, 시작 후·취소·없음, `CAPACITY_BELOW_CONFIRMED`, 홀덤 전환, 승인 방식 변경 시 pending 유지, 비활성 기존 값 유지, restricted / 취소: 상태 정리·카운트 1/0/0·이후 신청 불가·audit, 시작 후(모임장)·종료 후(관리자), restricted 모임장 취소 허용 / 모집 마감 전환·기록·거부 조건 |
@@ -201,9 +222,10 @@
 | `adapter-contract-reviews.test.ts` | 1 | §6 — 같은 시나리오(사용자 9·게임 3·모임 6)를 실제 SQL과 mock에서 실행해 기록 전체가 같은지(새 어댑터 메서드 15개) |
 | `seed.test.ts` | 3 | seed.sql 첫 줄 주석·마커, 마이그레이션 위 적용·두 번 실행 멱등·카운트 불변식, 예시 데이터 `[예시]` 표시 |
 | `venue-contact-map.test.ts` | 12 | 마이그레이션 11(2026-12-02): check 제약을 프론트 검증과 **같은 입력으로 비교** — 전화 18가지(`normalizeVenuePhone`), 좌표 쌍·범위·경계·NaN·무한대 10가지(`venueCoordinates`), 지도 링크 네이버 19가지·카카오 8가지(`safeNaverPlaceUrl`·`safeKakaoPlaceUrl` — 위장 도메인·http·사용자 정보·포트·대문자·공백·탭·500/501자), 제약 이름(`venues_phone_format` 등) / 트리거: 새 텍스트 컬럼 공백 제거·빈 값 null(insert·관리자 update), 일반 사용자 update 0행 / 감사 meta = 바뀐 필드 이름만(값 없음) / `get_venue`·`list_public_venues`·`admin_list_venues`의 새 키 5개(좌표는 숫자, 없으면 null)·비공개 공간은 anon·사용자·관리자 공개 조회에서 계속 숨김(관리자 목록에만) / 교체한 `_venues_before_write`·`venue_to_json` = 원본 + 표시 줄(3·5줄) / 권한(venue_to_json anon·authenticated 실행, 트리거 함수 실행 권한 없음) |
-| `bundle.test.ts` | 6 | `scripts/bundle-migrations.mjs` 출력: 파일명 순서, seed 미포함, 빈 DB(스텁)에 한 번에 적용 후 기준 데이터·예약어 함수·후기 테이블 / `--after 20261124000900`: 그 뒤 파일만·begin … commit·마이그레이션 1~9를 적용한 DB에 한 번에 적용 / 새 마이그레이션들을 명시적 한 트랜잭션으로 이어 적용 / (2026-12-02) `--after 20261130000100`: 마이그레이션 11 한 파일만·begin … commit·1~10을 적용한 DB(기존 공간 행 있음)에 적용 후 새 컬럼·새 키·기존 행 null / 마이그레이션 11만 한 트랜잭션·트랜잭션 없이 각각 적용 / 인자 검증(형식·이후 파일 없음) |
+| `bundle.test.ts` | 7 | `scripts/bundle-migrations.mjs` 출력: 파일명 순서, seed 미포함, 빈 DB(스텁)에 한 번에 적용 후 기준 데이터(권역 10)·예약어 함수·후기 테이블 / `--after 20261124000900`: 그 뒤 파일만·begin … commit·마이그레이션 1~9를 적용한 DB에 한 번에 적용 / 새 마이그레이션들을 명시적 한 트랜잭션으로 이어 적용 / (2026-12-02) `--after 20261130000100`: 마이그레이션 11·12 두 파일(2026-12-03부터)·begin … commit·1~10을 적용한 DB(기존 공간 행 있음)에 적용 후 새 컬럼·새 키·기존 행 null·권역 10행 / 마이그레이션 11만 한 트랜잭션·트랜잭션 없이 각각 적용 / (2026-12-03) `--after 20261202000100`: 마이그레이션 12 한 파일만·begin … commit·1~11을 적용한 DB(기존 공간·운영자가 바꾼 권역 이름)에 적용 후 권역 10행 정렬·바꾼 이름 유지·공간 권역 그대로, 두 번 실행해도 10행 / 인자 검증(형식·이후 파일 없음) |
+| `regions-v2.test.ts` | 9 | 마이그레이션 12(2026-12-03, 권역 4개 추가): 적용 후 regions 10행·정렬값 순서 = 프론트 `REGIONS`(코드·이름·정렬값)·모두 활성·anon 조회 순서 / 다시 실행(2회)해도 10행, 운영자가 바꾼 이름·정렬값·활성 여부(새 행·기존 행) 유지 / 파일 = `insert into public.regions … on conflict (code) do nothing` 한 문장(update·delete·DDL·기존 6개 코드 없음) / 1~11만 적용한 DB(템플릿)에 적용: 6 → 10행, 기존 권역 6행·그 권역을 쓰는 공간·모임·프로필 행 전체가 그대로(잘못 넣은 공간도 자동으로 옮기지 않음), 운영자가 먼저 넣은 같은 코드 행 유지, 트랜잭션 없이·begin … commit 모두 성공 / 새 권역 사용: 관리자 공간 등록 → 그 공간으로 `create_meeting` → `get_meeting`·`list_public_meetings(p_region)`·권역명 검색(`p_q`)·`list_public_venues(p_region)`, 권역 불일치 `VALIDATION_FAILED`/venue_id, 4개 코드 모두 모임 생성·`update_my_profile` 선호 권역, `list_public_venues`·`admin_list_venues` 권역 정렬(월평·갈마가 둔산·탄방과 궁동·봉명 사이) |
 | `venues-admin.test.ts` | 21 | Phase 4 마이그레이션: 공개 공간 목록(공개만·관리자도·권역 정렬·필터·모르는 값 0건)·응답 모양(실시간 영업 키 없음)·비공개 `get_venue` null(anon·사용자·관리자)·테이블 직접 조회 RLS / `list_public_meetings(p_venue_id)`·기존 9개 인자 호출 호환·오버로드 1개 / 관리자 조회 RPC 4종 `NOT_ADMIN`·anon 42501, `admin_list_meetings`(숨김·취소·종료 포함·검색·이스케이프·숨김만·페이지), `admin_list_report_items`(대상 이름·신고자·메모·상태 필터), 신고 흐름(중복·자기 신고·처리 후 `admin_note` 비노출·재신고)·24시간 11번째 `RATE_LIMITED`, 비공개·비활성 포함 목록 / 공간·카테고리·게임 직접 쓰기: 일반 사용자 insert 42501·update/delete 0행·감사 없음, 관리자 insert 공백 정리·`created_by` 요청자 고정·audit, update 시 `created_by`·`created_at` 유지·`updated_at` 갱신·audit에 필드 이름만(값 없음), 변화 없는 update 미기록, 카테고리·게임 audit, check 제약 23514, 비공개 전환 후 모임 공간 이름 anon null / 예약어 `운영진`(DB = 프론트) / 관리자 모임 취소(진행 중 허용·종료 후 `MEETING_STARTED`/ended·by_admin) |
-| `adapter-contract.test.ts` | 28 | §6 |
+| `adapter-contract.test.ts` | 29 | §6 |
 | `account-status.test.ts` | 14 | Phase 5 역할×동작 매트릭스 보강([SECURITY §3.1](./SECURITY.md#31-역할--동작-매트릭스와-근거-테스트-phase-5)): 이용 제한·탈퇴 요청 계정도 공개 목록·상세·내 프로필·내 모임 조회 가능, 이용 제한 모임장의 참가자 목록 조회, 이용 제한 모임장 출석 체크 `ACCOUNT_RESTRICTED`·시작 전 취소 허용, 이용 제한 → 탈퇴 요청 가능, 이용 제한·탈퇴 요청의 관리자 기능 `NOT_ADMIN`, 탈퇴 요청 후 시작 전 주최 모임 자동 취소·진행 중 모임 유지·모임장 RPC 5종(수정·마감·취소·승인·출석) `ACCOUNT_DELETION_REQUESTED`, 관리자 행(일반 규칙으로 생성·신청·신고, 남의 모임 수정·마감·승인·출석 `NOT_HOST`, 관리자 취소 허용), **관리자 계정의 상태(마이그레이션 9)**: 이용 제한·탈퇴 요청 상태 관리자는 관리자 조회·쓰기 RPC `NOT_ADMIN`, 관리자 취소 불가, venues·categories update 0행, 숨김 모임·비공개 공간·신고·감사 로그 조회 0행, `get_my_profile().isAdmin` false, admin_roles 행은 남음 / active로 되돌리면 바로 복구 / 관리자가 아닌 active 계정과 같은 결과(대조) / 관리자는 자기 계정을 이용 제한할 수 없음 |
 
 ### 5.1 PGlite 검증 결과와 한계
@@ -245,6 +267,8 @@ Phase 2 스파이크(`@electric-sql/pglite` 0.6.0)에서 확인한 내용. `pgli
 - 가짜 클라이언트는 Phase 4에서 (1) setof/table 반환 RPC를 PostgREST처럼 행 배열로, (2) `table('venues'|'categories').insert/update`를 `jsonb_populate_record`로 형 변환해 현재 역할(RLS 적용)로 실행하도록 넓혔다.
 - (2026-12-02, 마이그레이션 11) 공간 등록·수정 테스트에 전화·좌표·지도 링크 저장 → `getVenue`·`listVenues` 응답 검증 통과, 제약 위반 6가지(`phone`·`coordinates`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url`)의 detail이 **mock 어댑터와 같은지**, 위반한 저장이 반영되지 않는지를 더했다(테스트 개수는 그대로).
 
+- (2026-12-03, 마이그레이션 12) 새 권역 1개 추가(29개): 새 권역 공간이 섞인 `listVenues` 정렬(권역 정렬값 → 이름)이 **mock 어댑터와 같은 순서**인지, 새 권역 코드가 들어간 모임·프로필·공간 응답이 Zod 검증을 통과하는지, 권역 필터·권역명 검색, 새 권역끼리도 공간·권역 불일치는 `VALIDATION_FAILED`/venue_id.
+
 - 모든 응답은 어댑터의 Zod 검증(`mapping.ts`)을 통과해야 하므로, SQL 출력 키·타입이 바뀌면 이 테스트가 실패한다.
 - 변이 확인(2026-11-24, 수동): `get_meeting` 인자 이름을 바꾸거나 `allow_waitlist` 키 이름을 바꾸면 당시 17개 중 7개가 실패하는 것을 확인하고 되돌렸다.
 - **검증되지 않는 것**: PostgREST 계층 자체(HTTP, 인자 직렬화·형 변환, 함수 선택, 오류 응답의 실제 필드·상태 코드), 실제 Supabase Auth(PKCE 교환·토큰 갱신·탭 간 이벤트), JWT 검증, 네트워크 오류. → §4 "PostgREST 계층", "Google/Kakao OAuth 왕복"(2026-11-26 개발 프로젝트에서 일부 확인 — 정상 응답·Google 왕복. 오류 응답·토큰 갱신·탭 간 이벤트는 미확인, §4.2).
@@ -265,6 +289,7 @@ Phase 2 스파이크(`@electric-sql/pglite` 0.6.0)에서 확인한 내용. `pgli
 11. (Phase 5, `e2e/csp.spec.ts` 5개 — `npm run test:csp`, 빌드 결과 필요) [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp). 2026-11-30: 게임 페이지(난이도 막대 style prop·스포일러 펼침·404)와 관리자 탭 7개를 기존 테스트에 추가, 가짜 Supabase 빌드에서 `/games/<id>`(get_game null → 404 안내).
 13. (후기·평점, `e2e/reviews.spec.ts` 8개, 2026-11-30) 예시사용자A: 내 모임 완료 탭 "후기 남기기" 링크 → 끝난 모임 상세(CTA `review`·마감 안내·칭찬 3) → 빈 후기 오류 → 별점 키보드(Space·→) → 난이도·한 줄 평·칭찬 2개 → 저장 토스트 → 칭찬 4·"후기 수정"·새로고침 유지 → 게임 링크 → 게임 페이지에 내 한 줄 평·후기 4개 → 완료 탭 "후기 작성함" / 결석 모임은 이유만 / 스포일러 가림·"보기"(aria-expanded) / 관리자 후기 숨김(사유 필수) → 게임 페이지 목록·후기 수에서 빠짐 → 해제하면 돌아옴 / 비활성 게임 404 / 게임 페이지·관리자 게임·후기 탭 6개 뷰포트 가로 넘침 없음 / 모임 만들기 게임 선택(장르 바꾸면 해제) → 상세 게임 링크·평점 → 게임 페이지 / 스토리형 이미 플레이 안내(A·B). `e2e/a11y.spec.ts`의 axe 대상에 게임 페이지(스포일러 가림·펼침·후기 없음), 내 모임 완료 탭, 끝난 모임 상세, 후기 대화상자(오류 상태 포함), 관리자 후기·게임 탭·게임 등록 폼을 추가. 기존 `meetings.spec.ts` 모임 만들기는 게임 선택 칸에서 "직접 입력"을 고른 뒤 게임명을 쓴다.
 14. (공간 연락처·지도, 2026-12-02 — `e2e/phase4.spec.ts` +1) 공간 상세: 대표 전화 `tel:0420000000`, 네이버 지도·카카오맵 길찾기(`link/to/…,36.3518,127.3786`) 링크의 `target=_blank`·`rel="noopener noreferrer"`, 키 없는 E2E 서버라 지도 영역 없음 / 320px 공간 상세(01·07): 링크가 모두 화면 안, 여러 줄로 나뉨, 가로 넘침 없음 / 모임 상세 공간 카드의 지도 링크 속성 / 가로 넘침 검사 대상에 `/venues/seed-venue-01` 추가. CSP 스모크: 키 없는 mock 빌드의 공간 상세에서 전화·지도 링크가 보이고 지도 영역 없음, `kakao.com`·`kakaocdn.net`·`daumcdn.net` 요청 0건(테스트 개수 그대로). 스크린샷 +3(`docs/screenshots/venues-map/`).
+15. (대전 권역 추가, 2026-12-03 — 기존 테스트에 단언 추가, 개수 그대로) 지역 선택 대화상자 칩 = 전체 지역 + 권역 10개(정렬값 순), 공간 찾기 권역 칩 = 전체 + 10개, 관리자 공간 폼에서 가장 긴 포함 동네 문구(궁동·봉명)를 고른 상태로 6개 뷰포트 가로 넘침 없음 + 권역 칸의 접근 가능한 설명(`aria-describedby`) 확인.
 12. (출시 전 마무리, `e2e/timezone.spec.ts` 6개 = 3개 × 브라우저 시간대 America/Los_Angeles·UTC) 브라우저 시간대와 `Intl` 결과가 정말 바뀌었는지 먼저 확인 →
     - KST 자정 직후(UTC 11-27 15:10 = KST 11-28 00:10, 기기 날짜는 11-27): 날짜 칸의 "오늘"이 토 11.28이고 금 11.27 칸이 없음, 날짜 필터 11.28 = 3시간 뒤 모임 1개(KST 03:30), 11.29 = 19:00·20:00 모임 2개(목록 행의 `time[datetime]`이 모두 그 KST 날짜), 목록·상세 시각 글자(`11.29 (일) · 19:00`, `2026년 11월 29일 (일)`, `오후 7:00 ~ 오후 9:30`).
     - KST 자정 직전(UTC 14:58) → `page.clock.fastForward` 5분 → 다시 열기: 오늘이 금 11.27 → 토 11.28로 바뀜, 기기 날짜로는 11-27인 KST 새벽 모임이 11.28 필터에 들어감.
@@ -360,5 +385,18 @@ CI 워크플로·시간대 테스트·mock 관리자 취소 순서 수정 뒤 �
 
 - 기존 테스트에서 바꾼 기대값(동작이 바뀐 곳만): `schema.test.ts`(마이그레이션 11개), `venues-admin.test.ts`(`get_venue` 응답 키에 새 키 5개), `adapter-contract.test.ts`(공간 입력에 새 필드, 관리자 감사 action에 `admin.venue_update` 1건 추가), `adapter.test.ts`·`e2e/helpers.ts`(mock 저장 키 v4), `securityAudit.test.ts`(VITE_ 목록에 `VITE_KAKAO_MAP_JS_KEY`, 금지 예시 이름 2개), `e2e/screenshots.spec.ts`(테스트 이름에 폴더 — `phase4/venue-detail-390`과 `venues-map/venue-detail-390`이 겹치지 않게), 공간·공간 입력 픽스처(`MeetingFormVenue`·mock/Supabase `phase4`·도메인 `venues`)에 새 필드.
 - 기존 스크린샷 27장이 다시 찍혔다. 이미지 크기가 바뀐 5장은 이번 기능 때문이다: `phase4/venue-detail-390`(공간 A에 전화 줄·지도 링크 2개·안내 둘째 줄 → 162px 길어짐), `phase4/policy-390`(운영정책 §9 공간 정보 기준 확장 → 432px), `reviews/finished-detail-390`·`reviews/review-dialog-390`(seed-meeting-17의 공간 A 카드에 지도 링크 → 링크 줄이 2줄, 44px), `phase5/detail-390-text200`(seed-meeting-07의 긴 이름 공간 카드에 지도 링크, 글자 200%라 184px). 나머지 22장은 크기가 같고 바뀐 픽셀이 날짜 숫자 자리의 좁은 영역뿐이다(예시 날짜·정보 확인일이 오늘 기준 상대값 — 마지막 촬영 11-30). 처음에는 링크가 없는 공간 카드(seed-meeting-06)에 빈 링크 줄의 여백이 생겨 `phase1/detail-*`가 4px 길어졌고, 링크가 하나 이상일 때만 줄을 그리도록 고친 뒤 원래 크기로 돌아왔다(단위 테스트로 고정).
-- 실제 키·실서버에서 확인하지 않은 것: DEPLOYMENT §5.1 체크리스트(지도 로딩·SDK `eval` 위반 보고·마커 클릭·주소 검색·도메인 미등록 동작), 마이그레이션 11의 개발 프로젝트 적용(§3.2.2).
+- 실제 키·실서버에서 확인하지 않은 것(이 실행 시점): DEPLOYMENT §5.1 체크리스트(지도 로딩·SDK `eval` 위반 보고·마커 클릭·주소 검색·도메인 미등록 동작), 마이그레이션 11의 개발 프로젝트 적용(§3.2.2). → 이후 결과는 §4.2 "2026-12-02~03" 기록: 마이그레이션 11 적용, 지도·마커·주소 검색 통과, `eval` 위반 보고는 보이지 않음. 마커 클릭·도메인 미등록 동작은 아직 미확인.
 - (같은 날 수정) 배포에서 실제 로더가 `kakaocdn.net` 호스트를 써 CSP에 막힌 것이 확인돼 카카오 출처를 고쳤다(SECURITY §7.1 — 기본 타일 호스트 `mts.kakaocdn.net` 확인). 그 뒤 `npm run verify`(단위 **537** — `security-headers.test.ts` +1, DB 281), `npm run check:builds` 24/24, `npm run test:csp` 5개를 다시 돌려 통과했다. test:tz·E2E·스크린샷은 이 수정과 무관해 다시 돌리지 않았다.
+
+## 14. 결과 (대전 권역 추가, 2026-12-03 실제 실행)
+
+| 명령 | 결과 |
+|---|---|
+| `npm run verify` | 통과 — typecheck·lint 0건, test **61개 파일 542개**(+5: 새 파일 `src/domain/regions.test.ts` 3, 기존 파일에 `AdminPage` +1·mock `phase4` +1), test:db **17개 파일 292개**(+11: 새 파일 `regions-v2.test.ts` 9, `bundle` +1, `adapter-contract` +1), build(+ `_headers`), check:seed, check:dist |
+| `npm run test:tz` | 542개 통과(America/Los_Angeles) |
+| `npm run test:e2e` | **78개 통과**(개수 그대로 — `explore.spec.ts`·`phase4.spec.ts` 기존 테스트에 권역 칩·관리자 폼 도움말 단언 추가) |
+| `npm run db:bundle -- --after 20261202000100` | `supabase/.bundle/migrations-after-20261202000100.sql`(Git 제외)에 `20261203000100_regions_v2.sql` 1개만, begin … commit |
+
+- 기존 테스트에서 바꾼 기대값(동작이 바뀐 곳만): `schema.test.ts`(마이그레이션 12개, 권역 10개, 4·12 재실행 후 10+6행), `bundle.test.ts`(빈 DB 묶음 권역 10, `--after 20261130000100`이 11·12 두 파일), mock `adapter.test.ts`(`listRegions` 10개 이름·개수), Supabase `adapter.test.ts`(기준 데이터 응답에 새 코드 포함), `mapping.test.ts`(새 코드 정렬·모르는 코드 경고). 권역 개수를 전제로 한 다른 E2E·단위 테스트는 없었다(grep으로 확인).
+- 다시 돌리지 않은 것: `npm run test:csp`·`npm run check:builds`(헤더·빌드 설정 변경 없음), `npm run screenshots`(지역 선택 대화상자·공간 찾기 칩 줄·관리자 공간 폼·운영정책 화면은 다음 촬영 때 칩·도움말·표가 늘어 바뀐다).
+- 실서버에서 확인하지 않은 것(이 실행 시점): 마이그레이션 12의 개발 프로젝트 적용(DEPLOYMENT §3.2.3). → 2026-12-03 적용, 확인 SQL 통과(§4.2). 새 프론트 배포 후 화면 확인은 남음.

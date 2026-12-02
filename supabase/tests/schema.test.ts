@@ -37,7 +37,7 @@ const PUBLIC_TABLES = [
 ];
 
 describe('마이그레이션 파일', () => {
-  it('YYYYMMDDHHMMSS_name.sql 11개가 정해진 순서로 있다', () => {
+  it('YYYYMMDDHHMMSS_name.sql 12개가 정해진 순서로 있다', () => {
     expect(migrationFiles().map((file) => basename(file))).toEqual([
       '20261124000100_schema.sql',
       '20261124000200_access_control.sql',
@@ -50,6 +50,7 @@ describe('마이그레이션 파일', () => {
       '20261124000900_admin_requires_active.sql',
       '20261130000100_meeting_reviews.sql',
       '20261202000100_venue_contact_map.sql',
+      '20261203000100_regions_v2.sql',
     ]);
   });
 
@@ -67,14 +68,18 @@ describe('마이그레이션 파일', () => {
 });
 
 describe('기준 데이터', () => {
-  it('권역 6개·카테고리 6개가 정렬 순서대로 들어 있다', async () => {
+  it('권역 10개(마이그레이션 4의 6개 + 마이그레이션 12의 4개)·카테고리 6개가 정렬 순서대로 들어 있다', async () => {
     const regions = await db.asAnon((q) => q.query<{ code: string }>('select code from public.regions order by sort_order'));
     expect(regions.map((r) => r.code)).toEqual([
       'dunsan_tanbang',
+      'wolpyeong_galma',
       'gung_bongmyeong',
       'eunhaeng_daeheung',
       'noeun_jijok',
       'gwanjeo_gasuwon',
+      'doan',
+      'yongjeon_gayang',
+      'songchon_jungni',
       'etc_daejeon',
     ]);
     const categories = await db.asAnon((q) =>
@@ -93,16 +98,18 @@ describe('기준 데이터', () => {
     );
   });
 
-  it('기준 데이터 마이그레이션을 다시 실행해도 중복되지 않는다(멱등)', async () => {
-    const file = migrationFiles().find((f) => f.endsWith('_reference_data.sql'));
-    if (!file) throw new Error('reference_data 마이그레이션 없음');
-    await db.pg.exec(readSql(file));
+  it('기준 데이터 마이그레이션(4·12)을 다시 실행해도 중복되지 않는다(멱등)', async () => {
+    for (const suffix of ['_reference_data.sql', '_regions_v2.sql']) {
+      const file = migrationFiles().find((f) => f.endsWith(suffix));
+      if (!file) throw new Error(`${suffix} 마이그레이션 없음`);
+      await db.pg.exec(readSql(file));
+    }
     const counts = await db.asOwner((q) =>
       q.one<{ r: number; c: number }>(
         'select (select count(*)::int from public.regions) as r, (select count(*)::int from public.categories) as c',
       ),
     );
-    expect(counts).toEqual({ r: 6, c: 6 });
+    expect(counts).toEqual({ r: 10, c: 6 });
   });
 
   it('마이그레이션만 적용하면 사용자·모임·공간·게임·신고·로그가 0행이다(seed 미유입)', async () => {

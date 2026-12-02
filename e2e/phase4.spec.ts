@@ -13,6 +13,20 @@ test.describe('공간', () => {
     await expect(page.getByTestId('venue-row').first()).toBeVisible();
     await expect(page.getByTestId('venue-list')).not.toContainText('비공개 예시 공간 J');
 
+    // 권역 칩: 전체 + 10개(마이그레이션 12 — 정렬값 순)
+    await expect(page.getByRole('group', { name: '권역' }).getByRole('button')).toHaveText([
+      '전체',
+      '둔산·탄방',
+      '월평·갈마',
+      '궁동·봉명',
+      '은행·대흥',
+      '노은·지족',
+      '관저·가수원',
+      '도안',
+      '용전·가양',
+      '송촌·중리',
+      '그 외 대전',
+    ]);
     await page.getByRole('group', { name: '권역' }).getByRole('button', { name: '둔산·탄방' }).click();
     await expect(page).toHaveURL(/\/venues\?region=dunsan_tanbang$/);
     await page.getByRole('group', { name: '유형', exact: true }).getByRole('button', { name: '보드게임 카페' }).click();
@@ -243,6 +257,10 @@ test.describe('새 화면 가로 오버플로', () => {
       await page.goto('/admin?tab=venues');
       await page.getByRole('button', { name: '새 공간 등록' }).click();
       await expect(page.getByTestId('venue-editor')).toBeVisible();
+      // 권역 도움말(포함 동네, 마이그레이션 12) — 가장 긴 문구를 고른 상태에서도 넘치지 않는다
+      const region = page.getByTestId('venue-editor').getByLabel('권역');
+      await region.selectOption('gung_bongmyeong');
+      await expect(region).toHaveAccessibleDescription('포함 동네: 궁동·봉명동·어은동·장대동(충남대·KAIST·유성온천 주변)');
       await expectNoHorizontalOverflow(page, `/admin venue editor @${viewport.width}`);
     });
   }

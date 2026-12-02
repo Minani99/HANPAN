@@ -1,8 +1,8 @@
 # 배포·설정 가이드 (Supabase + Cloudflare Pages)
 
-상태: 공간 연락처·지도 추가 (2026-12-02 — 마이그레이션 11 적용 → push 순서와 확인 SQL §3.2.2, 카카오맵 JavaScript 키 설정 순서·실제 키 확인 체크리스트 §5.1, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §2·§7). 이전: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·Kakao·운영 배포는 `BLOCKED:`
+상태: 개발 프로젝트 적용 결과 반영 (2026-12-03 — 마이그레이션 11(2026-12-02)·12(2026-12-03) 적용 결과 §3.2.2·§3.2.3, 카카오맵 키 설정·고친 CSP 빌드 확인 §5.1, 관리자 화면으로 공간 12곳 입력 §8.1). 이전: 대전 권역 추가 (2026-12-03 — 마이그레이션 12 적용 → push 순서와 확인 SQL §3.2.3, 권역 추가는 DB 행 먼저·새 코드 사용은 프론트 배포 뒤). 이전: 공간 연락처·지도 추가 (2026-12-02 — 마이그레이션 11 적용 → push 순서와 확인 SQL §3.2.2, 카카오맵 JavaScript 키 설정 순서·실제 키 확인 체크리스트 §5.1, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §2·§7). 이전: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·Kakao 로그인·운영 배포는 `BLOCKED:`
 
-> **현재 상태(2026-11-26):** **개발용** Supabase 프로젝트와 Google OAuth 클라이언트(게시 상태 "테스트 중")를 만들고, 로컬 개발 서버(`.env.local`)에서 로그인 왕복과 핵심 흐름 일부를 확인했다(§6.1). 같은 날 **개발용 Supabase에 연결된 공유·체험용 사이트**를 Cloudflare Pages에 배포했다(§7·§8). **운영 출시가 아니다**(§8.1). 두 번째 계정이 필요한 흐름·동시 신청 경쟁·Kakao는 아직 확인하지 않았다. **운영** Supabase 프로젝트, Kakao 앱, 운영 도메인은 아직 없다(`BLOCKED:`).
+> **현재 상태(2026-11-26, 2026-12-03 갱신):** **개발용** Supabase 프로젝트와 Google OAuth 클라이언트(게시 상태 "테스트 중")를 만들고, 로컬 개발 서버(`.env.local`)에서 로그인 왕복과 핵심 흐름 일부를 확인했다(§6.1). 같은 날 **개발용 Supabase에 연결된 공유·체험용 사이트**를 Cloudflare Pages에 배포했다(§7·§8). **운영 출시가 아니다**(§8.1). 2026-12-02~03에는 개발 프로젝트에 마이그레이션 11·12를 적용하고(§3.2.2·§3.2.3), Kakao Developers 앱의 카카오맵 JavaScript 키를 Pages에 넣어 공유 사이트에서 지도와 주소 검색을 확인했다(§5.1). 두 번째 계정이 필요한 흐름·동시 신청 경쟁·Kakao 로그인은 아직 확인하지 않았다. **운영** Supabase 프로젝트와 운영 도메인은 아직 없고, Kakao 로그인은 설정하지 않았다(`BLOCKED:`).
 > 아래 외부 콘솔 단계는 모두 **사용자가 직접** 수행한다. 실제 운영 배포는 사용자 승인 후에만 한다.
 > 앱 쪽 준비는 끝났다: env 2개(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)를 넣으면 Supabase 어댑터가 동작하고(개발 프로젝트에서 확인), `npm run build`가 환경에 맞는 보안 헤더(`dist/_headers`)를 만든다. Cloudflare Pages가 이 헤더를 응답에 그대로 붙이는 것도 첫 배포에서 확인했다(§8).
 > 콘솔 메뉴 이름과 위치는 각 서비스가 바꿀 수 있다. 화면이 다르면 각 서비스 공식 문서를 기준으로 한다. 이 문서에서 `미확인:`으로 표시한 것은 실제 화면·배포에서 확인해야 한다.
@@ -15,7 +15,7 @@
 |---|---|---|
 | 1 | 준비물 확인(§1)과 환경 변수 값 정리(§2) | 개발 프로젝트 값은 정리함(로컬 `.env.local`, Pages 환경 변수 — §7). 운영 값은 `BLOCKED:` |
 | 2 | Supabase: 개발용 프로젝트 → 마이그레이션 → Auth URL → (첫 로그인 후) 관리자 지정(§3) | **개발 프로젝트 완료(2026-11-26)** |
-| 3 | Google OAuth(§4), 필요하면 Kakao(§5) | **Google 완료(2026-11-26, 개발 프로젝트·테스트 상태)**. Kakao 미설정 |
+| 3 | Google OAuth(§4), 필요하면 Kakao(§5) | **Google 완료(2026-11-26, 개발 프로젝트·테스트 상태)**. Kakao 로그인 미설정(카카오맵 JavaScript 키는 2026-12-02 설정 — §5.1) |
 | 4 | 로컬에서 개발용 프로젝트로 첫 연결 확인 + 동시 신청 경쟁 테스트(§6) | **일부 완료(2026-11-26, §6.1)**. 두 번째 계정 흐름·오류 응답 모양·`npm run preview`·동시 신청 경쟁은 미실행 |
 | 5 | Cloudflare Pages 프로젝트·빌드 설정·환경 변수(§7) → 프리뷰 배포 확인(§8) | **개발용 공유 배포 완료(2026-11-26)**: Git 연동·main 자동 배포, 환경 변수 = 개발 프로젝트(§7), 응답 헤더·SPA 폴백·배포 사이트 Google 로그인 확인(§8). 빌드 로그의 Node 버전 등 일부 `미확인:`. 운영 출시 아님(§8.1) |
 | 6 | 운영 Supabase 프로젝트를 같은 순서로 준비 → 운영 배포(사용자 승인) → 배포 직후 스모크(§9) | `BLOCKED:`. Pages Production 환경 변수는 지금 개발 프로젝트를 가리킨다 — 운영 출시 때 바꾼다(§7) |
@@ -27,7 +27,7 @@
 |---|---|
 | Supabase 계정·프로젝트(운영용 1, 개발·프리뷰용 1 권장) | **개발용 1개 생성**(2026-11-26, 무료 플랜, 리전 Northeast Asia (Seoul) `ap-northeast-2`). 운영용은 `BLOCKED:` 미생성. `미확인:` 무료 플랜 프로젝트 수·비활성 일시중지 정책 |
 | Google Cloud 프로젝트(OAuth 클라이언트) | **개발용 생성**(2026-11-26, 게시 상태 "테스트 중" — §4). 운영용은 `BLOCKED:`(앱 이름·지원 이메일 미정 — [NEXT_STEPS #1·#2](./NEXT_STEPS.md#1-사용자-결정-필요)) |
-| Kakao Developers 앱(선택) | `BLOCKED:` 미설정(개발 프로젝트의 Kakao provider는 꺼져 있음 — §3.3). 카카오맵(공간 상세 지도·관리자 좌표 찾기)도 같은 앱의 JavaScript 키를 쓴다(§5.1) — 키 미발급 |
+| Kakao Developers 앱(선택) | **생성**(2026-12-02, 앱 이름 = 서비스 이름 — 개발용 표시 없음). 카카오맵(공간 상세 지도·관리자 좌표 찾기)용 JavaScript 키를 Pages 환경 변수에 넣었다(§5.1·§7). 카카오 로그인은 `BLOCKED:` 미설정(개발 프로젝트의 Kakao provider는 꺼져 있음 — §3.3) |
 | Git 원격 저장소(Cloudflare Pages Git 연동 시) | 준비됨: 공개 GitHub 저장소 `Minani99/HANPAN`, 프로덕션 브랜치 `main`. CI 워크플로(`.github/workflows/ci.yml`) 첫 실행 성공(2026-11-26, 커밋 `461fb9d` main push, 약 8분 — README "CI"). Cloudflare Pages가 이 저장소에 연동됨(§7) |
 | Cloudflare 계정 | **준비됨**(2026-11-26). Pages 프로젝트 `hanpan`(Git 연동 — §7) |
 | 운영 도메인 | `BLOCKED:` 브랜드·도메인 미정. 그 전에는 `<프로젝트>.pages.dev` 사용(2026-11-26 공유용 사이트가 이 주소 — §7) |
@@ -86,7 +86,7 @@
 두 방법 중 하나로 통일한다. 섞어 쓰면 적용 이력이 어긋난다. **`supabase/seed.sql`(개발용 예시 데이터)은 운영 프로젝트에서 절대 실행하지 않는다.**
 
 **A. SQL Editor(도구 설치 불필요, 권장)**
-1. 빈 프로젝트에 처음 적용할 때: `npm run db:bundle` → `supabase/.bundle/all-migrations.sql`(Git 제외)을 열어 전체를 SQL Editor에 붙여 넣고 실행한다. 마이그레이션 파일(`supabase/migrations/*.sql`, 현재 10개)을 파일명 순서로 이어 붙인 것이며 seed는 들어 있지 않다(DB 테스트 `bundle.test.ts`가 빈 DB에 한 번에 적용되는지 확인).
+1. 빈 프로젝트에 처음 적용할 때: `npm run db:bundle` → `supabase/.bundle/all-migrations.sql`(Git 제외)을 열어 전체를 SQL Editor에 붙여 넣고 실행한다. 마이그레이션 파일(`supabase/migrations/*.sql`, 현재 12개)을 파일명 순서로 이어 붙인 것이며 seed는 들어 있지 않다(DB 테스트 `bundle.test.ts`가 빈 DB에 한 번에 적용되는지 확인).
    - **2026-11-26 개발 프로젝트**: 이 묶음(9개, seed 없음)을 SQL Editor에서 한 번에 실행해 성공했다. 아래 확인 SQL 결과도 모두 기대값이었다.
    - 실무 팁: Claude 데스크톱 앱의 내장 브라우저에서는 SQL Editor에 붙여 넣기가 되지 않았다. 일반 브라우저에서 대시보드를 열어 붙여 넣고 실행했다.
 2. 이미 적용한 프로젝트에 새 마이그레이션이 추가됐을 때: 묶음 전체를 다시 실행하지 말고(테이블 생성 등이 실패한다) **새 파일만** 파일명 순서대로 실행한다. 마지막으로 적용한 파일의 타임스탬프를 주면 그 뒤 파일만 묶어 준다(2026-11-30 추가):
@@ -119,7 +119,7 @@ select count(*) as tables, count(*) filter (where not c.relrowsecurity) as no_rl
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'r';      -- 11, 0
 select count(*) from public.meetings;                 -- 운영 출시 전 0
-select code, sort_order from public.regions order by sort_order;   -- 6행, etc_daejeon = 90
+select code, sort_order from public.regions order by sort_order;   -- 10행(마이그레이션 12까지), etc_daejeon = 90
 select count(*) from public.categories;               -- 6
 select public._is_reserved_nickname('한판승부') as relaxed,          -- false
        public._is_reserved_nickname('운영진모임') as blocked;        -- true (마이그레이션 8)
@@ -130,7 +130,7 @@ where tgname = 'on_auth_user_created' and not tgisinternal;  -- 1 (가입 트리
 select has_table_privilege('anon', 'public.meetings', 'INSERT');   -- false (쓰기는 RPC만)
 ```
 
-2026-11-26 개발 프로젝트 결과(모두 기대값): public 테이블 11개·RLS 없는 테이블 0개, regions 6행, categories 6행, meetings 0행, `_is_reserved_nickname('운영진모임')` true·`('한판승부')` false, `is_admin()` 본문에 active 조건 있음, `on_auth_user_created` 트리거 1개, anon의 `public.meetings` INSERT 권한 false.
+2026-11-26 개발 프로젝트 결과(모두 기대값 — 당시 마이그레이션 1~9 기준이라 권역 6행): public 테이블 11개·RLS 없는 테이블 0개, regions 6행, categories 6행, meetings 0행, `_is_reserved_nickname('운영진모임')` true·`('한판승부')` false, `is_admin()` 본문에 active 조건 있음, `on_auth_user_created` 트리거 1개, anon의 `public.meetings` INSERT 권한 false.
 
 ### 3.2.1 새 마이그레이션 적용 → push(자동 배포) 순서 (마이그레이션 10, 2026-11-30)
 
@@ -168,10 +168,10 @@ select count(*) from public.meeting_reviews;                                    
 
 ### 3.2.2 마이그레이션 11 적용 → push 순서 (공간 연락처·지도, 2026-12-02)
 
-2026-12-02 기준 개발 프로젝트에는 마이그레이션 10까지 적용돼 있다(운영자 전달). 새 코드는 공간 응답에 새 키가 없어도 화면이 깨지지 않게 했지만(없으면 null — 전화·지도 링크가 안 보일 뿐), **관리자 공간 저장은 새 컬럼을 보내므로 DB를 먼저** 올린다. 코드가 먼저 배포되면 관리자 공간 등록·수정이 실패한다(PostgREST가 모르는 컬럼 오류).
+이 절을 쓸 때(2026-12-02) 개발 프로젝트에는 마이그레이션 10까지 적용돼 있었다(운영자 전달). **같은 날 마이그레이션 11을 적용하고 코드를 배포했다 — 아래 [결과].** 새 코드는 공간 응답에 새 키가 없어도 화면이 깨지지 않게 했지만(없으면 null — 전화·지도 링크가 안 보일 뿐), **관리자 공간 저장은 새 컬럼을 보내므로 DB를 먼저** 올린다. 코드가 먼저 배포되면 관리자 공간 등록·수정이 실패한다(PostgREST가 모르는 컬럼 오류).
 
 1. 로컬에서 `npm run verify` 통과 확인(커밋 전).
-2. `npm run db:bundle -- --after 20261130000100` → `supabase/.bundle/migrations-after-20261130000100.sql`에 `20261202000100_venue_contact_map.sql` **한 파일만** 들어 있는지 맨 위 주석으로 확인(또는 `supabase/migrations/20261202000100_venue_contact_map.sql`을 그대로 붙여 넣어도 된다 — 이때는 begin/commit 없이 실행).
+2. `npm run db:bundle -- --after 20261130000100` → `supabase/.bundle/migrations-after-20261130000100.sql`의 맨 위 주석으로 포함 파일을 확인. 2026-12-03부터는 `20261202000100_venue_contact_map.sql`과 마이그레이션 12 `20261203000100_regions_v2.sql` **두 파일**이 함께 들어간다(한 트랜잭션으로 적용돼도 성공 — `bundle.test.ts`. 12만 따로 적용하려면 이 단계에서는 11 파일만 붙여 넣고 §3.2.3을 따른다). 마이그레이션 파일을 그대로 붙여 넣으면 begin/commit 없이 실행된다.
 3. **개발 프로젝트** SQL Editor에서 실행 → 아래 확인 SQL. 실패하면 begin/commit 덕분에 아무것도 바뀌지 않는다 — 오류를 기록하고 멈춘다. 기존 공간 행은 새 컬럼이 모두 null이라 제약에 걸리지 않는다.
 4. 필요하면 `notify pgrst, 'reload schema';`(§3.2.1 4단계와 같은 이유 — 관리자 공간 저장이 "column … not found"로 실패할 때).
 5. 적용 기록(파일명·날짜)을 남긴다.
@@ -195,6 +195,39 @@ select has_function_privilege('anon', 'public.venue_to_json(public.venues)', 'EX
        has_function_privilege('anon', 'public._venues_before_write()', 'EXECUTE') as anon_trigger;      -- false
 ```
 추가 확인(publishable 키로 직접, 키·주소는 문서에 적지 않는다): `POST /rest/v1/rpc/get_venue`(공개 공간 id) 응답에 새 키가 있고, 비공개 공간 id는 `null`인지.
+
+**[결과] 개발 프로젝트(2026-12-02, 운영자 확인)**
+
+- 마이그레이션 11을 SQL Editor에서 적용한 뒤 코드(커밋 `f308587`)를 main push → 공유 사이트(Cloudflare Pages)에 배포했다. 위 확인 SQL의 개별 결과값은 기록 없음.
+- 같은 날 Pages 환경 변수에 `VITE_KAKAO_MAP_JS_KEY`를 넣었다(§5.1). 키를 넣은 `f308587` 배포에서는 CSP의 카카오 리소스 호스트가 틀려(`daumcdn.net`) 관리자 "주소로 좌표 찾기"가 실패했고, `kakaocdn.net`으로 고친 빌드(커밋 `7031f4f`)를 다시 배포한 뒤 공간 상세 지도·마커와 좌표 찾기가 동작했다(§5.1 체크리스트).
+- 2026-12-02~03 관리자 공간 탭으로 보드게임 카페 12곳을 등록·정리했다 — 관리자 공간 등록·수정(새 컬럼 포함)이 실서버에서 저장된다(§8.1). 공간 상세에 지도가 뜨므로 공개 공간 응답(`get_venue`)에 좌표 키가 실려 온다(화면으로 본 것 — 위 추가 확인의 직접 호출 기록은 없음).
+- `미확인:` 제약 위반 시 오류 메시지 형식과 칸 오류 연결(§6.1), 비공개 공간 id의 `null` 응답.
+
+### 3.2.3 마이그레이션 12 적용 → push 순서 (대전 권역 추가, 2026-12-03)
+
+마이그레이션 12(`20261203000100_regions_v2.sql`)는 regions에 4행(월평·갈마 15, 도안 60, 용전·가양 70, 송촌·중리 80)을 `on conflict (code) do nothing`으로 넣기만 한다. 기존 6개 권역의 코드·이름·정렬값과 그 권역을 쓰는 모임·프로필·공간은 바뀌지 않는다. 권역 추가의 배포 순서 근거는 [DB_SCHEMA §3](./DB_SCHEMA.md#3-기준-데이터-마이그레이션에-포함).
+
+- **DB를 먼저** 적용해도 구 프론트는 깨지지 않는다(목록에서 모르는 권역을 빼고 콘솔 경고만, 선택지는 프론트 상수라 새 권역이 안 보일 뿐).
+- **새 권역을 쓰는 공간·모임·프로필은 새 프론트가 배포된 뒤에** 만든다. 구 프론트는 응답에 모르는 권역 코드가 있으면 그 목록 전체를 오류로 처리한다. 프론트 배포 전에 SQL Editor로 새 권역 공간을 넣거나 기존 공간의 권역을 바꾸지 않는다.
+- 코드가 먼저 배포되면 새 권역 선택지가 보이지만 저장이 실패한다(DB에 행이 없어 `VALIDATION_FAILED`). 그래서 DB → 코드 순서를 지킨다.
+
+1. 로컬에서 `npm run verify` 통과 확인(커밋 전).
+2. 마이그레이션 11까지 적용한 프로젝트: `npm run db:bundle -- --after 20261202000100` → `supabase/.bundle/migrations-after-20261202000100.sql`(Git 제외)에 `20261203000100_regions_v2.sql` **한 파일만** 들어 있는지 맨 위 주석으로 확인(또는 마이그레이션 파일을 그대로 붙여 넣어도 된다 — 이때는 begin/commit 없이 실행). 마이그레이션 11을 아직 적용하지 않았다면 §3.2.2 대신 `--after 20261130000100`으로 11·12를 함께 묶는다(한 트랜잭션으로 적용돼도 성공하는지 `bundle.test.ts`가 확인).
+3. **개발 프로젝트** SQL Editor에서 실행 → 아래 확인 SQL. 두 번 실행해도 행이 늘지 않는다(멱등).
+4. 적용 기록(파일명·날짜)을 남긴다.
+5. 커밋·main push → Pages 자동 배포 → 공유용 사이트에서: 헤더 지역 선택·공간 찾기 권역 칩에 새 권역 4개가 정렬값 순서로 보이는지, 관리자 공간 폼의 권역 아래 "포함 동네: …" 도움말. 그다음 운영자가 둔산·탄방에 잘못 넣은 월평동 공간이 있으면 관리자 공간 탭에서 권역을 "월평·갈마"로 고친다.
+6. 운영 프로젝트(출시 후)도 같은 순서: 백업(`pg_dump`) → 새 파일 적용 → 확인 SQL → 코드 배포 → 새 권역 사용.
+
+확인 SQL(마이그레이션 12, 개발 프로젝트):
+```sql
+select code, name, sort_order, is_active from public.regions order by sort_order;
+-- 10행: dunsan_tanbang 10, wolpyeong_galma 15, gung_bongmyeong 20, eunhaeng_daeheung 30, noeun_jijok 40,
+--       gwanjeo_gasuwon 50, doan 60, yongjeon_gayang 70, songchon_jungni 80, etc_daejeon 90 (모두 is_active true)
+select count(*) from public.venues where region_code in ('wolpyeong_galma', 'doan', 'yongjeon_gayang', 'songchon_jungni');
+-- 0(코드 배포 전까지 0이어야 한다)
+```
+
+**[결과] 개발 프로젝트(2026-12-03, 운영자 확인)**: 마이그레이션 11까지 적용된 상태에서 `npm run db:bundle -- --after 20261202000100` 묶음(`20261203000100_regions_v2.sql` 한 파일, begin/commit)을 SQL Editor에서 실행했다(2~3단계). 확인 SQL 첫 문장: regions **10행**, 정렬 순서가 프론트 상수 `REGIONS`와 같고 모두 `is_active = true`. 둘째 문장(새 권역 공간 수)은 기록 없음. 새 프론트(권역 10개)는 이 결과 기록과 함께 push한다(5단계). 배포가 끝나면 둔산·탄방에 들어가 있는 월평동 공간 1곳을 관리자 공간 탭에서 "월평·갈마"로 옮긴다(§8.1).
 
 ### 3.3 Auth URL 설정
 
@@ -308,6 +341,8 @@ from r returning target_id;
 
 공간 상세의 지도와 관리자 공간 탭의 "주소로 좌표 찾기"에 쓴다. **키가 없어도 앱은 정상 동작한다** — 지도 영역 없이 텍스트 주소·대표 전화·네이버/카카오 외부 지도 링크만 보이고, 관리자 폼은 위도·경도를 직접 입력하라고 안내한다. 카카오 로그인(§5)과는 별개다(같은 앱을 써도 된다). 콘솔 메뉴 이름은 바뀔 수 있다.
 
+**개발용 공유 사이트 설정 상태(2026-12-02, 운영자 확인)**: Kakao Developers 앱을 만들고(앱 이름 = 서비스 이름, 개발용 표시 없음) JavaScript 키를 Pages 환경 변수 `VITE_KAKAO_MAP_JS_KEY`에 넣어 재배포했다(아래 5단계). 공유 사이트에서 지도가 뜨므로 그 출처는 사이트 도메인에 등록돼 있다(3단계 — 등록한 주소는 이 공개 저장소에 적지 않는다). 로컬 `.env.local`의 키와 `localhost` 등록 여부, Pages 미리 보기 적용 범위, 4단계의 "사용 설정" 필요 여부는 기록 없음.
+
 1. [Kakao Developers](https://developers.kakao.com) → 내 애플리케이션 → 애플리케이션 추가(이미 카카오 로그인용 앱이 있으면 그 앱).
 2. 앱 설정 → **앱 키** → **JavaScript 키**를 복사한다. REST API 키·Admin 키·네이티브 앱 키가 아니다(값 모양이 같아 가드가 구분하지 못한다 — §2).
 3. 앱 설정 → **플랫폼** → Web → **사이트 도메인**에 지도를 띄울 출처를 정확히 등록한다(스킴·포트 포함, 경로 없음):
@@ -324,18 +359,21 @@ from r returning target_id;
 
 > **운영 주의 — 카카오가 리소스 호스트를 바꾸면 지도가 막힌다.** CSP는 확인한 카카오 호스트만 허용한다. 2026-12-02 첫 배포에서 로더가 리소스를 `daumcdn.net`이 아닌 `kakaocdn.net`에서 불러와 "주소로 좌표 찾기"가 실패했다(같은 날 수정 — [SECURITY §7.1](./SECURITY.md#71-카카오맵-sdk와-csp-2026-12-02)). 지도나 좌표 찾기가 갑자기 안 되면 공간 상세 콘솔의 CSP 위반("Refused to load …")에서 막힌 호스트를 확인하고, `scripts/lib/security-headers.mjs`의 `KAKAO_MAP_*_SOURCES`·테스트·SECURITY §7.1을 함께 고쳐 다시 배포한다. 와일드카드로 넓히지 않는다.
 
-**실제 키로 확인할 체크리스트**(2026-12-02: 실제 키로 로더 설정을 받아 리소스 호스트는 확인했다 — 아래 둘째 항목. 나머지는 고친 CSP로 배포한 뒤 확인한다. 결과는 TEST_PLAN §4.2·CHANGELOG에 기록)
+**실제 키로 확인할 체크리스트**(2026-12-02: 실제 키로 로더 설정을 받아 리소스 호스트를 확인했고, 고친 CSP 빌드(커밋 `7031f4f`)를 공유 사이트에 배포한 뒤 지도·마커·SDK/타일 응답·콘솔·주소 검색을 확인했다 — `[x]` 항목, 운영자 확인. `[ ]` 항목은 아직이다. 결과는 TEST_PLAN §4.2·CHANGELOG에 기록)
 
 - [ ] 로컬 `npm run dev`(5173, `.env.local`에 키 — mock이면 `npm run dev:e2e`): `/venues/seed-venue-01`에 지도가 뜨고 마커 1개, 확대 수준이 골목·건물 단위(레벨 3)인지. 마우스 휠로 페이지가 스크롤되고 지도가 확대되지 않는지, 끌어서 이동은 되는지.
 - [x] 리소스 호스트(2026-12-02, 실제 키로 받은 로더 설정): 본 스크립트 `t1.kakaocdn.net/mapjsapi/js/main/4.5.31/kakao.js`·`…/libs/services/1.1.5/services.js`, 이미지 `t1.kakaocdn.net/mapjsapi/images/`, 기본 지도 타일 **`mts.kakaocdn.net`**(스카이뷰 `map.kakaocdn.net`, 하이브리드 `image.kakaocdn.net`), 주소 검색 `dapi.kakao.com` → CSP에 반영. 처음 넣은 `daumcdn.net` 호스트는 틀렸다(위 운영 주의).
-- [ ] 고친 CSP로 배포한 뒤 같은 화면 Network 탭: `dapi.kakao.com/v2/maps/sdk.js?appkey=…&autoload=false&libraries=services` 1번, 위 호스트의 스크립트·이미지·타일이 모두 200이고 CSP에 막힌 요청이 없는지. 다른 화면(홈·모임 상세·공간 목록)에서는 카카오 요청이 0건인지.
-- [ ] https 배포(공유 사이트)에서 공간 상세 콘솔: CSP 위반이 SDK의 `eval` 시험 1건(`'unsafe-eval'` 관련 — 기능 영향 없음, SECURITY §7.1) 외에 없는지. 지도 타일·마커가 실제로 보이는지. 마커를 클릭했을 때 `javascript:` 관련 위반이 생기지 않는지.
-- [ ] 관리자 공간 탭: "주소로 좌표 찾기" → 위도·경도가 채워지는지(Network: `dapi.kakao.com/v2/local/search/address.json`), 결과가 여럿인 주소에서 "첫 번째 좌표를 넣었어요" 안내, 없는 주소에서 오류 문구.
+- [x] 고친 CSP로 배포한 뒤 공간 상세 Network 탭(2026-12-02, 공유 사이트): 지도 SDK·타일 요청이 모두 200, CSP에 막힌 요청 없음.
+- [ ] 같은 Network 탭에서 SDK 로더(`dapi.kakao.com/v2/maps/sdk.js?appkey=…&autoload=false&libraries=services`) 요청이 1번뿐인지(기록 없음), 다른 화면(홈·모임 상세·공간 목록)에서는 카카오 요청이 0건인지.
+- [x] https 배포(공유 사이트)의 공간 상세(2026-12-02): 지도 타일·마커가 실제로 보인다. 콘솔에 CSP 위반·오류 없음 — SDK의 `eval` 시험이 남길 것으로 예상한 위반 보고 1건(`'unsafe-eval'` 관련, SECURITY §7.1)도 보이지 않았다(이유 `미확인:`).
+- [ ] 마커를 클릭했을 때 `javascript:` 관련 위반이 생기지 않는지.
+- [x] 관리자 공간 탭(2026-12-02, 공유 사이트): "주소로 좌표 찾기" → 실제 카카오 주소 검색으로 위도·경도가 채워진다.
+- [ ] 같은 버튼: 결과가 여럿인 주소에서 "첫 번째 좌표를 넣었어요" 안내, 없는 주소에서 오류 문구(Network: `dapi.kakao.com/v2/local/search/address.json`).
 - [ ] 사이트 도메인에 **등록하지 않은** 출처(예: 미리 보기 주소)에서 열었을 때 지도 대신 "지도를 불러오지 못했어요" 안내만 나오고 주소·외부 링크·나머지 화면은 그대로인지(SDK 401 → `error`).
 - [ ] 휴대폰(390px 안팎)에서 지도 높이 220px 안팎, 데스크톱 300px 안팎, 회전·창 크기 변경 후에도 마커가 가운데인지.
 - [ ] 스크린리더로 지도 영역이 "<공간 이름> 위치 지도"로 읽히고, 그 아래 주소·외부 지도 링크로 같은 정보를 얻을 수 있는지.
 - [ ] 콘솔 사용량(쿼터) 화면에서 호출 수가 보이는지, 공유 사이트 트래픽에 비해 여유가 있는지(`미확인:` 쿼터).
-- [ ] 지도가 보이는 화면 스크린샷을 `docs/screenshots/venues-map/`에 추가(키 없이 찍을 수 없어 이번에는 없음).
+- [ ] 지도가 보이는 화면 스크린샷을 `docs/screenshots/venues-map/`에 추가(아직 없음 — 2026-12-02 코드 작업 때는 키가 없어 찍지 못했다).
 
 ## 6. 첫 연결 확인 순서 (개발용 프로젝트에서 먼저)
 
@@ -397,7 +435,7 @@ from r returning target_id;
 |---|---|
 | 참가 신청·취소, 승인·거절, 출석, 대기 | 두 번째 계정 필요(Google 테스트 사용자로 추가 — §4) |
 | 신고 접수 | 두 번째 계정 또는 다른 사람의 모임 필요 |
-| 관리자 공간 저장 | 테이블 직접 insert/update의 응답과 제약 오류 메시지 형식이 여전히 `BLOCKED:`(어댑터의 detail 추출이 메시지 형식에 기댄다) |
+| 관리자 공간 저장 | **저장 성공은 2026-12-02~03 확인**(공유 사이트 관리자 공간 탭으로 공간 12곳 등록·수정 — §8.1). 제약 오류 메시지 형식은 여전히 `BLOCKED:`(어댑터의 detail 추출이 메시지 형식에 기댄다) |
 | 카테고리 활성 전환, 모임 숨김, 계정 제한 | 관리자 쓰기 — 아직 하지 않음 |
 | 프로필 수정 화면, 탈퇴 요청 | 아직 하지 않음. 탈퇴 요청은 앱에서 되돌릴 수 없으므로(관리자 상태 변경도 탈퇴 요청 계정은 불가) 관리자 계정이 아닌 별도 계정으로 시험한다 |
 | 로그아웃·다른 탭 로그아웃, returnTo 복귀 | 아직 하지 않음(§6 7·5단계) |
@@ -405,7 +443,7 @@ from r returning target_id;
 | 동시 신청 경쟁(race-test) | 미실행 — [TEST_PLAN §4.1](./TEST_PLAN.md#41-동시-신청-경쟁-테스트-실행-절차-개발용-supabase) |
 | 마이그레이션 6 `drop function` 뒤 스키마 캐시 | **새 프로젝트에서는 해당 없음**(1~9를 한 번에 적용). 기존 프로젝트에 추가 적용할 때는 여전히 `미확인:`(§3.2) |
 | `npm run preview`(4173) 흐름·CSP | 미실행(§6 11단계) |
-| Kakao | 미설정 |
+| Kakao 로그인 | 미설정. 카카오맵(지도·주소 검색)은 2026-12-02 설정·확인 — §5.1 |
 | 운영 배포 | 운영 프로젝트 없음(`BLOCKED:`). 개발용 공유 사이트(Cloudflare Pages)는 같은 날 배포·확인 — §8 |
 
 **남은 확인용 데이터**: 개발 프로젝트에 확인용 모임 **"[테스트] 실서버 연결 확인 모임" 1개**가 남아 있다. 운영이 아닌 개발 프로젝트라 두어도 된다(운영 배포 직후 스모크에서 만드는 테스트 모임은 §9대로 바로 정리한다). 정리하려면 모임장 계정으로 참가자 관리 화면 → **모임 취소**(또는 관리자 도구 모임 탭 → 취소). 모임 취소도 아직 실서버에서 확인하지 않은 동작이므로 두 번째 계정 흐름을 확인할 때 함께 하면 된다. 취소한 모임 행은 지워지지 않고 취소 상태로 남는다.
@@ -434,7 +472,7 @@ from r returning target_id;
    - `VITE_SUPABASE_URL` = 개발 프로젝트 Project URL, `VITE_SUPABASE_ANON_KEY` = 개발 프로젝트 publishable 키, `VITE_AUTH_KAKAO_ENABLED` = `false`.
    - 생성 화면 설명에 따르면 이 값은 **프로덕션과 미리 보기 환경 모두**에 적용된다. 그래서 main 배포와 다른 브랜치의 미리 보기 배포가 모두 개발 Supabase를 쓴다(§7.1).
    - `VITE_SITE_URL`은 넣지 않았다. 모임 공유 링크는 현재 origin(배포 주소)으로 만들어진다. `NODE_VERSION`도 넣지 않았다(위 3).
-   - `VITE_KAKAO_MAP_JS_KEY`(2026-12-02 추가)는 아직 넣지 않았다(키 미발급) — 넣는 순서는 §5.1. 넣지 않으면 공간 상세에 지도 없이 외부 지도 링크만 보인다.
+   - `VITE_KAKAO_MAP_JS_KEY`(2026-12-02 추가): 같은 날 카카오맵 JavaScript 키를 넣고 재배포했다(순서는 §5.1, 값은 문서에 적지 않는다). 프로덕션·미리 보기 적용 범위는 기록 없음. 비우면 공간 상세에 지도 없이 외부 지도 링크만 보인다.
    - 운영 출시 때는 §2 표대로 Production을 운영 프로젝트 값으로 바꾸고 Preview(개발 프로젝트)와 **따로** 둔다. 값을 바꾸면 재배포해야 반영된다(§2).
 5. 정적 파일 규칙(빌드 출력 루트에 둔다):
    - `_headers`: 저장소에 없다. `npm run build`가 env에 맞춰 생성한다(CSP connect-src = Supabase origin). 정책과 이유는 [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp).
@@ -497,9 +535,17 @@ Git 연동이라 push가 곧 배포다. 2026-11-26 설정 그대로일 때:
 **친구에게 공유하기 전 체크**
 
 - [ ] 체험자의 Google 이메일을 테스트 사용자에 추가한다(Google 인증 플랫폼 → 대상 → 테스트 사용자 — §4 3단계). 이메일은 문서·저장소에 적지 않는다.
-- [ ] 실제 모임과 공간 정보를 넣어 둔다. 공간은 관리자 도구 공간 탭으로 등록한다([OPERATIONS §4](./OPERATIONS.md#4-공간-정보-등록-기준)). 관리자 공간 저장은 실서버에서 아직 확인하지 않은 동작이니 저장 결과를 확인한다(§6.1).
+- [x] 공간 정보를 넣어 둔다 — 2026-12-02~03 보드게임 카페 12곳(아래 "운영 데이터"). 공간은 관리자 도구 공간 탭으로 등록한다([OPERATIONS §4](./OPERATIONS.md#4-공간-정보-등록-기준)).
+- [ ] 실제 모임을 넣어 둔다.
 - [ ] 알림 기능이 없다고 안내한다(일정 변경·취소는 모임장이 따로 알려야 한다).
 - [ ] 개인정보처리방침이 법률 검토 전 **초안**이라는 점을 알린다(`/policies/privacy` — 초안 배너).
+
+**운영 데이터(2026-12-02~03)**
+
+- 공유 사이트 관리자 화면으로 보드게임 카페 12곳을 등록·정리했다. 관리자 공간 등록·수정이 실서버에서 저장되는 것도 이로써 확인했다(제약 오류 문구는 §6.1대로 미확인).
+- 넣은 것은 사실 정보뿐이다: 대표 전화·주소(프랜차이즈 공식 매장 목록 또는 지도 서비스의 장소 정보), 좌표(카카오 장소·주소 검색 결과), 네이버 지도·카카오맵 장소 링크, 정보 확인일. 지도 서비스의 사진·리뷰·영업시간 문구는 넣지 않았다([OPERATIONS §4](./OPERATIONS.md#4-공간-정보-등록-기준)).
+- 개별 상호·전화번호는 이 공개 저장소에 적지 않는다(개수만 기록).
+- 월평동 공간 1곳은 권역 추가 전에 넣어 둔산·탄방에 들어가 있다. 새 프론트(권역 10개) 배포 직후 관리자 공간 탭에서 "월평·갈마"로 옮긴다([§3.2.3](#323-마이그레이션-12-적용--push-순서-대전-권역-추가-2026-12-03), [OPERATIONS §4.1](./OPERATIONS.md#41-권역-고르는-기준-2026-12-03)).
 
 ## 9. 배포 직후 스모크 체크리스트 (운영)
 

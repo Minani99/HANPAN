@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { REGIONS } from '../../domain/regions';
 import { normalizeVenuePhone, venueCoordinates } from '../../domain/venues';
 import { safeKakaoPlaceUrl, safeNaverPlaceUrl } from '../../lib/externalUrl';
 import type { MeetingInput, VenueInput } from '../types';
@@ -140,6 +141,33 @@ describe('mock: 모임 입력의 공간·게임 규칙(DB와 같다)', () => {
     for (const venueId of ['seed-venue-11', 'seed-venue-03', 'no-such-venue']) {
       await expect(adapter.createMeeting(base({ venueId }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED', detail: 'venue_id' });
     }
+  });
+
+  it('새 권역(마이그레이션 12): 공간 목록은 권역 정렬값 순(DB regions.sort_order와 같음)·필터, 그 권역 공간으로 모임 생성', async () => {
+    const admin = adapterAs(DEV_ACCOUNT_IDS.admin);
+    const wolpyeong = await admin.adminSaveVenue(null, { ...VENUE_INPUT, name: '월평 예시 카페', regionCode: 'wolpyeong_galma', isPublic: true });
+    await admin.adminSaveVenue(null, { ...VENUE_INPUT, name: '송촌 예시 공간', regionCode: 'songchon_jungni', isPublic: true });
+
+    const venues = await admin.listVenues({});
+    const sortOrders = venues.map((venue) => REGIONS.find((region) => region.code === venue.regionCode)!.sortOrder);
+    expect(sortOrders).toEqual([...sortOrders].sort((a, b) => a - b));
+    const codes = venues.map((venue) => venue.regionCode);
+    // 월평·갈마(15)는 둔산·탄방(10)과 궁동·봉명(20) 사이, 송촌·중리(80)는 그 외 대전(90) 앞
+    expect(codes.indexOf('wolpyeong_galma')).toBe(codes.lastIndexOf('dunsan_tanbang') + 1);
+    expect(codes.indexOf('gung_bongmyeong')).toBe(codes.indexOf('wolpyeong_galma') + 1);
+    expect(codes.indexOf('songchon_jungni')).toBeLessThan(codes.indexOf('etc_daejeon'));
+    expect((await admin.listVenues({ region: 'wolpyeong_galma' })).map((venue) => venue.name)).toEqual(['월평 예시 카페']);
+
+    const user = createMockAdapter({ delayMs: 0, persist: false, now: () => NOW, db: admin.snapshot(), sessionUserId: DEV_ACCOUNT_IDS.userB });
+    const id = await user.createMeeting(base({ regionCode: 'wolpyeong_galma', venueId: wolpyeong }));
+    expect(await user.getMeeting(id)).toMatchObject({ regionCode: 'wolpyeong_galma', venueName: '월평 예시 카페' });
+    // 권역이 다른 새 권역 공간은 그대로 거부(권역 일치 규칙)
+    await expect(user.createMeeting(base({ regionCode: 'doan', venueId: wolpyeong }))).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      detail: 'venue_id',
+    });
+    expect((await user.listMeetings({ region: 'wolpyeong_galma' }, { limit: 20, offset: 0 })).items.map((m) => m.id)).toEqual([id]);
+    expect((await user.listMeetings({ q: '월평' }, { limit: 20, offset: 0 })).items.map((m) => m.id)).toContain(id);
   });
 
   it('비활성 카테고리는 새 모임에서 거부, 기존 모임은 유지', async () => {

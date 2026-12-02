@@ -125,12 +125,17 @@ describe('createMockAdapter', () => {
       'holdem_social',
     ]);
     expect(categories.find((c) => c.id === 'holdem_social')?.name).toBe('홀덤(비금전)');
+    // 마이그레이션 12: 월평·갈마(15)·도안(60)·용전·가양(70)·송촌·중리(80) 추가 — 정렬값 순서
     expect((await adapter.listRegions()).map((r) => r.name)).toEqual([
       '둔산·탄방',
+      '월평·갈마',
       '궁동·봉명',
       '은행·대흥',
       '노은·지족',
       '관저·가수원',
+      '도안',
+      '용전·가양',
+      '송촌·중리',
       '그 외 대전',
     ]);
   });
@@ -148,7 +153,7 @@ describe('createMockAdapter', () => {
     await expect(adapter.listCategories()).rejects.toThrow();
     await expect(adapter.listRegions()).rejects.toThrow();
     __setMockFailure(false);
-    await expect(adapter.listRegions()).resolves.toHaveLength(6);
+    await expect(adapter.listRegions()).resolves.toHaveLength(10);
   });
 });
 

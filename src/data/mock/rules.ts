@@ -18,7 +18,7 @@ import {
   isReservedNickname,
 } from '../../domain/limits';
 import { isAttendanceWindowOpen } from '../../domain/participation';
-import { isRegionCode } from '../../domain/regions';
+import { REGIONS, isRegionCode } from '../../domain/regions';
 import { REPORT_LIMITS, REPORT_REASONS, REPORT_STATUSES } from '../../domain/reports';
 import { VENUE_LIMITS, VENUE_TYPES, isValidLatitude, isValidLongitude, normalizeVenuePhone } from '../../domain/venues';
 import { normalizeQuery } from '../../lib/filters';
@@ -845,11 +845,9 @@ export function findCountMismatches(db: MockDb): string[] {
 /* 공간 (공개 조회) — list_public_venues / get_venue                     */
 /* ------------------------------------------------------------------ */
 
-const REGION_ORDER = new Map<string, number>(
-  ['dunsan_tanbang', 'gung_bongmyeong', 'eunhaeng_daeheung', 'noeun_jijok', 'gwanjeo_gasuwon', 'etc_daejeon'].map(
-    (code, index) => [code, index],
-  ),
-);
+/** DB와 같은 권역 정렬(regions.sort_order). 모르는 코드는 맨 뒤 */
+const REGION_ORDER = new Map<string, number>(REGIONS.map((region) => [region.code, region.sortOrder]));
+const UNKNOWN_REGION_ORDER = Number.MAX_SAFE_INTEGER;
 
 function toVenue(record: MockVenueRecord): Venue {
   const { createdBy: _createdBy, ...venue } = record;
@@ -859,7 +857,7 @@ function toVenue(record: MockVenueRecord): Venue {
 function sortVenues(venues: readonly MockVenueRecord[]): MockVenueRecord[] {
   return [...venues].sort(
     (a, b) =>
-      (REGION_ORDER.get(a.regionCode) ?? 99) - (REGION_ORDER.get(b.regionCode) ?? 99) ||
+      (REGION_ORDER.get(a.regionCode) ?? UNKNOWN_REGION_ORDER) - (REGION_ORDER.get(b.regionCode) ?? UNKNOWN_REGION_ORDER) ||
       a.name.localeCompare(b.name, 'ko-KR') ||
       a.id.localeCompare(b.id),
   );

@@ -133,12 +133,17 @@ describe('supabase/adapter 요청 모양', () => {
     client.rpcResponses.set('table:regions', {
       data: [
         { code: 'dunsan_tanbang', name: '둔산·탄방', sort_order: 10 },
+        { code: 'wolpyeong_galma', name: '월평·갈마', sort_order: 15 },
+        { code: 'songchon_jungni', name: '송촌·중리', sort_order: 80 },
         { code: 'etc_daejeon', name: '그 외 대전', sort_order: 90 },
       ],
       error: null,
     });
+    // 마이그레이션 12의 새 권역 코드도 프론트가 아는 코드라 빠지지 않는다
     await expect(adapter.listRegions()).resolves.toEqual([
       { code: 'dunsan_tanbang', name: '둔산·탄방', sortOrder: 10 },
+      { code: 'wolpyeong_galma', name: '월평·갈마', sortOrder: 15 },
+      { code: 'songchon_jungni', name: '송촌·중리', sortOrder: 80 },
       { code: 'etc_daejeon', name: '그 외 대전', sortOrder: 90 },
     ]);
     await adapter.listCategories();

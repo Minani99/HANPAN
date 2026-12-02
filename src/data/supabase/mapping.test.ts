@@ -281,5 +281,18 @@ describe('supabase/mapping 참가·프로필·기타', () => {
       { code: 'etc_daejeon', name: '그 외 대전', sortOrder: 90 },
     ]);
     expectContractError(() => parseRegions([{ code: 'etc_daejeon', name: '그 외 대전' }]), 'regions');
+
+    // 마이그레이션 12의 새 권역은 정렬값 순서로 끼워 넣고, 프론트가 모르는 코드(다음에 추가할 권역)는 경고 후 뺀다
+    warn.mockClear();
+    expect(
+      parseRegions([
+        { code: 'gung_bongmyeong', name: '궁동·봉명', sort_order: 20 },
+        { code: 'doan', name: '도안', sort_order: 60 },
+        { code: 'future_region', name: '새 권역', sort_order: 85 },
+        { code: 'wolpyeong_galma', name: '월평·갈마', sort_order: 15 },
+        { code: 'dunsan_tanbang', name: '둔산·탄방', sort_order: 10 },
+      ]).map((region) => region.code),
+    ).toEqual(['dunsan_tanbang', 'wolpyeong_galma', 'gung_bongmyeong', 'doan']);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('future_region'));
   });
 });

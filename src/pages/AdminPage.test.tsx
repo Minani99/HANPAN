@@ -234,6 +234,61 @@ describe('AdminPage 관리자', () => {
     });
   });
 
+  it('공간 탭: 권역 아래 포함 동네 도움말(대표 전화 도움말과 같은 마크업·aria-describedby) — 권역을 바꾸면 문구가 바뀐다', async () => {
+    vi.stubEnv('VITE_KAKAO_MAP_JS_KEY', '');
+    const user = userEvent.setup();
+    renderAdmin(DEV_ACCOUNT_IDS.admin, '/admin?tab=venues');
+    const rows = await screen.findAllByTestId('admin-venue');
+
+    // 기존 공간 수정: 그 공간의 권역(궁동·봉명) 문구로 시작
+    await user.click(within(rows.find((row) => row.textContent?.includes('보드게임 카페 C'))!).getByRole('button', { name: '보드게임 카페 C 수정' }));
+    let editor = screen.getByTestId('venue-editor');
+    expect(within(editor).getByLabelText('권역')).toHaveAccessibleDescription('포함 동네: 궁동·봉명동·어은동·장대동(충남대·KAIST·유성온천 주변)');
+    await user.click(within(editor).getByRole('button', { name: '취소' }));
+
+    await user.click(screen.getByRole('button', { name: '새 공간 등록' }));
+    editor = screen.getByTestId('venue-editor');
+    const region = within(editor).getByLabelText('권역');
+    expect(within(region).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      '권역을 골라 주세요',
+      '둔산·탄방',
+      '월평·갈마',
+      '궁동·봉명',
+      '은행·대흥',
+      '노은·지족',
+      '관저·가수원',
+      '도안',
+      '용전·가양',
+      '송촌·중리',
+      '그 외 대전',
+    ]);
+    expect(region).toHaveAccessibleDescription('권역을 고르면 포함 동네를 보여 드려요.');
+
+    await user.selectOptions(region, 'wolpyeong_galma');
+    expect(region).toHaveAccessibleDescription('포함 동네: 월평동·갈마동·만년동');
+    const hint = document.getElementById(region.getAttribute('aria-describedby') ?? '');
+    expect(hint).toHaveTextContent('포함 동네: 월평동·갈마동·만년동');
+    // 같은 폼의 대표 전화 도움말과 같은 요소·클래스(FieldMessages의 hint)
+    const phone = within(editor).getByLabelText('대표 전화 (선택)');
+    const phoneHint = document.getElementById(phone.getAttribute('aria-describedby') ?? '');
+    expect(phoneHint).not.toBeNull();
+    expect(hint?.tagName).toBe(phoneHint?.tagName);
+    expect(hint?.className).toBe(phoneHint?.className);
+    expect(hint?.id).toBe(`${region.id}-hint`);
+
+    await user.selectOptions(region, 'doan');
+    expect(region).toHaveAccessibleDescription('포함 동네: 도안동·용계동·학하동');
+    await user.selectOptions(region, 'etc_daejeon');
+    expect(region).toHaveAccessibleDescription('포함 동네: 위 권역에 없는 대전 지역');
+
+    // 권역을 비우고 저장 → 오류가 생겨도 도움말은 남고, aria-describedby = 도움말 + 오류
+    await user.selectOptions(region, '');
+    await user.click(within(editor).getByTestId('venue-save'));
+    expect(region.getAttribute('aria-describedby')?.split(' ')).toEqual([`${region.id}-hint`, `${region.id}-error`]);
+    expect(region).toHaveAccessibleDescription(expect.stringContaining('권역을 고르면 포함 동네를 보여 드려요.'));
+    expect(region).toHaveAccessibleDescription(expect.stringContaining('권역을 골라 주세요.'));
+  });
+
   it('공간 탭: 키가 있으면 "주소로 좌표 찾기" → 첫 결과 좌표를 채우고, 결과가 여럿이면 확인 안내, 없으면 오류', async () => {
     vi.stubEnv('VITE_KAKAO_MAP_JS_KEY', 'test-key');
     const fake = createFakeKakaoMaps({

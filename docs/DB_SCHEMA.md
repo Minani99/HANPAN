@@ -1,7 +1,7 @@
 # DB 스키마 명세 (Supabase Postgres)
 
-상태: 공간 연락처·지도 반영 (2026-12-02 — 마이그레이션 11: venues `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개, `_venues_before_write`·`venue_to_json` 교체, §2.3·§9.17·§9.18·§17). 이전: 모임 후기·평점 반영 (2026-11-30 — 마이그레이션 10: `meeting_reviews`·게임 확장·후기 RPC·모임의 게임 연결 검증, §2.1·§2.6·§9.19~§9.22). 이전: Phase 5 반영 (2026-11-25 — `is_admin()`에 계정 상태 반영(마이그레이션 9). Phase 4: 공간 조회 RPC·탐색 목록 공간 필터, 관리자 조회 RPC·관리자 테이블 쓰기 감사 트리거, 닉네임 예약어 '운영진'). Phase 3: 닉네임 예약어 완화 마이그레이션, Supabase 어댑터 매핑. 이 문서와 `supabase/migrations/*.sql`이 일치해야 한다. 스키마를 바꿀 때는 이 문서를 먼저 고친다.
-검증: `npm run test:db`(PGlite) — 결과와 한계는 [TEST_PLAN §5](./TEST_PLAN.md#5-db-테스트-목록-pglite), 어댑터 → SQL 계약은 [TEST_PLAN §6](./TEST_PLAN.md#6-어댑터-계약-테스트-pglite). 실제 Supabase(개발 프로젝트)에서는 RLS 활성·일부 권한만 재확인했다(2026-11-26 마이그레이션 1~9, [DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용)). 2026-12-02 기준 개발 프로젝트에는 마이그레이션 10까지 적용돼 있다(운영자 전달 — 이 문서에서 직접 확인한 기록은 아님). 마이그레이션 11은 미적용([DEPLOYMENT §3.2.2](./DEPLOYMENT.md#322-마이그레이션-11-적용--push-순서-공간-연락처지도-2026-12-02)).
+상태: 대전 권역 4개 추가 (2026-12-03 — 마이그레이션 12: regions에 `wolpyeong_galma`·`doan`·`yongjeon_gayang`·`songchon_jungni` 행 추가(멱등, 기존 행 미변경), 권역별 포함 동네·권역 추가 배포 순서, §0·§3). 이전: 공간 연락처·지도 반영 (2026-12-02 — 마이그레이션 11: venues `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개, `_venues_before_write`·`venue_to_json` 교체, §2.3·§9.17·§9.18·§17). 이전: 모임 후기·평점 반영 (2026-11-30 — 마이그레이션 10: `meeting_reviews`·게임 확장·후기 RPC·모임의 게임 연결 검증, §2.1·§2.6·§9.19~§9.22). 이전: Phase 5 반영 (2026-11-25 — `is_admin()`에 계정 상태 반영(마이그레이션 9). Phase 4: 공간 조회 RPC·탐색 목록 공간 필터, 관리자 조회 RPC·관리자 테이블 쓰기 감사 트리거, 닉네임 예약어 '운영진'). Phase 3: 닉네임 예약어 완화 마이그레이션, Supabase 어댑터 매핑. 이 문서와 `supabase/migrations/*.sql`이 일치해야 한다. 스키마를 바꿀 때는 이 문서를 먼저 고친다.
+검증: `npm run test:db`(PGlite) — 결과와 한계는 [TEST_PLAN §5](./TEST_PLAN.md#5-db-테스트-목록-pglite), 어댑터 → SQL 계약은 [TEST_PLAN §6](./TEST_PLAN.md#6-어댑터-계약-테스트-pglite). 실제 Supabase(개발 프로젝트)에서는 RLS 활성·일부 권한만 재확인했다(2026-11-26 마이그레이션 1~9, [DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용)). 개발 프로젝트에는 마이그레이션 12까지 적용돼 있다. 10은 운영자 전달(2026-12-02 기준 — 이 문서에서 직접 확인한 기록은 아님). 11은 2026-12-02 적용(운영자 확인 — 확인 SQL 결과값은 기록 없음, 관리자 공간 저장과 공간 상세 지도가 동작, [DEPLOYMENT §3.2.2](./DEPLOYMENT.md#322-마이그레이션-11-적용--push-순서-공간-연락처지도-2026-12-02)). 12는 2026-12-03 적용(확인 SQL: regions 10행, 정렬 순서 = 프론트 `REGIONS`, 모두 `is_active = true` — [DEPLOYMENT §3.2.3](./DEPLOYMENT.md#323-마이그레이션-12-적용--push-순서-대전-권역-추가-2026-12-03)).
 관련 문서: [ARCHITECTURE](./ARCHITECTURE.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md) · [OPERATIONS](./OPERATIONS.md)
 
 ## 0. 공통 규칙
@@ -17,7 +17,7 @@
 | `20261124000100_schema.sql` | enum, 테이블, 제약조건, 인덱스, RLS 활성화 |
 | `20261124000200_access_control.sql` | 일괄 revoke·기본 권한 회수, 정책용 함수 `is_admin()`·`is_meeting_host()`, 테이블·컬럼 grant, RLS 정책 |
 | `20261124000300_functions.sql` | 내부 보조 함수, 트리거, 조회·쓰기·관리자 RPC, 함수별 EXECUTE 권한 |
-| `20261124000400_reference_data.sql` | 권역·카테고리 기준 데이터(멱등) |
+| `20261124000400_reference_data.sql` | 권역(처음 6개)·카테고리 기준 데이터(멱등) |
 | `20261124000500_nickname_rules.sql` | 닉네임 예약어 함수 `_is_reserved_nickname` 교체(§9.12). 이미 적용된 환경을 고려해 기존 파일은 고치지 않고 `create or replace`로 함수만 바꾼다 |
 | `20261124000600_venues_read.sql` | 공간 공개 조회 `venue_to_json`·`list_public_venues`·`get_venue`(§9.17), `list_public_meetings`에 `p_venue_id` 추가(기존 함수 drop 후 재생성 — 오버로드 방지) |
 | `20261124000700_admin_tools.sql` | 관리자 조회 RPC `admin_list_meetings`·`admin_list_report_items`·`admin_list_venues`·`admin_list_categories`(§9.15), 공간 쓰기 보정 트리거 `_venues_before_write`, 관리자 테이블(venues·categories·games) 쓰기 감사 트리거 `_audit_admin_table_change`(§9.18) |
@@ -25,6 +25,7 @@
 | `20261124000900_admin_requires_active.sql` | `is_admin()`을 "admin_roles 행 + `profiles.status = 'active'`"로 교체(§9.1, Phase 5 검수). 함수만 `create or replace` — 정책은 함수를 OID로 참조하므로 다시 만들지 않는다. 권한 revoke/grant는 마이그레이션 2와 같게 다시 명시 |
 | `20261130000100_meeting_reviews.sql` | 모임 후기·평점(§2.6, §9.19~§9.22): games에 `is_story`·`description` + 쓰기 보정 트리거 `_games_before_write`, 칭찬 태그 허용 목록 `_review_host_tags()`, 테이블 `meeting_reviews`(RLS·권한 없음 — RPC만), `reports.target_review_id`, `_meeting_input` 교체(게임 활성·카테고리 일치 §9.4), `admin_list_report_items` 교체(reviewId·reviewComment), 후기·게임 RPC 13개. enum은 추가하지 않는다(같은 트랜잭션에서 새 enum 값을 쓰면 실패). 교체한 두 함수는 원본 본문 + `-- (마이그레이션 10)` 표시 줄만 다르다(DB 테스트가 비교). 마이그레이션 1~9 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
 | `20261202000100_venue_contact_map.sql` | 공간 연락처·지도(§2.3, §9.17·§9.18): venues에 `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개(전화 형식·좌표 쌍·위도 범위·경도 범위·네이버/카카오 링크 접두사), `_venues_before_write` 교체(새 텍스트 컬럼도 공백 제거·빈 값 null), `venue_to_json` 교체(새 키 5개, 기존 키 유지). 교체한 두 함수는 원본 본문 + `-- (마이그레이션 11)` 표시 줄만 다르다(DB 테스트가 비교). 감사 트리거는 그대로(바뀐 필드 이름만). 마이그레이션 1~10 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
+| `20261203000100_regions_v2.sql` | 대전 권역 4개 추가(§3): `wolpyeong_galma` 월평·갈마 15, `doan` 도안 60, `yongjeon_gayang` 용전·가양 70, `songchon_jungni` 송촌·중리 80. `insert … on conflict (code) do nothing` 한 문장뿐 — 다시 실행해도 10행, 기존 6개 행과 운영자가 바꾼 이름·정렬값은 그대로(DB 테스트 `regions-v2.test.ts`). 마이그레이션 1~11 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
 
   정책이 `is_admin()`·`is_meeting_host()`를 참조하므로 이 두 함수는 ②에 둔다(처음 제안한 ②권한 ③함수 순서에서 조정).
 - 마이그레이션은 Supabase와 PGlite 테스트 하네스 양쪽에서 돈다. `auth` 스키마·`auth.users`를 만들지 않고(Supabase에 이미 있음, 테스트는 스텁), 확장(extension)을 쓰지 않는다. 스토리지 버킷도 만들지 않는다(§18).
@@ -273,20 +274,41 @@
 
 ## 3. 기준 데이터 (마이그레이션에 포함)
 
-| regions.code | name | sort | categories.id | name | sort |
-|---|---|---|---|---|---|
-| `dunsan_tanbang` | 둔산·탄방 | 10 | `party` | 파티·캐주얼 | 10 |
-| `gung_bongmyeong` | 궁동·봉명 | 20 | `deduction` | 추리·마피아 | 20 |
-| `eunhaeng_daeheung` | 은행·대흥 | 30 | `strategy` | 전략 | 30 |
-| `noeun_jijok` | 노은·지족 | 40 | `murder_mystery` | 머더미스터리 | 40 |
-| `gwanjeo_gasuwon` | 관저·가수원 | 50 | `mahjong_etc` | 마작·기타 | 50 |
-| `etc_daejeon` | 그 외 대전 | 90 | `holdem_social` | 홀덤(비금전) | 60 |
+**권역(regions)** — 마이그레이션 4(처음 6개)·마이그레이션 12(2026-12-03, 4개 추가). 포함 동네는 행정 경계가 아니라 운영자가 공간·모임의 권역을 고르는 기준이다. DB 컬럼이 아니라 프론트 상수 `REGION_AREAS`(`src/domain/regions.ts`)에 있고, 관리자 공간 폼의 권역 도움말로 보인다([OPERATIONS §4.1](./OPERATIONS.md#41-권역-고르는-기준-2026-12-03)).
 
-- `insert ... on conflict do nothing`으로 멱등하게 넣는다(다시 실행해도 6+6행, 테스트로 확인). 권역은 테이블이라 행 추가로 확장한다.
+| code | name | sort | 포함 동네(안내용) | 마이그레이션 |
+|---|---|---|---|---|
+| `dunsan_tanbang` | 둔산·탄방 | 10 | 둔산동·탄방동·삼천동·용문동 | 4 |
+| `wolpyeong_galma` | 월평·갈마 | 15 | 월평동·갈마동·만년동 | 12 |
+| `gung_bongmyeong` | 궁동·봉명 | 20 | 궁동·봉명동·어은동·장대동(충남대·KAIST·유성온천 주변) | 4 |
+| `eunhaeng_daeheung` | 은행·대흥 | 30 | 은행동·대흥동·선화동·대전역 주변 | 4 |
+| `noeun_jijok` | 노은·지족 | 40 | 노은동·지족동·반석동·하기동 | 4 |
+| `gwanjeo_gasuwon` | 관저·가수원 | 50 | 관저동·가수원동·정림동 | 4 |
+| `doan` | 도안 | 60 | 도안동·용계동·학하동 | 12 |
+| `yongjeon_gayang` | 용전·가양 | 70 | 용전동·가양동·홍도동·성남동(복합터미널 주변) | 12 |
+| `songchon_jungni` | 송촌·중리 | 80 | 송촌동·중리동·법동·오정동 | 12 |
+| `etc_daejeon` | 그 외 대전 | 90 | 위 권역에 없는 대전 지역 | 4 |
+
+**카테고리(categories)** — 마이그레이션 4.
+
+| id | name | sort |
+|---|---|---|
+| `party` | 파티·캐주얼 | 10 |
+| `deduction` | 추리·마피아 | 20 |
+| `strategy` | 전략 | 30 |
+| `murder_mystery` | 머더미스터리 | 40 |
+| `mahjong_etc` | 마작·기타 | 50 |
+| `holdem_social` | 홀덤(비금전) | 60 |
+
+- `insert ... on conflict do nothing`으로 멱등하게 넣는다(마이그레이션 4·12를 다시 실행해도 권역 10행·카테고리 6행, 운영자가 바꾼 이름·정렬값·활성 여부는 덮어쓰지 않는다 — 테스트로 확인). 권역은 테이블이라 행 추가로 확장한다. 이미 있는 권역의 코드·이름·정렬값은 마이그레이션으로 바꾸지 않는다(모임·프로필·공간이 FK로 참조).
+- 마이그레이션 12의 배경: 월평동 공간을 넣을 권역이 없어 둔산·탄방에 잘못 들어간 일이 있었다. 이미 들어간 행의 권역은 마이그레이션이 옮기지 않는다 — 운영자가 관리자 화면에서 고친다.
 - `holdem_social.description`: "금전·경품을 걸지 않는 홀덤 모임만 열 수 있어요."
 - games는 기준 데이터를 넣지 않는다(게임명 직접 입력 우선, 관리자가 추가).
-- 프론트 상수(`src/domain/regions.ts`, `src/domain/categories.ts`)의 코드·이름·정렬값은 위 표와 같다(`etc_daejeon` 90). 계약 테스트가 `listRegions()`·`listCategories()` 결과와 상수를 비교한다.
-- 권역·카테고리를 추가할 때는 프론트 상수(`RegionCode`·`CategoryId` 타입)를 먼저 배포한다. 어댑터는 모임·프로필에 프론트가 모르는 코드가 오면 계약 위반(`UNKNOWN`)으로 처리하고, 목록(`listRegions`/`listCategories`)에서는 모르는 코드를 빼고 콘솔에 경고한다.
+- 프론트 상수(`src/domain/regions.ts`, `src/domain/categories.ts`)의 코드·이름·정렬값은 위 표와 같다(`etc_daejeon` 90, `REGIONS` 배열도 정렬값 순서). 계약 테스트가 `listRegions()`·`listCategories()` 결과와 상수를 비교하고, DB 테스트(`regions-v2.test.ts`)가 regions 행과 `REGIONS`를 비교한다.
+- 권역·카테고리를 추가할 때의 배포 순서(마이그레이션 12부터 이 순서로 정리 — [DEPLOYMENT §3.2.3](./DEPLOYMENT.md#323-마이그레이션-12-적용--push-순서-대전-권역-추가-2026-12-03)):
+  1. **새 행만 추가하는 마이그레이션은 프론트보다 먼저 적용해도 된다.** 구 프론트는 목록(`listRegions`/`listCategories`)에서 모르는 코드를 빼고 콘솔에 경고만 하고, 선택지는 프론트 상수로 그리므로 새 항목이 보이지 않을 뿐이다.
+  2. **새 코드를 쓰는 모임·프로필·공간 행이 생기기 전에 프론트(`RegionCode`·`CategoryId` 타입과 상수)가 배포되어 있어야 한다.** 구 프론트의 어댑터는 모임·프로필·공간 응답에 모르는 코드가 오면 계약 위반(`UNKNOWN`)으로 처리한다 — 목록에 그런 행이 한 건만 있어도 그 목록 화면 전체가 오류가 된다. 그래서 프론트 배포 전에는 SQL Editor로 새 코드를 쓰는 행을 만들지 않는다.
+  3. 프론트를 먼저 배포하면 새 선택지가 보이지만 DB에 행이 없어 저장이 실패한다(모임·프로필 `VALIDATION_FAILED`/`region_code`, 공간 FK 위반 → `VALIDATION_FAILED`/`region_code`). 그래서 실제 순서는 **DB 행 추가 → 프론트 배포 → 새 코드 사용**이다.
 
 ## 4. 정원·카운트 규칙
 

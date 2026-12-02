@@ -19,6 +19,9 @@ const APPLIED_UNTIL = '20261124000900';
 /** 개발 프로젝트에 이미 적용된 마지막 마이그레이션(2026-12-02 기준 — 마이그레이션 11을 붙여 넣는 단계) */
 const APPLIED_UNTIL_V10 = '20261130000100';
 const CONTACT_MAP_FILE = '20261202000100_venue_contact_map.sql';
+/** 마이그레이션 11까지 적용한 프로젝트(2026-12-03 기준 — 마이그레이션 12를 붙여 넣는 단계) */
+const APPLIED_UNTIL_V11 = '20261202000100';
+const REGIONS_V2_FILE = '20261203000100_regions_v2.sql';
 
 afterAll(() => {
   rmSync(tempDir, { recursive: true, force: true });
@@ -53,7 +56,7 @@ describe('db:bundle', () => {
                 public._is_reserved_nickname('한판') as blocked,
                 to_regclass('public.meeting_reviews') is not null as reviews`,
       );
-      expect(result.rows[0]).toEqual({ regions: 6, categories: 6, relaxed: false, blocked: true, reviews: true });
+      expect(result.rows[0]).toEqual({ regions: 10, categories: 6, relaxed: false, blocked: true, reviews: true });
     } finally {
       await pg.close();
     }
@@ -109,16 +112,18 @@ describe('db:bundle', () => {
     }
   }, 60_000);
 
-  it(`--after ${APPLIED_UNTIL_V10}: 마이그레이션 11 한 파일만 담고(begin … commit), 1~10을 적용한 DB에 한 트랜잭션으로 적용된다`, async () => {
+  it(`--after ${APPLIED_UNTIL_V10}: 마이그레이션 11·12 두 파일만 담고(begin … commit), 1~10을 적용한 DB에 한 트랜잭션으로 적용된다`, async () => {
     const output = join(tempDir, 'after-v10.sql');
     const run = runBundle(['--after', APPLIED_UNTIL_V10, output]);
     expect(run.status, run.stderr).toBe(0);
     const bundle = readFileSync(output, 'utf8');
     const names = migrationFiles().map((file) => basename(file));
     const newer = names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V10);
-    expect(newer).toEqual([CONTACT_MAP_FILE]);
+    expect(newer).toEqual([CONTACT_MAP_FILE, REGIONS_V2_FILE]);
     expect(bundle).toContain(`-- ${CONTACT_MAP_FILE}`);
-    for (const name of names.filter((item) => item !== CONTACT_MAP_FILE)) expect(bundle).not.toContain(`-- ${name}\n`);
+    expect(bundle).toContain(`-- ${REGIONS_V2_FILE}`);
+    expect(bundle.indexOf(`-- ${CONTACT_MAP_FILE}`)).toBeLessThan(bundle.indexOf(`-- ${REGIONS_V2_FILE}`));
+    for (const name of names.filter((item) => !newer.includes(item))) expect(bundle).not.toContain(`-- ${name}\n`);
     expect(bundle).toMatch(/^begin;$/m);
     expect(bundle.trimEnd().endsWith('commit;')).toBe(true);
     expect(bundle).not.toContain('HANPAN_DEV_SEED_MARKER');
@@ -143,6 +148,8 @@ describe('db:bundle', () => {
       // 기존 행은 새 컬럼이 모두 null(제약을 지킨다)
       const existing = await pg.query<{ phone: string | null; latitude: number | null }>(`select phone, latitude from public.venues`);
       expect(existing.rows).toEqual([{ phone: null, latitude: null }]);
+      // 마이그레이션 12: 권역 10행
+      expect((await pg.query<{ n: number }>(`select count(*)::int as n from public.regions`)).rows[0]?.n).toBe(10);
     } finally {
       await pg.close();
     }
@@ -166,6 +173,50 @@ describe('db:bundle', () => {
       } finally {
         await pg.close();
       }
+    }
+  }, 60_000);
+
+  it(`--after ${APPLIED_UNTIL_V11}: 마이그레이션 12 한 파일만 담고(begin … commit), 1~11을 적용한 DB(기존 데이터·운영자가 바꾼 권역 이름)에 적용된다`, async () => {
+    const output = join(tempDir, 'after-v11.sql');
+    const run = runBundle(['--after', APPLIED_UNTIL_V11, output]);
+    expect(run.status, run.stderr).toBe(0);
+    const bundle = readFileSync(output, 'utf8');
+    const names = migrationFiles().map((file) => basename(file));
+    expect(names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V11)).toEqual([REGIONS_V2_FILE]);
+    expect(bundle).toContain(`-- ${REGIONS_V2_FILE}`);
+    expect(bundle).toContain(`마이그레이션 ${names.length - 1}개를 이미 적용한 프로젝트`);
+    for (const name of names.filter((item) => item !== REGIONS_V2_FILE)) expect(bundle).not.toContain(`-- ${name}\n`);
+    expect(bundle).toMatch(/^begin;$/m);
+    expect(bundle.trimEnd().endsWith('commit;')).toBe(true);
+    expect(bundle).not.toContain('HANPAN_DEV_SEED_MARKER');
+
+    const pg = await PGlite.create();
+    try {
+      await pg.exec(SUPABASE_STUB_SQL);
+      for (const file of migrationFiles().filter((path) => basename(path).slice(0, 14) <= APPLIED_UNTIL_V11)) await pg.exec(readSql(file));
+      await pg.exec(`insert into public.venues (name, region_code, address, venue_type, is_public) values ('기존 공간', 'dunsan_tanbang', '주소', 'other', true);
+                     update public.regions set name = '둔산·탄방·삼천' where code = 'dunsan_tanbang';`);
+      await pg.exec(bundle);
+      const regions = await pg.query<{ code: string; name: string }>(`select code, name from public.regions order by sort_order`);
+      expect(regions.rows.map((row) => row.code)).toEqual([
+        'dunsan_tanbang',
+        'wolpyeong_galma',
+        'gung_bongmyeong',
+        'eunhaeng_daeheung',
+        'noeun_jijok',
+        'gwanjeo_gasuwon',
+        'doan',
+        'yongjeon_gayang',
+        'songchon_jungni',
+        'etc_daejeon',
+      ]);
+      expect(regions.rows[0]?.name).toBe('둔산·탄방·삼천');
+      expect((await pg.query<{ region_code: string }>(`select region_code from public.venues`)).rows).toEqual([{ region_code: 'dunsan_tanbang' }]);
+      // 같은 묶음을 다시 실행해도 10행(멱등 — 실수로 두 번 붙여 넣어도 안전)
+      await pg.exec(bundle);
+      expect((await pg.query<{ n: number }>(`select count(*)::int as n from public.regions`)).rows[0]?.n).toBe(10);
+    } finally {
+      await pg.close();
     }
   }, 60_000);
 

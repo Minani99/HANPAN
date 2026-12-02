@@ -7,7 +7,7 @@ import { useDataAdapter } from '../../data';
 import type { RegionCode, Venue, VenueType } from '../../data/types';
 import { useAsyncData } from '../../data/useAsyncData';
 import { charLength } from '../../domain/limits';
-import { REGIONS, getRegionName } from '../../domain/regions';
+import { REGIONS, getRegionAreas, getRegionName } from '../../domain/regions';
 import {
   VENUE_LIMITS,
   VENUE_SERVER_FIELD_MAP,
@@ -195,6 +195,7 @@ function VenueEditor({
   const formRef = useRef<HTMLFormElement>(null);
   const today = toKstDateKey(new Date());
   const kakaoMapJsKey = readPublicEnv().kakaoMapJsKey;
+  const regionAreas = values.regionCode ? getRegionAreas(values.regionCode) : '';
 
   const set = <K extends VenueFormField>(field: K, value: VenueFormValues[K]) => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -301,6 +302,7 @@ function VenueEditor({
           label="권역"
           value={values.regionCode}
           onChange={(event) => set('regionCode', event.target.value as RegionCode | '')}
+          hint={regionAreas ? `포함 동네: ${regionAreas}` : '권역을 고르면 포함 동네를 보여 드려요.'}
           error={errors.regionCode}
           required
         >

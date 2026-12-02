@@ -104,6 +104,21 @@ test.describe('홈 / 모임 탐색', () => {
     await expect(trigger).toBeFocused();
 
     await trigger.click();
+    // 전체 지역 + 권역 10개(마이그레이션 12 — 정렬값 순)
+    const chips = dialog.locator('.grid').getByRole('button');
+    await expect(chips).toHaveText([
+      '전체 지역',
+      '둔산·탄방',
+      '월평·갈마',
+      '궁동·봉명',
+      '은행·대흥',
+      '노은·지족',
+      '관저·가수원',
+      '도안',
+      '용전·가양',
+      '송촌·중리',
+      '그 외 대전',
+    ]);
     await dialog.getByRole('button', { name: '노은·지족' }).click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(/\?region=noeun_jijok$/);
