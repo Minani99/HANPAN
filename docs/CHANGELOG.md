@@ -1,10 +1,37 @@
 # 변경 기록
 
-상태: 개발 프로젝트 마이그레이션 11·12 적용·카카오맵·공간 입력 결과까지 기록 (2026-12-03). 이전: 대전 권역 4개 추가(코드·테스트·문서)까지 기록 (2026-12-03). 이전: 공간 연락처·지도(2026-12-02). 이전: 모임 후기·평점(2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
+상태: 장르 예시 사진 썸네일(코드·테스트·문서, 커밋 전)·E2E 간헐 실패 2건(헤더 Tab 순서, 320px 하단 CTA 바) 수정까지 기록 (2026-12-03). 이전: 개발 프로젝트 마이그레이션 11·12 적용·카카오맵·공간 입력 결과까지 기록 (2026-12-03). 이전: 대전 권역 4개 추가(코드·테스트·문서)까지 기록 (2026-12-03). 이전: 공간 연락처·지도(2026-12-02). 이전: 모임 후기·평점(2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따른다. 각 항목에는 실제로 끝난 작업과 실제로 실행한 검증만 적는다.
 
 ## [Unreleased]
+
+### 수정 — E2E 헤더 Tab 순서 테스트의 간헐 실패 (2026-12-03)
+
+- **증상**: CI(GitHub Actions, ubuntu)에서 커밋 `57e3568`·`f308587`·`7031f4f`의 E2E(mock)가 1건 실패했다(재시도 포함, 1 failed / 77 passed). 실패한 테스트는 `e2e/a11y.spec.ts`의 "1280px 헤더 Tab 순서와 포커스 링"이고 오류는 `로그인: 포커스` toBeFocused, Received: inactive. 로컬에서는 통과했다.
+- **원인**: 헤더의 로그인 링크는 세션 확인이 끝난 뒤(`authStatus === 'ready'`)에만 그려진다. 테스트는 페이지 이동 직후(제목만 보이면) 바로 Tab을 연달아 눌렀다. 느린 환경에서는 로그인 링크가 그려지기 전에 Tab이 지역 선택을 지나 본문으로 넘어가 로그인 링크를 건너뛰었다(로그인 링크 미렌더와 Tab 입력의 경쟁).
+- **수정**: 테스트가 Tab을 누르기 전에 헤더 로그인 링크가 보일 때까지 기다린다. 테스트만 고쳤고 제품 코드는 그대로다. 같은 경쟁이 생길 수 있는 다른 E2E도 찾아봤다. 다른 곳은 Tab을 연달아 누르지 않거나, 요소에 직접 `focus()`를 주거나, 자동으로 기다리는 `click`·`toBeVisible`을 쓴다. 390px 헤더 테스트는 로그인 링크가 md 미만에서 숨겨져 있어 해당 없다.
+- **재현과 확인(실제 실행)**: CPU 4배 감속과 mock 어댑터 모듈 지연으로는 재현되지 않았다(제목 표시도 함께 늦어진다). 임시 코드로 mock 세션 확인 지연을 300ms → 3000ms로 늘리자 수정 전 4/4 실패(CI와 같은 오류), 수정 후 4/4 통과. 임시 코드는 지웠다. 수정 후 헤더 Tab 테스트 2개를 `--repeat-each 5`로 돌려 10개 통과, `npm run test:e2e` 78개 통과.
+
+### 수정 — E2E 320px 하단 CTA 바 테스트의 간헐 실패 (2026-12-03)
+
+- **증상**: 상세 썸네일 `eager` 보완 뒤 로컬 `npm run test:e2e`에서 1건 실패(1 failed / 77 passed). 실패한 테스트는 `e2e/meetings.spec.ts`의 "320px: 제목·인원·하단 CTA 바가 겹치지 않고, CTA 바가 본문을 가리지 않는다"이고, 인원 블록과 CTA 바가 겹친다는 단언(`overlaps(peopleBox, bar)` Received: true)에서 멈췄다. 그 테스트만 `--repeat-each 10`으로 돌리면 10/10 통과했다. 썸네일·`eager`와는 관계없다.
+- **원인**: `html`에 `scroll-behavior: smooth`(움직임 줄이기 설정이 없을 때)가 있어 테스트의 `scrollIntoView({ block: 'start' })`가 부드럽게 움직인다. 테스트는 스크롤 직후 바로 위치를 쟀다. 측정이 스크롤 도중에 잡히면 인원 블록이 바를 지나가는 순간이라 겹친다고 판정했다(측정과 부드러운 스크롤의 경쟁). 임시 진단(320×640, 저장소에 넣지 않음): 인원 블록 top/bottom이 스크롤 직후 825/910, 1초 뒤 0/85, CTA 바 563/640. 같은 테스트의 `window.scrollTo`는 바로 끝났다(직후와 1초 뒤 `scrollY`가 같음).
+- **수정**: 그 줄만 `scrollIntoView({ block: 'start', behavior: 'instant' })`로 바꿨다. 테스트만 고쳤고 제품 코드·CSS는 그대로다. 다른 E2E의 스크롤도 찾아봤다. `explore.spec.ts`의 `window.scrollTo`는 위 진단에서 바로 끝난 것과 같은 호출(맨 아래로 이동)이고, `a11y.spec.ts`의 `scrollIntoViewIfNeeded` 뒤에는 가로 위치만 잰다(세로 스크롤 영향 없음).
+- **재현과 확인(실제 실행)**: 임시 코드로 스크롤과 측정 사이에 90ms를 기다리게 하자 수정 전 4/4 실패(같은 오류), 같은 대기에서 수정 후 4/4 통과. 20ms·50ms·150ms 대기에서는 수정 전에도 통과했다. 측정이 스크롤 도중의 짧은 구간에 걸릴 때만 실패한다. 임시 코드는 지웠다. 수정 후 그 테스트를 `--repeat-each 10 --workers 4`로 돌려 10개 통과, `npm run test:e2e` 78개 통과.
+
+### 추가 — 장르 예시 사진 썸네일 (2026-12-03)
+
+사진이 없는 모임의 회색 장르 플레이스홀더가 메신저 기본 아이콘처럼 보인다는 운영자 의견에 따라, 운영자가 OpenAI 이미지 생성으로 만든 장르별 사진 6장을 목록·상세 썸네일로 쓴다. v3 시안의 목록 썸네일(사진, `.thumb {border-radius:7px; filter:saturate(.70)}`)에 더 가까워졌다. 썸네일 크기·비율·레이아웃·색 토큰은 그대로다.
+
+- **이미지**: `src/assets/categories/{party,deduction,strategy,murder_mystery,mahjong_etc,holdem_social}.webp` — 원본 1536×1024를 480×320(3:2) WebP 품질 0.80으로 줄였다. 장당 19.6~25.5KB(합계 135,786바이트). 원본은 저장소 밖에 두고, 재인코딩이라 원본 메타데이터는 남지 않는다. 출처 기록은 README "장르 썸네일 이미지"(2026-12-03 운영자 제작, 글자·로고·특정 게임 구성물·사람·현금을 넣지 않도록 지시).
+- **변환 스크립트**: `scripts/make-category-thumbs.mjs <원본 폴더>` — 새 의존성 없이 이미 있는 Playwright Chromium의 canvas로 가운데 3:2 자르기 → 절반씩 단계 축소 → WebP(장당 40KB를 넘으면 품질을 0.75까지 낮춤). 장르 id 이름의 파일 6개만 읽고 시그니처(WebP·PNG·JPEG)·크기를 확인한다. 같은 원본이면 같은 결과(두 번 실행해 해시 동일).
+- **화면**: 새 `CategoryThumbnail` — `<img alt="" width="480" height="320" loading="lazy|eager" decoding="async">`(`loading` prop 기본 `lazy` — 목록 행은 lazy, 첫 화면에 바로 보이는 상세 썸네일만 `eager`), 컨테이너를 꽉 채우는 `object-cover`, 모임 사진과 같은 `saturate-70`, 장식(장르는 글로 함께 보임). 목록 행(`MeetingRow`)과 상세 썸네일(`detail-thumbnail` 유지)의 `CategoryPlaceholder`를 바꿨다. 불러오기에 실패하면(onError) `CategoryPlaceholder`(장식)로 대체한다 — 플레이스홀더는 대체용으로 남겼다. Vite가 해시 파일명으로 `/assets/`에 내보내 1년 immutable 캐시를 탄다(CSP img-src `'self'`).
+- **점검**: `check:dist`에 7번 — 장르 썸네일이 `dist/assets/`에 파일로 있고 JS·CSS에 `data:image/webp`가 없는지(data: 인라인이면 CSP img-src에 막힌다). `security-headers.mjs`의 img-src 설명 문구.
+- **표시·출처**: 운영정책 §9에 "모임 기본 이미지"(AI로 만든 장르별 예시 이미지이며 실제 모임·장소 사진이 아님), README의 "외부·AI 생성 이미지는 쓰지 않습니다"와 `CategoryPlaceholder` 상단 주석을 실제에 맞게 고쳤다.
+- **테스트**: 단위 +7(새 파일 `CategoryThumbnail.test.tsx` 6 — 장르별 사진·`alt=""`·width/height·lazy·object-cover·채도, `loading` 기본 lazy·eager 전달, 6개 장르가 서로 다른 사진, 저장소 파일이 480×320 WebP·48KB 이하, 실패하면 플레이스홀더, 실패 뒤 장르가 바뀌면 다시 시도 / `MeetingRow` +1 — 실패하면 플레이스홀더). 기존 목록·상세 썸네일 테스트를 사진 기준으로 바꿨다(목록은 lazy, 상세는 eager와 실패 대체까지).
+- **검증(실제 실행)**: `npm run verify` 통과(단위 62개 파일 548 — +6, DB 17개 파일 292, build, check:seed, check:dist — 장르 썸네일 6개), `npm run test:tz` 548, `npm run test:e2e` 78, `npm run test:csp` 5개·위반 0건, `npm run check:builds` 24/24. 상세 썸네일 `eager` 보완 뒤 `npm run verify`(단위 **549** — +1)를 다시 돌려 통과했다. 같은 때 `npm run test:e2e`는 처음에 1건 실패했다(썸네일과 무관한 320px 하단 CTA 바 테스트 — 위 "수정 — E2E 320px 하단 CTA 바"). 그 테스트를 고친 뒤 78개 통과했다. 임시 Playwright 스크린샷(저장소에 넣지 않음)으로 1280·390px 목록과 상세에서 표시 크기(183×105·80×92·86×96)·radius 7px·`saturate(0.7)`·자연 크기 480×320을 확인했다. `npm run screenshots`는 다시 돌리지 않았다(목록·상세 썸네일이 든 기존 스크린샷은 다음 촬영 때 회색 플레이스홀더 → 사진으로 바뀐다).
+- **문서**: README(디자인 구현 메모·"장르 썸네일 이미지"·폴더 구조·테스트 범위), UI_SPEC(§1·§3.2 목록 행·§4.2·§5 이미지 없음), PRD FR-03, SECURITY §7 img-src, TEST_PLAN(§1 산출물·§3 이미지 대체 텍스트·§15), 운영정책 §9.
 
 ### 검증 — 개발 프로젝트 마이그레이션 11·12 적용, 카카오맵, 공간 입력 (2026-12-02~03, 사람이 실제로 확인)
 

@@ -1,7 +1,8 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { RouteObject } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CATEGORY_THUMBNAIL_SOURCES } from '../components/meeting/CategoryThumbnail';
 import { __setMockFailure, createMockAdapter } from '../data/mock/adapter';
 import { createSeedDb, DEV_ACCOUNT_IDS } from '../data/mock/seed';
 import { createUnconfiguredAdapter } from '../data/unconfigured';
@@ -138,14 +139,23 @@ describe('MeetingDetailPage CTA 상태', () => {
     expect(screen.getByTestId('meeting-notice').querySelector('b')).toBeNull();
   });
 
-  it('사진이 없으면 큰 배너 대신 목록과 같은 작은 장르 플레이스홀더(장식)를 제목 옆에 둔다', async () => {
+  it('사진이 없으면 큰 배너 대신 목록과 같은 크기의 작은 장르 예시 사진(장식)을 제목 옆에 둔다', async () => {
     renderDetail('seed-meeting-06');
     const thumbnail = await screen.findByTestId('detail-thumbnail');
     expect(thumbnail).toHaveClass('h-[96px]', 'w-[86px]', 'md:h-[105px]', 'md:w-[183px]');
-    const placeholder = thumbnail.querySelector('[data-category="holdem_social"]');
-    expect(placeholder).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.queryByRole('img', { name: /기본 이미지/ })).not.toBeInTheDocument();
+    const img = within(thumbnail).getByTestId('category-thumbnail');
+    expect(img).toHaveAttribute('src', CATEGORY_THUMBNAIL_SOURCES.holdem_social);
+    expect(img).toHaveAttribute('alt', '');
+    expect(img).toHaveClass('object-cover', 'saturate-70');
+    // 상세 썸네일은 첫 화면에 바로 보이므로 지연 로딩하지 않는다
+    expect(img).toHaveAttribute('loading', 'eager');
+    expect(screen.queryByRole('img', { name: /기본 이미지|모임 사진/ })).not.toBeInTheDocument();
     expect(document.querySelector('[class*="aspect-[16/"]')).toBeNull();
+
+    // 사진을 불러오지 못하면 같은 자리에 장르 플레이스홀더(장식)
+    fireEvent.error(img);
+    expect(within(thumbnail).queryByTestId('category-thumbnail')).not.toBeInTheDocument();
+    expect(thumbnail.querySelector('[data-category="holdem_social"]')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('모임장 계정이 삭제된 모임(hostId null): 모임장 행에 "탈퇴한 사용자", 신청 대신 마감 안내', async () => {

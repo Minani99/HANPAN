@@ -196,7 +196,7 @@ Phase 5에서 확정(2026-11-25). `_headers`는 저장소에 두지 않고 **빌
 | `script-src` | `'self'` | 번들 JS만. `index.html`·빌드 결과에 인라인 스크립트 없음(`check:dist`가 확인). eval 없음 — Zod JIT는 꺼 둠(아래) |
 | `style-src` | `'self'` + SUIT 경로 | 번들 CSS + SUIT 글꼴 CSS. 호스트 전체가 아니라 `/gh/sun-typeface/` 경로만(버전 표기가 바뀌어도 맞게 저장소 경로까지). 인라인 `<style>`·style 속성 없음 |
 | `font-src` | SUIT 경로만 | 글꼴 파일은 jsDelivr의 SUIT 경로에서만. 자체 호스팅으로 바꾸면 `'self'`로 바꾼다([NEXT_STEPS](./NEXT_STEPS.md) 글꼴 결정) |
-| `img-src` | `'self'` | 기준 초안의 `data:`를 뺐다 — 빌드 결과에 data: 이미지 사용처가 없다(supabase-js의 MFA QR 코드 경로만 있고 앱은 쓰지 않음). 모임 사진(`imageUrl`)은 DB가 항상 null. 사진 저장소를 도입하면 그 origin을 추가한다 |
+| `img-src` | `'self'` | 기준 초안의 `data:`를 뺐다 — 빌드 결과에 data: 이미지 사용처가 없다(supabase-js의 MFA QR 코드 경로만 있고 앱은 쓰지 않음). 모임 사진(`imageUrl`)은 DB가 항상 null. 사진이 없는 모임의 장르 예시 사진(2026-12-03)은 번들 파일(`/assets/*.webp` — `'self'`)이고 data: 인라인이 아니다(`check:dist`가 확인). 사진 저장소를 도입하면 그 origin을 추가한다 |
 | `connect-src` | `'self'` (+ Supabase origin) | Supabase REST·Auth만(https). Realtime(`wss:`)·Storage는 쓰지 않는다. `'self'`는 modulepreload 폴리필(구형 브라우저의 fetch)용 |
 | `frame-ancestors` / `X-Frame-Options` | `'none'` / `DENY` | 클릭재킹 방지. XFO는 frame-ancestors를 모르는 오래된 브라우저용 |
 | `base-uri` / `form-action` / `object-src` | `'self'` / `'self'` / `'none'` | `<base>` 주입·외부 폼 전송·플러그인 금지(앱 폼은 JS로 처리) |

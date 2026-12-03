@@ -8,7 +8,7 @@ import { formatMeetingDateTime } from '../../lib/date';
 import { Badge } from '../ui/Badge';
 import { Icon } from '../ui/Icon';
 import { AvailabilityLabel } from './AvailabilityLabel';
-import { CategoryPlaceholder } from './CategoryPlaceholder';
+import { CategoryThumbnail } from './CategoryThumbnail';
 
 export const UNDECIDED_VENUE_LABEL = '장소 미정';
 
@@ -64,7 +64,7 @@ export function MeetingRow({ meeting, now, badges, actions, headingLevel = 3 }: 
               className="h-full w-full object-cover saturate-70"
             />
           ) : (
-            <CategoryPlaceholder categoryId={meeting.categoryId} decorative />
+            <CategoryThumbnail categoryId={meeting.categoryId} />
           )}
         </div>
 

@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Meeting } from '../../data/types';
 import { renderInRouter } from '../../test/renderWithProviders';
+import { CATEGORY_THUMBNAIL_SOURCES } from './CategoryThumbnail';
 import { MeetingRow } from './MeetingRow';
 
 const NOW = new Date('2026-11-23T03:00:00Z');
@@ -80,13 +81,27 @@ describe('MeetingRow', () => {
     expect(screen.getByTestId('meeting-meta')).toHaveTextContent('보드게임 카페 A 둔산점 2층 단체석 안쪽 넓은 테이블');
   });
 
-  it('이미지가 없으면 장르 플레이스홀더(장식)를 쓴다', () => {
+  it('이미지가 없으면 그 장르의 예시 사진(장식 alt="")을 썸네일 상자에 꽉 채운다', () => {
     const row = renderRow(makeMeeting({ categoryId: 'holdem_social' }));
+    const img = within(row).getByTestId('category-thumbnail');
+    expect(img.tagName).toBe('IMG');
+    expect(img).toHaveAttribute('src', CATEGORY_THUMBNAIL_SOURCES.holdem_social);
+    expect(img).toHaveAttribute('alt', '');
+    expect(img).toHaveClass('h-full', 'w-full', 'object-cover', 'saturate-70');
+    // 목록은 화면 밖 행이 많으므로 지연 로딩
+    expect(img).toHaveAttribute('loading', 'lazy');
+    // 썸네일 상자 크기(80×92 / 86×96 / 183×105)는 그대로
+    expect(img.parentElement).toHaveClass('h-[92px]', 'sm:h-[96px]', 'md:h-[105px]', 'overflow-hidden', 'rounded-md');
+    expect(within(row).getByText('홀덤(비금전)')).toBeInTheDocument();
+  });
+
+  it('장르 사진을 불러오지 못하면 장르 플레이스홀더(장식)로 바꾼다', () => {
+    const row = renderRow(makeMeeting({ categoryId: 'holdem_social' }));
+    fireEvent.error(within(row).getByTestId('category-thumbnail'));
     expect(row.querySelector('img')).toBeNull();
     const placeholder = row.querySelector('[data-category="holdem_social"]');
     expect(placeholder).not.toBeNull();
     expect(placeholder).toHaveAttribute('aria-hidden', 'true');
-    expect(within(row).getByText('홀덤(비금전)')).toBeInTheDocument();
   });
 
   it('이미지가 있으면 장식 이미지(alt="")로 보여준다', () => {
@@ -94,6 +109,7 @@ describe('MeetingRow', () => {
     const img = row.querySelector('img');
     expect(img).toHaveAttribute('src', '/images/sample.jpg');
     expect(img).toHaveAttribute('alt', '');
+    expect(within(row).queryByTestId('category-thumbnail')).not.toBeInTheDocument();
   });
 
   it('모집 중: 인원과 남은 자리, 참여 조건을 보여준다', () => {

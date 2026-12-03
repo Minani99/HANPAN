@@ -8,7 +8,7 @@ import { useMobileCtaBar } from '../components/layout/mobileBottomBar';
 import { PageContainer } from '../components/layout/PageContainer';
 import { MeetingNotFoundState, PageErrorState, PageSkeleton } from '../components/layout/PageStates';
 import { ApplyDialog } from '../components/meeting/ApplyDialog';
-import { CategoryPlaceholder } from '../components/meeting/CategoryPlaceholder';
+import { CategoryThumbnail } from '../components/meeting/CategoryThumbnail';
 import { DetailCtaContent } from '../components/meeting/DetailCtaContent';
 import { HoldemNotice } from '../components/meeting/HoldemNotice';
 import { MeetingInfoList } from '../components/meeting/MeetingInfoList';
@@ -261,14 +261,15 @@ function MeetingDetailView({
             </div>
           ) : null}
 
-          {/* 사진이 없으면 큰 배너 대신 목록 썸네일과 같은 비율의 작은 장르 플레이스홀더(모바일 86x96, 데스크톱 183x105) */}
+          {/* 사진이 없으면 큰 배너 대신 목록 썸네일과 같은 크기의 작은 장르 예시 사진(모바일 86x96, 데스크톱 183x105 — 실패하면 플레이스홀더) */}
           <div className="flex flex-col items-start gap-4 md:flex-row md:items-center md:gap-6.5">
             {meeting.imageUrl ? null : (
               <div
                 className="h-[96px] w-[86px] shrink-0 overflow-hidden rounded-md md:h-[105px] md:w-[183px]"
                 data-testid="detail-thumbnail"
               >
-                <CategoryPlaceholder categoryId={meeting.categoryId} decorative />
+                {/* 첫 화면에 바로 보이므로 지연 로딩하지 않는다(목록 행은 lazy) */}
+                <CategoryThumbnail categoryId={meeting.categoryId} loading="eager" />
               </div>
             )}
             <div className="min-w-0 md:flex-1">

@@ -169,8 +169,8 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
 - 입력란 글자: 모바일(760px 이하) 16px(iOS 확대 방지), 데스크톱 15px.
 - 글꼴: [SUIT Variable](https://github.com/sun-typeface/SUIT) (SIL Open Font License 1.1), jsDelivr CDN에서 로드.
 - 아이콘: 인라인 SVG(`src/components/ui/Icon.tsx`). 외부 아이콘 패키지를 쓰지 않습니다.
-- 사진이 없는 모임은 장르별 회색 플레이스홀더(`CategoryPlaceholder`)를 사용합니다. 외부·AI 생성 이미지는 쓰지 않습니다.
-  상세 화면도 큰 배너 대신 목록 썸네일과 같은 비율의 작은 플레이스홀더(데스크톱 183×105 제목 왼쪽, 모바일 86×96 장르 배지 위)를 씁니다.
+- 사진이 없는 모임은 장르별 예시 사진(`CategoryThumbnail` — AI로 만든 장르별 이미지의 480×320 WebP 축소본, 시안처럼 채도 70%)을 씁니다. 실제 모임·장소 사진이 아니며 운영정책 §9에 그렇게 알립니다(출처는 아래 "장르 썸네일 이미지"). 사진을 불러오지 못하면 회색 플레이스홀더(`CategoryPlaceholder`)로 바뀝니다. 이 밖의 외부·AI 생성 이미지는 쓰지 않습니다.
+  상세 화면도 큰 배너 대신 목록 썸네일과 같은 크기의 작은 장르 사진(데스크톱 183×105 제목 왼쪽, 모바일 86×96 장르 배지 위)을 씁니다.
 
 ### 히어로 이미지 교체
 
@@ -181,6 +181,13 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
 2. 개발 서버를 재시작하거나 다시 빌드합니다. `vite.config.ts`가 파일 존재를 감지해 자동으로 사진을 사용합니다
    (저채도 `saturate(.62) contrast(.96)` 적용, 왼쪽 사선 마스크 유지).
 3. 파일을 지우면 다시 SVG 일러스트로 돌아갑니다.
+
+### 장르 썸네일 이미지
+
+- 출처: 2026-12-03 운영자가 OpenAI 이미지 생성으로 만든 장르별 사진 6장입니다(파티=주사위·말·간식, 추리=돋보기·카드·메모지, 전략=격자 보드·큐브, 머더미스터리=촛불·봉인 편지·열쇠·회중시계, 마작=원 무늬 패, 홀덤=칩·뒷면 카드). 글자·로고·특정 게임 구성물·사람·현금을 넣지 않도록 지시해서 만들었습니다. 실제 모임·장소 사진이 아니며, 운영정책 §9에 그렇게 알립니다.
+- 원본(1536×1024)은 저장소 밖에 보관하고, 저장소에는 축소본 `src/assets/categories/{장르 id}.webp`(480×320, 장당 약 20~26KB)만 둡니다. 다시 인코딩하므로 원본의 메타데이터는 축소본에 남지 않습니다.
+- 다시 만들기: `node scripts/make-category-thumbs.mjs <원본 폴더>`. 새 의존성 없이 이미 설치된 Playwright Chromium의 canvas로 가운데 3:2 자르기 → 단계적 축소 → WebP 품질 0.8로 인코딩하고, 장당 40KB를 넘으면 품질을 0.75까지 낮춥니다. 원본 폴더에서는 아무것도 실행하지 않고 경로만 인자로 넘깁니다.
+- 빌드하면 해시 파일명으로 `/assets/`에 들어가 1년 캐시를 탑니다. data: 인라인이 아닌지는 `npm run check:dist`가 확인합니다(CSP `img-src`에 `data:` 없음).
 
 ## 폴더 구조
 
@@ -195,7 +202,7 @@ src/
   components/layout/         SiteHeader, MobileBottomNav, SiteFooter, PageContainer, PageTitle, PageStates, BackLink,
                              DevDataBanner, AccountStatusBanner, AppLayout, AppErrorBoundary(전역 오류 경계),
                              mobileBottomBar(상세 CTA 바 ↔ 레이아웃)
-  components/meeting/        MeetingRow, MeetingList, DateStrip, CategoryChips, RegionDialog, CategoryPlaceholder,
+  components/meeting/        MeetingRow, MeetingList, DateStrip, CategoryChips, RegionDialog, CategoryThumbnail(장르 예시 사진), CategoryPlaceholder(사진 실패 시 대체),
                              AvailabilityLabel, MeetingInfoList, PeopleSummary, DetailCtaContent, ApplyDialog,
                              HoldemNotice, MeetingForm, useMeetingFormOptions(공개 공간·활성 카테고리)
   components/venue/          VenueRow(공간 목록 행), VenueMap(카카오맵 위치 지도 — 키·좌표가 있을 때만), VenueMapLinks(네이버·카카오 외부 지도 버튼)
@@ -204,6 +211,7 @@ src/
   components/review/         StarRating(별점 라디오 그룹·읽기 전용 별), ReviewDialog(게임 평가 + 모임장 칭찬)
   components/content/        Markdown(정책 문서 렌더러 — React 요소만)
   content/policies/          terms.md, privacy.md, operations.md(이용자 공개용 초안, ?raw import)
+  assets/categories/         장르 예시 사진 6장(480×320 WebP 축소본 — 위 "장르 썸네일 이미지")
   components/explore/        ExploreHero, HeroArt, QuickActions, ExploreAsides
   pages/                     Explore, MeetingDetail, MeetingCreate, MeetingEdit, Participants, MyMeetings, Login,
                              AuthCallback, Profile, AccountDeletionRequested, Venues, VenueDetail, Game, Admin, Policy,
@@ -224,6 +232,7 @@ supabase/                    migrations/(12개), seed.sql(개발 전용), tests/
 scripts/                     check-no-seed.mjs(빌드 결과 seed 유입 검사), bundle-migrations.mjs(db:bundle), race-test.ts(동시성, BLOCKED),
                              write-headers.mjs(빌드 후 dist/_headers 생성), check-dist.mjs(산출물 점검), check-builds.mjs(빌드 변형 검증),
                              csp-preview.mjs(CSP 스모크용 빌드·미리보기 서버), test-tz.mjs(test:tz — 다른 시스템 시간대로 단위 테스트),
+                             make-category-thumbs.mjs(장르 썸네일 축소본 — Playwright Chromium canvas, 원본 폴더는 인자로),
                              lib/(security-headers: 보안 헤더 순수 함수, build-variant)
 e2e/                         Playwright 테스트(a11y·csp·timezone 포함), 스크린샷 스크립트. playwright.csp.config.ts는 CSP 스모크 전용
 .github/workflows/ci.yml     GitHub Actions CI(README "CI")
@@ -297,7 +306,7 @@ public/robots.txt            /admin·/auth/만 Disallow(보안 수단 아님). S
   Supabase 공간·신고·관리자 인자·응답 검증·테이블 쓰기 오류 매핑, 콘솔 직접 호출 금지 검사
 - 컴포넌트: Button·Chip·Dialog·MeetingRow·ExplorePage, 상세 CTA 상태별 렌더·신청 성공/실패 원복·더블클릭 1회·신청 취소·공유·신고 안내,
   MeetingForm 검증 오류·첫 오류 포커스·추가 설정 펼침·서버 오류 매핑, 참가자 관리 권한 없음·승인·거절·취소·출석, 내 모임 탭(키보드)·칩 전환,
-  인증 가드·returnTo·최초 설정·로그아웃, `/auth/callback`(PKCE 교환·최초 설정 분기·실패 안내), 상세의 탈퇴한 모임장·작은 플레이스홀더,
+  인증 가드·returnTo·최초 설정·로그아웃, `/auth/callback`(PKCE 교환·최초 설정 분기·실패 안내), 상세의 탈퇴한 모임장·작은 장르 사진(실패하면 플레이스홀더),
   ReportDialog(필수값·기타 본문·오류 매핑·성공 시에만 토스트), 관리자 권한 없음·탭·신고 처리·숨김 사유 필수, 공간 목록·상세(외부 링크 rel/https),
   정책 페이지(초안 배너·404·HTML 비해석), MeetingForm 공간 선택, 전역 오류 경계, 계정 상태 안내 띠(이용 제한·탈퇴 요청)
 - E2E(Chromium, mock): 기존 탐색 시나리오 + 비로그인 상세 → 로그인 → 원래 상세 복귀 → 신청 → 새로고침 유지, 승인제 신청, 신청 실패 주입 후 재시도,
@@ -319,5 +328,6 @@ public/robots.txt            /admin·/auth/만 Disallow(보안 수단 아님). S
   단위(전화·좌표·카카오 링크·지도 링크 허용 접두사·폼 검증·응답 매핑·키 가드 이름·환경 변수·SDK 로더 캐시/재시도/시간 초과·가짜 `window.kakao`로 지도 생성·마커·확대 끔·키 없음·좌표 없음·로드 실패·관리자 좌표 찾기), CSP 생성(키 있음·없음), E2E(전화·지도 링크 속성, 320px 줄바꿈·넘침 없음), CSP 스모크(키 없는 빌드에서 카카오 요청 0건), 빌드 변형(가짜 키 빌드·REST 키 이름·키 형식)
 
 - 대전 권역 추가(2026-12-03): DB `regions-v2.test.ts`(마이그레이션 12 적용 후 10행·정렬 순서 = 프론트 상수, 다시 실행해도 10행·운영자가 바꾼 이름·정렬값 유지, 1~11 상태의 기존 모임·프로필·공간 그대로, 새 권역으로 공간 등록·모임 생성·선호 권역·필터·권역명 검색·공간 정렬), `bundle.test.ts`(`--after 20261202000100` = 마이그레이션 12 한 파일), 계약 테스트(새 권역 공간 정렬이 mock과 같음), 단위(권역 상수·포함 동네·관리자 폼 권역 도움말과 `aria-describedby`), E2E(지역 선택·공간 찾기 권역 칩 10개, 관리자 폼 도움말 6개 뷰포트 넘침 없음)
+- 장르 썸네일(2026-12-03): 단위 `CategoryThumbnail.test.tsx`(6개 장르 모두 서로 다른 사진·`alt=""`·width/height·목록 lazy/상세 eager·object-cover·채도 70%, 저장소 파일이 480×320 WebP·48KB 이하, 불러오기 실패 시 플레이스홀더, 장르가 바뀌면 다시 시도), 목록 행·상세 썸네일, `check:dist`(장르 사진이 `/assets/` 파일로 나오고 JS·CSS에 `data:image/webp` 없음)
 
 자동 테스트가 접근성·보안을 보장하지는 않습니다. 스크린리더 실기기 확인, hover 등 상태별 색 대비 전수 점검, Safari/iOS 실기기 확인은 아직 하지 않았습니다.

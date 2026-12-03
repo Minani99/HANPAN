@@ -157,7 +157,7 @@ export function cspDirectives(supabaseOrigin, options = {}) {
     [
       'img-src',
       kakao ? ["'self'", ...KAKAO_MAP_IMG_SOURCES] : ["'self'"],
-      '파비콘·public/images만(+ 카카오맵 키가 있으면 타일·마커 이미지 호스트). data: 이미지 사용처 없음, 모임 사진(외부 저장소)은 아직 없다.',
+      '번들 이미지(/assets/ 장르 썸네일)·파비콘·public/images만(+ 카카오맵 키가 있으면 타일·마커 이미지 호스트). data: 이미지 사용처 없음(장르 썸네일도 파일 — check:dist), 모임 사진(외부 저장소)은 아직 없다.',
     ],
     [
       'connect-src',

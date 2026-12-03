@@ -1,6 +1,6 @@
 # 테스트 계획
 
-상태: 실서버 확인 기록 추가 (2026-12-03 — 개발 프로젝트에 마이그레이션 11·12 적용, 공유 사이트에서 카카오맵 지도·주소 검색, 관리자 공간 저장, §4·§4.2). 이전: 대전 권역 추가 반영 (2026-12-03 — DB `regions-v2.test.ts`·`bundle.test.ts` `--after 20261202000100`·계약 테스트 새 권역, 단위 권역 상수·관리자 폼 권역 도움말, E2E 권역 칩 10개, 결과 §14). 이전: 공간 연락처·지도 반영 (2026-12-02 — DB `venue-contact-map.test.ts`·`bundle.test.ts` `--after 20261130000100`, 단위 SDK 로더·지도 컴포넌트(가짜 `window.kakao`), CSP 키 있음/없음, 빌드 변형 24개, 결과 §13). 이전: 모임 후기·평점 반영 (2026-11-30 — DB `reviews.test.ts`·`adapter-contract-reviews.test.ts`, E2E `reviews.spec.ts`, 결과 §12). 이전: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 배포 사이트 수동 확인 §4.2, GitHub Actions CI 첫 실행 결과 §11). 이전: 개발용 Supabase 첫 수동 확인 반영 (2026-11-26 — 실서버 수동 확인 기록 §4.2, `.env.local`이 단위 테스트에 주는 영향 §1). 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
+상태: 장르 예시 사진 썸네일 반영 (2026-12-03 — 단위 `CategoryThumbnail.test.tsx`·목록/상세 썸네일 테스트, `check:dist` 장르 사진 파일 확인, 결과 §15). 이전: 실서버 확인 기록 추가 (2026-12-03 — 개발 프로젝트에 마이그레이션 11·12 적용, 공유 사이트에서 카카오맵 지도·주소 검색, 관리자 공간 저장, §4·§4.2). 이전: 대전 권역 추가 반영 (2026-12-03 — DB `regions-v2.test.ts`·`bundle.test.ts` `--after 20261202000100`·계약 테스트 새 권역, 단위 권역 상수·관리자 폼 권역 도움말, E2E 권역 칩 10개, 결과 §14). 이전: 공간 연락처·지도 반영 (2026-12-02 — DB `venue-contact-map.test.ts`·`bundle.test.ts` `--after 20261130000100`, 단위 SDK 로더·지도 컴포넌트(가짜 `window.kakao`), CSP 키 있음/없음, 빌드 변형 24개, 결과 §13). 이전: 모임 후기·평점 반영 (2026-11-30 — DB `reviews.test.ts`·`adapter-contract-reviews.test.ts`, E2E `reviews.spec.ts`, 결과 §12). 이전: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 배포 사이트 수동 확인 §4.2, GitHub Actions CI 첫 실행 결과 §11). 이전: 개발용 Supabase 첫 수동 확인 반영 (2026-11-26 — 실서버 수동 확인 기록 §4.2, `.env.local`이 단위 테스트에 주는 영향 §1). 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
 
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [SECURITY](./SECURITY.md) · [UI_SPEC](./UI_SPEC.md) · [ARCHITECTURE](./ARCHITECTURE.md)
 
@@ -17,7 +17,7 @@
 | CSP 스모크 | Playwright(`playwright.csp.config.ts`) + 빌드 결과 + 생성 `_headers`(vite preview) | 주요 화면 CSP 위반 0건, 보안 헤더, 대조군(인라인 script·style 속성 차단 감지), 가짜 Supabase env의 connect-src·OAuth 이동 | `npm run test:csp`(별도 — verify에 없음) |
 | 빌드 변형 | `scripts/check-builds.mjs` | 임시 폴더에 운영 빌드: env 없음·가짜 Supabase env·가짜 카카오맵 키(CSP에 카카오 출처) 성공(check:seed·check:dist), service_role·sb_secret_·SERVICE_ROLE 이름·카카오 REST 키 이름·http·경로 URL·형식이 틀린 카카오 키는 빌드 실패 | `npm run check:builds`(별도) |
 | 스크린샷 | Playwright `screenshots` 프로젝트 | 6개 뷰포트 시각 비교 + 글자 200% 대표 화면(phase5) | `npm run screenshots` |
-| 산출물 | `scripts/check-no-seed.mjs`, `scripts/check-dist.mjs` | `dist/`에 seed 마커 없음 / `404.html`·`_redirects` 없음, `_headers`가 현재 env와 일치, index.html 인라인 코드 없음, 비밀 키 값 없음, robots.txt | `npm run check:seed`, `npm run check:dist` |
+| 산출물 | `scripts/check-no-seed.mjs`, `scripts/check-dist.mjs` | `dist/`에 seed 마커 없음 / `404.html`·`_redirects` 없음, `_headers`가 현재 env와 일치, index.html 인라인 코드 없음, 비밀 키 값 없음, robots.txt, 장르 썸네일이 `/assets/` 파일(JS·CSS에 `data:image/webp` 없음) | `npm run check:seed`, `npm run check:dist` |
 | 통합 | - | 타입 → 린트 → 테스트 → DB 테스트 → 빌드(+ `_headers`) → seed 점검 → 산출물 점검 | `npm run verify` |
 | CI | GitHub Actions(`.github/workflows/ci.yml`, ubuntu-24.04, UTC) | `npm ci` → verify → test:tz → Chromium 설치 → test:e2e → test:csp → check:builds, 실패 시 Playwright 리포트·trace artifact(7일) | `main` push·PR·수동 실행(README "CI"). 첫 실행 2026-11-26 성공(약 8분 — §11) |
 | 수동 | 실제 브라우저·기기, 개발용 Supabase | OAuth, 실서버 흐름, 실기기 Safari, 스크린리더 | 체크리스트(§3, §4), 기록 §4.2 |
@@ -78,7 +78,7 @@
 | 글자 200% 확대 | 루트 글자 32px(`html { font-size: 32px }` 주입 — 글자·간격 토큰이 rem). 390·1280px에서 홈(로딩 중·로딩 후)·상세·모임 만들기·공간 목록(로딩 중·로딩 후)·관리자의 가로 넘침 없음 + 지역 선택·검색·첫 행·상세 CTA·제목/권역 입력·만들기 버튼·신고 처리 Select·저장 버튼이 보이고 가로로 화면 안 | E2E + 스크린샷(`docs/screenshots/phase5/*-text200.png` 5장) | 통과 — 처음 실행 때 390px 홈 **로딩 스켈레톤**이 14px 넘침(고정 rem 폭 막대) → `max-w-full`로 고침. 1280px에서 브라우저 확대(zoom) 200%(= CSS 뷰포트 640px)는 따로 실행하지 않음(미실행 — 390·768px 검사 사이 폭) |
 | 색 대비 AA | `src/styles/contrast.test.ts` — index.css 토큰을 읽어 WCAG 비율 계산(글자 4.5:1, 포커스 3:1) + axe `color-contrast` | 단위 + E2E | 통과 18쌍. **알려진 예외 3쌍**(토큰 변경 없음, 사용자 결정 필요): muted/soft 4.22:1, muted/hover 4.33:1(데스크톱 목록 행 hover 때 보조 정보), border/surface 1.23:1(입력·칩 테두리, 비텍스트 3:1 미달). axe color-contrast 위반 0건(hover 상태는 axe가 보지 않음) |
 | 색에만 의존하지 않음 | 상태 배지·오류에 텍스트 병기 | 컴포넌트 | 통과(기존) |
-| 이미지 대체 텍스트 | 장식 플레이스홀더 `alt=""`, 의미 있는 이미지만 설명 | 컴포넌트 + axe | 통과 |
+| 이미지 대체 텍스트 | 장식 썸네일(장르 예시 사진 `alt=""`, 대체 플레이스홀더 `aria-hidden`), 의미 있는 이미지만 설명 | 컴포넌트 + axe | 통과 |
 | 페이지 제목·랜드마크 | `<title>`, `header/nav/main/footer`, 제목 계층 | 컴포넌트 + axe | 통과(moderate 기록은 위 axe 행) |
 | 권한 요청 없음 | 카메라·마이크·위치 권한 팝업이 뜨지 않음 | 헤더(`Permissions-Policy`로 끔) | 통과(CSP 스모크에서 헤더 확인) |
 | 스크린리더 | VoiceOver(iOS Safari)·NVDA 중 가능한 것으로 핵심 흐름 | 수동 | **미실행**(`미확인:` 장비) |
@@ -400,3 +400,20 @@ CI 워크플로·시간대 테스트·mock 관리자 취소 순서 수정 뒤 �
 - 기존 테스트에서 바꾼 기대값(동작이 바뀐 곳만): `schema.test.ts`(마이그레이션 12개, 권역 10개, 4·12 재실행 후 10+6행), `bundle.test.ts`(빈 DB 묶음 권역 10, `--after 20261130000100`이 11·12 두 파일), mock `adapter.test.ts`(`listRegions` 10개 이름·개수), Supabase `adapter.test.ts`(기준 데이터 응답에 새 코드 포함), `mapping.test.ts`(새 코드 정렬·모르는 코드 경고). 권역 개수를 전제로 한 다른 E2E·단위 테스트는 없었다(grep으로 확인).
 - 다시 돌리지 않은 것: `npm run test:csp`·`npm run check:builds`(헤더·빌드 설정 변경 없음), `npm run screenshots`(지역 선택 대화상자·공간 찾기 칩 줄·관리자 공간 폼·운영정책 화면은 다음 촬영 때 칩·도움말·표가 늘어 바뀐다).
 - 실서버에서 확인하지 않은 것(이 실행 시점): 마이그레이션 12의 개발 프로젝트 적용(DEPLOYMENT §3.2.3). → 2026-12-03 적용, 확인 SQL 통과(§4.2). 새 프론트 배포 후 화면 확인은 남음.
+
+## 15. 결과 (장르 예시 사진 썸네일, 2026-12-03 실제 실행)
+
+| 명령 | 결과 |
+|---|---|
+| `npm run verify` | 통과 — typecheck·lint 0건, test **62개 파일 548개**(+6: 새 파일 `CategoryThumbnail.test.tsx` 5, `MeetingRow` +1 — 상세 썸네일 `eager` 보완 뒤 **549개**, `CategoryThumbnail` +1), test:db 17개 파일 292개, build(+ `_headers`), check:seed, check:dist(장르 썸네일 6개가 `dist/assets/`에 해시 파일, JS·CSS에 `data:image/webp` 없음) |
+| `npm run test:tz` | 548개 통과(America/Los_Angeles) |
+| `npm run test:e2e` | 78개 통과(개수 그대로 — 기존 넘침·axe 검사가 사진 썸네일에서도 통과). `eager` 보완 뒤 첫 실행은 1 failed / 77 passed(썸네일과 무관 — `meetings.spec.ts` 320px 하단 CTA 바, 아래 목록). 그 테스트를 고친 뒤 78개 통과 |
+| `npm run test:csp` | 5개 통과, 위반 0건(사진은 `/assets/` 파일 — img-src `'self'`) |
+| `npm run check:builds` | 24/24 통과(변형 빌드의 check:dist에서도 장르 썸네일 6개) |
+| `node scripts/make-category-thumbs.mjs <원본 폴더>` | 480×320 WebP 품질 0.80: party 26,078B, deduction 24,054B, strategy 22,410B, murder_mystery 20,184B, mahjong_etc 20,040B, holdem_social 23,020B(합계 135,786B). 두 번 실행해 같은 파일(해시 동일) |
+
+- E2E 간헐 실패 수정(같은 날, 테스트만): CI에서 `a11y.spec.ts` "1280px 헤더 Tab 순서"가 세션 확인 전(로그인 링크 미렌더) Tab 입력과 경쟁해 실패하던 것을, Tab 전에 로그인 링크가 보일 때까지 기다리게 고쳤다. 세션 지연 3000ms 재현으로 수정 전 4/4 실패, 수정 후 4/4 통과(임시 코드는 지움). 자세한 내용은 CHANGELOG "수정 — E2E 헤더 Tab 순서 테스트".
+- E2E 간헐 실패 수정 2(같은 날, 테스트만): `meetings.spec.ts` "320px: 제목·인원·하단 CTA 바"가 `html`의 `scroll-behavior: smooth` 때문에 부드러운 `scrollIntoView` 도중에 위치를 재어 가끔 겹친다고 판정했다. 그 스크롤만 `behavior: 'instant'`로 바꿨다. 스크롤과 측정 사이 임시 90ms 대기로 수정 전 4/4 실패, 수정 후 4/4 통과(임시 코드는 지움). 수정 후 `--repeat-each 10` 10개 통과. 자세한 내용은 CHANGELOG "수정 — E2E 320px 하단 CTA 바 테스트".
+- 기존 테스트에서 바꾼 기대값: `MeetingRow.test.tsx`("이미지가 없으면" → 장르 사진·`loading="lazy"`, 실패하면 플레이스홀더 테스트 추가), `MeetingDetailPage.test.tsx`(상세 썸네일 → 장르 사진·`loading="eager"` + 실패 대체).
+- jsdom은 이미지를 불러오지 않으므로 실패 대체는 `fireEvent.error`로 확인했다. 실제 브라우저에서의 로드(자연 크기 480×320, `saturate(0.7)`, radius 7px, 표시 크기 183×105·80×92·86×96)는 임시 Playwright 스크립트로 확인했다(저장소에 넣지 않음).
+- 다시 돌리지 않은 것: `npm run screenshots`(홈·탐색·상세·내 모임·공간 상세의 썸네일이 사진으로 바뀌어 다음 촬영 때 달라진다).

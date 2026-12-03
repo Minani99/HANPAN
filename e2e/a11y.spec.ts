@@ -264,6 +264,10 @@ test.describe('키보드', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await go(page, '/');
     const header = page.getByRole('banner');
+    const loginLink = header.getByRole('link', { name: '로그인' });
+    // 로그인 링크는 세션 확인이 끝난 뒤(authStatus 'ready')에만 그려진다. 그 전에 Tab을 누르면 느린 환경(CI)에서
+    // 포커스가 지역 선택 다음 본문으로 넘어가 로그인 링크를 건너뛴다 — 헤더가 다 그려질 때까지 기다린 뒤 Tab을 누른다.
+    await expect(loginLink).toBeVisible();
     const expected: Array<[string, Locator]> = [
       ['건너뛰기', page.getByRole('link', { name: '본문 바로가기' })],
       ['로고', header.getByRole('link', { name: 'HANPAN 홈' })],
@@ -271,7 +275,7 @@ test.describe('키보드', () => {
       ['공간 찾기', header.getByRole('link', { name: '공간 찾기' })],
       ['모임 만들기', header.getByRole('link', { name: '모임 만들기' })],
       ['지역 선택', header.getByTestId('region-button')],
-      ['로그인', header.getByRole('link', { name: '로그인' })],
+      ['로그인', loginLink],
     ];
     for (const [label, locator] of expected) {
       await page.keyboard.press('Tab');

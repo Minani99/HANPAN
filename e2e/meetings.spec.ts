@@ -163,8 +163,10 @@ test.describe('모바일 상세 하단 CTA 바', () => {
     expect(title.x + title.width).toBeLessThanOrEqual(320);
 
     // 인원 블록을 화면 위쪽으로 스크롤해도 제목·인원·바가 서로 겹치지 않는다
+    // html의 scroll-behavior: smooth 때문에 기본 scrollIntoView는 부드럽게 움직인다 — 스크롤 도중에 재면
+    // 인원 블록이 바를 지나가는 순간이 잡혀 간헐적으로 실패하므로 즉시 스크롤한다(window.scrollTo는 원래 즉시).
     const people = page.getByTestId('people-summary');
-    await people.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+    await people.evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
     const peopleBox = await box(people);
     expect(overlaps(peopleBox, await box(bar))).toBe(false);
     expect(overlaps(peopleBox, await box(page.getByTestId('detail-title')))).toBe(false);

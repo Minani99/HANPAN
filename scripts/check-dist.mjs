@@ -11,6 +11,8 @@
  * 4. index.html에 인라인 <script>·<style>·style 속성·on* 이벤트 속성(CSP script-src/style-src 'self'와 충돌).
  * 5. 실제 비밀 키처럼 보이는 값: `sb_secret_` 키, payload role이 anon이 아닌 JWT. (키 가드 코드의 문자열 자체는 허용)
  * 6. robots.txt 없음.
+ * 7. 장르 썸네일(src/assets/categories/*.webp)이 assets/에 해시 파일로 나오지 않음, 또는 JS·CSS에 data:image/webp가 있음
+ *    — data: 인라인이면 CSP img-src('self'만, data: 없음)에 막힌다.
  * 정보로만 출력: 'service_role' 문자열이 들어 있는 파일(키 가드 코드여야 한다 — docs/SECURITY.md §4).
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -133,12 +135,27 @@ for (const file of walk(targetDir)) {
     else if (role !== null) failures.push(`${rel}: role=${role}인 JWT가 있습니다(anon 키만 허용).`);
   }
   if (content.includes('service_role')) serviceRoleFiles.push(rel);
+  if ((ext === '.js' || ext === '.css') && content.includes('data:image/webp')) {
+    failures.push(`${rel}: data:image/webp가 있습니다(장르 썸네일이 인라인됨 — CSP img-src에 data: 없음).`);
+  }
 }
 notes.push(`검사한 텍스트 파일 ${scanned}개, anon JWT ${anonJwts}개`);
 notes.push(`'service_role' 문자열이 있는 파일(키 가드 코드여야 함): ${serviceRoleFiles.length > 0 ? serviceRoleFiles.join(', ') : '없음'}`);
 
 // 6. robots.txt
 if (!existsSync(join(targetDir, 'robots.txt'))) failures.push('robots.txt가 없습니다(public/robots.txt).');
+
+// 7. 장르 썸네일은 data: 인라인이 아니라 /assets/의 해시 파일(장기 캐시)이어야 한다
+const categoryAssetDir = join(projectRoot, 'src', 'assets', 'categories');
+const categoryImages = existsSync(categoryAssetDir) ? readdirSync(categoryAssetDir).filter((name) => name.endsWith('.webp')) : [];
+const distAssets = existsSync(join(targetDir, 'assets')) ? readdirSync(join(targetDir, 'assets')) : [];
+for (const image of categoryImages) {
+  const stem = image.slice(0, -'.webp'.length);
+  if (!distAssets.some((name) => name.startsWith(`${stem}-`) && name.endsWith('.webp'))) {
+    failures.push(`장르 썸네일 ${image}가 assets/에 파일로 없습니다(data: 인라인이면 CSP에 막힌다 — vite build.assetsInlineLimit 확인).`);
+  }
+}
+notes.push(`장르 썸네일 파일: ${categoryImages.length}개 확인`);
 
 if (failures.length > 0) {
   console.error(`[check:dist] 실패(${label}, mode=${mode}): ${failures.length}건`);
