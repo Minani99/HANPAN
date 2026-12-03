@@ -27,6 +27,14 @@ export function remainingSeats(meeting: Pick<Meeting, 'confirmedCount' | 'maxPar
   return Math.max(0, meeting.maxParticipants - meeting.confirmedCount);
 }
 
+/** '곧 마감' 강조 기준(이하): 모집 중이고 남은 자리가 이 수 이하면 남은 자리 문구를 포인트 색으로 보여 준다 */
+export const FEW_SEATS_LEFT = 2;
+
+/** 모집 중(open)이고 남은 자리가 FEW_SEATS_LEFT 이하인지 — 목록 행·상세 인원 요약의 '곧 마감' 강조 */
+export function isFewSeatsLeft(meeting: PhaseInput, now: Date): boolean {
+  return getMeetingPhase(meeting, now) === 'open' && remainingSeats(meeting) <= FEW_SEATS_LEFT;
+}
+
 /** 확정 인원이 최소 진행 인원보다 적은지 */
 export function isBelowMinimum(meeting: Pick<Meeting, 'confirmedCount' | 'minParticipants'>): boolean {
   return meeting.confirmedCount < meeting.minParticipants;

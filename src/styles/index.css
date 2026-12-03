@@ -19,7 +19,7 @@
   --color-ink: #191b1e;
   --color-ink-hover: #2e3237;
   --color-text: #42464b;
-  --color-muted: #707781;
+  --color-muted: #5f6670; /* 보조 정보. 흰 배경 5.80:1, soft 5.41:1, hover 5.56:1 (2026-12-04 #707781에서 어둡게) */
   --color-border: #e5e8eb;
   --color-border-strong: #c9ced4; /* 입력 hover 테두리 */
   --color-skeleton: #eef0f2;
@@ -45,6 +45,10 @@
   --color-success-soft: #ecfdf3;
   --color-warning: #7a4a00;
   --color-warning-soft: #fff8e6;
+  /* 포인트(테라코타): 사람이 더 필요해요 / 곧 마감 신호 전용. 장식에 쓰지 않고 항상 문구와 함께 쓴다.
+     흰 배경 5.55:1, point-soft 위 5.01:1, hover 5.32:1 (src/styles/contrast.test.ts) */
+  --color-point: #b4441f;
+  --color-point-soft: #fdf1ec;
 
   /* 글꼴 */
   --font-*: initial;
@@ -61,6 +65,7 @@
   --text-sm-plus: 0.84375rem; /* 13.5px */
   --text-md: 0.875rem; /* 14px */
   --text-base: 0.9375rem; /* 15px */
+  --text-base-plus: 1rem; /* 16px — 모바일 목록 모임 제목 */
   --text-input-mobile: 1rem; /* 16px — 모바일 입력란(iOS 포커스 확대 방지) */
   --text-lg: 1.1875rem; /* 19px */
   --text-xl: 1.25rem; /* 20px */

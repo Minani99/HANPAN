@@ -273,7 +273,7 @@ function MeetingDetailView({
               </div>
             )}
             <div className="min-w-0 md:flex-1">
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-snug font-semibold text-muted">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-snug font-semibold text-muted">
                 <Badge tone="genre">{categoryName}</Badge>
                 <span aria-hidden="true">·</span>
                 <span>{getSkillLevelLabel(meeting.skillLevel)}</span>
@@ -363,7 +363,7 @@ function MeetingDetailView({
                 공간 정보
               </h2>
               <div className="mt-3 rounded-lg border border-border px-4 py-4 md:px-5">
-                <p className="text-xs font-semibold text-muted">
+                <p className="text-sm font-semibold text-muted">
                   {VENUE_TYPE_LABEL[venue.venueType]} · {getRegionName(venue.regionCode)}
                 </p>
                 <Link

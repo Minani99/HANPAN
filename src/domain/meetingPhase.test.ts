@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getMeetingPhase, isBelowMinimum, isRecruiting, remainingSeats } from './meetingPhase';
+import { FEW_SEATS_LEFT, getMeetingPhase, isBelowMinimum, isFewSeatsLeft, isRecruiting, remainingSeats } from './meetingPhase';
 
 const NOW = new Date('2026-11-28T10:00:00Z');
 
@@ -55,5 +55,17 @@ describe('domain/meetingPhase', () => {
   it('isBelowMinimum', () => {
     expect(isBelowMinimum({ confirmedCount: 2, minParticipants: 4 })).toBe(true);
     expect(isBelowMinimum({ confirmedCount: 4, minParticipants: 4 })).toBe(false);
+  });
+
+  it('isFewSeatsLeft: 모집 중이고 남은 자리가 2 이하일 때만(경계 2는 포함, 3은 아님)', () => {
+    expect(FEW_SEATS_LEFT).toBe(2);
+    expect(isFewSeatsLeft(meeting({ confirmedCount: 3 }), NOW)).toBe(false); // 3자리 남음
+    expect(isFewSeatsLeft(meeting({ confirmedCount: 4 }), NOW)).toBe(true); // 2자리 남음
+    expect(isFewSeatsLeft(meeting({ confirmedCount: 5 }), NOW)).toBe(true); // 1자리 남음
+    // 모집 중이 아니면 남은 자리가 적어도 강조하지 않는다(정원 마감·모임장 마감·취소·진행 중)
+    expect(isFewSeatsLeft(meeting({ confirmedCount: 6 }), NOW)).toBe(false);
+    expect(isFewSeatsLeft(meeting({ status: 'closed', confirmedCount: 5 }), NOW)).toBe(false);
+    expect(isFewSeatsLeft(meeting({ status: 'cancelled', confirmedCount: 5 }), NOW)).toBe(false);
+    expect(isFewSeatsLeft(meeting({ confirmedCount: 5, startAt: '2026-11-28T09:00:00Z', endAt: '2026-11-28T12:00:00Z' }), NOW)).toBe(false);
   });
 });

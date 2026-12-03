@@ -69,7 +69,7 @@ export function MeetingRow({ meeting, now, badges, actions, headingLevel = 3 }: 
         </div>
 
         <div className="col-start-2 min-w-0">
-          <p className="mb-1.5 flex flex-wrap items-center gap-x-1.25 gap-y-1 text-xs leading-snug font-semibold tracking-normal text-muted md:mb-2 md:gap-x-2">
+          <p className="mb-1.5 flex flex-wrap items-center gap-x-1.25 gap-y-1 text-sm leading-snug font-semibold tracking-normal text-muted md:mb-2 md:gap-x-2">
             {badges}
             <Badge tone="genre">{categoryName}</Badge>
             {/* 구분점이 줄 끝에 홀로 남지 않도록 참여 조건과 한 덩어리로 묶는다 */}
@@ -79,13 +79,13 @@ export function MeetingRow({ meeting, now, badges, actions, headingLevel = 3 }: 
             </span>
           </p>
           <TitleHeading
-            className="line-clamp-2 text-base leading-title font-heavy tracking-title-sm text-ink text-wrap-ko md:text-xl md:leading-tight md:font-title md:tracking-title"
+            className="line-clamp-2 text-base-plus leading-title font-heavy tracking-title-sm text-ink text-wrap-ko md:text-xl md:leading-tight md:font-title md:tracking-title"
             data-testid="meeting-title"
           >
             {meeting.title}
           </TitleHeading>
           <div
-            className="mt-2 text-xs leading-snug tracking-meta text-muted md:mt-3 md:flex md:flex-wrap md:gap-x-4.5 md:gap-y-1 md:text-sm"
+            className="mt-2 text-sm leading-snug tracking-meta text-muted md:mt-3 md:flex md:flex-wrap md:gap-x-4.5 md:gap-y-1 md:text-md"
             data-testid="meeting-meta"
           >
             <p className="mb-1 flex items-start gap-1.25 md:mb-0">

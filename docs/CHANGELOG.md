@@ -1,10 +1,18 @@
 # 변경 기록
 
-상태: 홈 히어로 사진(코드·테스트·문서, 커밋 전)까지 기록 (2026-12-03). 이전: 장르 예시 사진 썸네일·E2E 간헐 실패 2건(헤더 Tab 순서, 320px 하단 CTA 바) 수정까지 기록 (2026-12-03). 이전: 개발 프로젝트 마이그레이션 11·12 적용·카카오맵·공간 입력 결과까지 기록 (2026-12-03). 이전: 대전 권역 4개 추가(코드·테스트·문서)까지 기록 (2026-12-03). 이전: 공간 연락처·지도(2026-12-02). 이전: 모임 후기·평점(2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
+상태: UI 다듬기 — 글자 크기·보조 글자 색·포인트 색(코드·테스트·문서, 커밋 전)까지 기록 (2026-12-04). 이전: 홈 히어로 사진까지 기록 (2026-12-03). 이전: 장르 예시 사진 썸네일·E2E 간헐 실패 2건(헤더 Tab 순서, 320px 하단 CTA 바) 수정까지 기록 (2026-12-03). 이전: 개발 프로젝트 마이그레이션 11·12 적용·카카오맵·공간 입력 결과까지 기록 (2026-12-03). 이전: 대전 권역 4개 추가(코드·테스트·문서)까지 기록 (2026-12-03). 이전: 공간 연락처·지도(2026-12-02). 이전: 모임 후기·평점(2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따른다. 각 항목에는 실제로 끝난 작업과 실제로 실행한 검증만 적는다.
 
 ## [Unreleased]
+
+### 변경 — UI 다듬기: 글자 크기·보조 글자 색·포인트 색 (2026-12-04)
+
+- **색 토큰**(`src/styles/index.css`): `--color-muted`를 `#707781` → `#5f6670`으로 어둡게(흰 배경 4.52 → **5.80:1**, soft 4.22 → **5.41:1**, hover 4.33 → **5.56:1** — 예전 미달 예외 2개가 없어짐). 포인트(테라코타) `--color-point` `#b4441f`(흰 배경 **5.55:1**, hover 5.32:1)·`--color-point-soft` `#fdf1ec`(point 글자 **5.01:1**)를 더했다 — "사람이 더 필요해요 / 곧 마감" 신호 전용, 장식에 쓰지 않고 항상 문구와 함께. 글자 크기 토큰 `--text-base-plus`(16px, 모바일 목록 제목)를 더했다.
+- **포인트 색 쓰는 곳**(모집 중인 모임만): `Badge`에 `tone="point"`(`bg-point-soft text-point`)를 더하고, 목록 행 `AvailabilityLabel`의 '최소 인원 모집 중' 배지를 point로, 남은 자리가 2 이하(`domain/meetingPhase.ts`의 `FEW_SEATS_LEFT = 2`·`isFewSeatsLeft`)면 'N자리 남음'을 `text-point font-semibold`로. 상세 `PeopleSummary`(모바일 줄·데스크톱 패널)도 같은 규칙으로 'N자리 남음'·'최소 N명 · M명 더 모여야 해요'를 강조한다(`peopleDetailItems` — `peopleDetails`는 글자만 돌려주는 그대로). 장르 배지·칩·CTA·히어로, 정원 마감·모집 마감·진행 중·종료·취소됨 배지는 무채색 그대로.
+- **글자 크기**: 목록 행 제목 모바일 15 → 16px(데스크톱 20 그대로), 일정·장소 모바일 12 → 13px·데스크톱 13 → 14px, 첫 줄 참여 조건 12 → 13px(배지는 12px 그대로), 인원 '1/8명' 모바일 13 → 15px(데스크톱 21 그대로), 'N자리 남음' 12 → 13px. 상세: 제목 위 줄(진행 수준·참가 조건) 12 → 13px, 공간 정보 상자의 '유형 · 권역' 12 → 13px. 레이아웃·구조는 그대로다.
+- **테스트**: 단위 +8 — 새 파일 `Badge.test.tsx`(point tone)·`PeopleSummary.test.tsx`(강조 규칙 2), `meetingPhase` `isFewSeatsLeft` 경계 2·3과 모집 중이 아닐 때, `MeetingRow` 포인트 색 조건 7가지, `contrast.test.ts`(muted/soft·muted/hover를 알려진 예외에서 통과 쌍으로 옮기고 point/흰·point/hover·point/point-soft 추가).
+- **검증(실제 실행)**: `npm run verify` 통과(단위 65개 파일 559 — +8, DB 17개 파일 292, build, check:seed, check:dist), `npx playwright test e2e/a11y.spec.ts e2e/meetings.spec.ts` 30개 통과(axe `color-contrast` 포함), `e2e/explore.spec.ts`의 320px 행·모바일 하단 내비 테스트 3개 통과. 임시 스크린샷(저장소에 넣지 않음)으로 320·375·1280px 목록에서 가로 넘침 0px 확인. 전체 `test:e2e`·`test:csp`·`check:builds`·`screenshots`는 돌리지 않았다(CI). UI_SPEC §2.3 타이포 표·NEXT_STEPS 결정 #6(muted hover 대비)·TEST_PLAN의 대비 기록은 고치지 않았다(이번 범위 밖).
 
 ### 변경 — 홈 히어로 사진(AI 예시 사진) (2026-12-03)
 

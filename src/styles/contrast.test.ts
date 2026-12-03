@@ -58,6 +58,11 @@ const PAIRS: readonly Pair[] = [
   ['text', 'soft', TEXT, '안내(Notice info)·개발용 띠'],
   ['text', 'hover', TEXT, '목록 행 hover 위 본문'],
   ['muted', 'surface', TEXT, '보조 정보(일시·장소·도움말)'],
+  ['muted', 'soft', TEXT, '보조 정보가 옅은 면 위에 올 때'],
+  ['muted', 'hover', TEXT, '목록 행 hover(데스크톱) 위 보조 정보'],
+  ['point', 'surface', TEXT, '곧 마감·최소 인원 미달 문구(목록 행·상세 인원)'],
+  ['point', 'hover', TEXT, '목록 행 hover(데스크톱) 위 곧 마감 문구'],
+  ['point', 'point-soft', TEXT, "포인트 배지('최소 인원 모집 중')"],
   ['genre-text', 'genre-bg', TEXT, '장르 라벨'],
   ['status-text', 'status-bg', TEXT, '중립 상태 배지'],
   ['disabled-text', 'disabled-bg', TEXT, '비활성 버튼'],
@@ -73,12 +78,10 @@ const PAIRS: readonly Pair[] = [
 
 /**
  * 알려진 예외(v3 토큰 결정 — 고치지 않음, 사용자 결정 필요). ratio는 소수 둘째 자리.
- * - muted on soft·hover: 목록 행(데스크톱) hover 때 보조 정보, 로그인 화면 개발용 계정 hover 설명. 평소(흰 배경)는 4.52:1로 통과.
  * - border on surface: 입력·칩 테두리(WCAG 1.4.11 비텍스트 3:1 미달). docs/UI_SPEC.md §3.3 추가 제안 B.
+ * (muted on soft·hover 4.22·4.33은 2026-12-04 muted를 #5f6670으로 어둡게 해 5.41·5.56으로 통과 — PAIRS로 옮김)
  */
 const KNOWN: ReadonlyArray<{ pair: Pair; ratio: number }> = [
-  { pair: ['muted', 'soft', TEXT, '보조 정보가 옅은 면 위에 올 때'], ratio: 4.22 },
-  { pair: ['muted', 'hover', TEXT, '목록 행 hover(데스크톱) 위 보조 정보'], ratio: 4.33 },
   { pair: ['border', 'surface', NON_TEXT, '입력·칩 테두리'], ratio: 1.23 },
 ];
 

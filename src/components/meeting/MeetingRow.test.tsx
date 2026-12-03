@@ -128,6 +128,43 @@ describe('MeetingRow', () => {
     expect(within(availability).getByText('최소 인원 모집 중')).toBeInTheDocument();
   });
 
+  it('포인트 색: 모집 중 최소 인원 미달 배지와 남은 자리 2 이하 문구에만 쓰고, 그 밖에는 무채색', () => {
+    const cases = [
+      // [상황, 모임, 남은 자리 문구 색, 배지 색(null이면 배지 없음)]
+      ['3자리 남음', makeMeeting({ confirmedCount: 5 }), 'muted', null],
+      ['2자리 남음', makeMeeting({ confirmedCount: 6 }), 'point', null],
+      ['1자리 남음', makeMeeting({ confirmedCount: 7 }), 'point', null],
+      ['최소 인원 미달', makeMeeting({ confirmedCount: 2, minParticipants: 4 }), 'muted', 'point'],
+      ['최소 인원 미달 + 2자리', makeMeeting({ confirmedCount: 2, minParticipants: 3, maxParticipants: 4 }), 'point', 'point'],
+      ['정원 마감(대기 가능)', makeMeeting({ confirmedCount: 8, allowWaitlist: true }), 'muted', 'status'],
+      ['모임장 마감(1자리)', makeMeeting({ status: 'closed', confirmedCount: 7 }), null, 'status'],
+    ] as const;
+    for (const [label, meeting, subTone, badgeTone] of cases) {
+      const { unmount } = renderInRouter(
+        <ul>
+          <MeetingRow meeting={meeting} now={NOW} />
+        </ul>,
+      );
+      const availability = screen.getByTestId('meeting-availability');
+      const sub = within(availability).queryByTestId('availability-sub');
+      if (subTone === null) {
+        expect(sub, label).toBeNull();
+      } else {
+        expect(sub, label).toHaveAttribute('data-tone', subTone);
+        if (subTone === 'point') expect(sub, label).toHaveClass('text-point', 'font-semibold');
+        else expect(sub, label).toHaveClass('text-muted');
+      }
+      const badge = within(availability).queryByTestId('availability-badge');
+      if (badgeTone === null) {
+        expect(badge, label).toBeNull();
+      } else {
+        expect(badge, label).toHaveAttribute('data-tone', badgeTone);
+        expect(badge, label).toHaveClass(badgeTone === 'point' ? 'text-point' : 'text-status-text');
+      }
+      unmount();
+    }
+  });
+
   it('정원이 차면 "정원 마감" 배지 (대기 가능 여부 표시)', () => {
     renderRow(makeMeeting({ confirmedCount: 8, allowWaitlist: true }));
     const availability = screen.getByTestId('meeting-availability');
