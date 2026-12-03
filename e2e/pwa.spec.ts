@@ -1,0 +1,125 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * 홈 화면 앱(PWA): `npm run test:pwa` (test:csp에도 포함 — playwright.csp.config.ts의 pwa 프로젝트).
+ * mock 빌드 미리보기(빌드 결과 + _headers)에서 서비스 워커를 허용해 확인한다. 규칙은 public/sw.js, 등록은 src/lib/pwa.ts.
+ */
+
+/** PNG 헤더(IHDR)의 픽셀 크기 */
+function pngSize(bytes: Buffer): { width: number; height: number } {
+  expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+/** CSP 위반 콘솔 메시지(매니페스트·워커가 default-src 'none'에 막히면 여기 잡힌다) */
+function watchCspConsole(page: Page): string[] {
+  const violations: string[] = [];
+  page.on('console', (message) => {
+    if (/Refused to|Content Security Policy/i.test(message.text())) violations.push(message.text());
+  });
+  return violations;
+}
+
+test.describe('홈 화면 앱(PWA)', () => {
+  test('매니페스트 링크·필수 값, 아이콘 4개가 200이고 실제 픽셀 크기가 맞다', async ({ page, request }) => {
+    const violations = watchCspConsole(page);
+    await page.goto('/');
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/icons/apple-touch-icon.png');
+    await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute('content', 'default');
+
+    const response = await request.get('/manifest.webmanifest');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('application/manifest+json');
+    const manifest = (await response.json()) as Record<string, unknown> & { icons: Array<Record<string, string>> };
+    expect(manifest).toMatchObject({
+      id: '/',
+      start_url: '/',
+      scope: '/',
+      display: 'standalone',
+      lang: 'ko',
+      dir: 'ltr',
+      name: 'HANPAN. — 대전 보드게임 모임',
+      short_name: 'HANPAN',
+      description: await page.locator('meta[name="description"]').getAttribute('content'),
+      background_color: '#ffffff',
+      theme_color: '#ffffff',
+      categories: ['social', 'entertainment'],
+    });
+    expect(manifest).not.toHaveProperty('orientation');
+    expect(manifest.icons.map(({ src, sizes, purpose }) => `${src} ${sizes} ${purpose}`)).toEqual([
+      '/icons/icon-192.png 192x192 any',
+      '/icons/icon-512.png 512x512 any',
+      '/icons/icon-maskable-512.png 512x512 maskable',
+    ]);
+
+    for (const [src, size] of [
+      ['/icons/icon-192.png', 192],
+      ['/icons/icon-512.png', 512],
+      ['/icons/icon-maskable-512.png', 512],
+      ['/icons/apple-touch-icon.png', 180],
+    ] as const) {
+      const icon = await request.get(src);
+      expect(icon.status(), src).toBe(200);
+      expect(pngSize(await icon.body()), src).toEqual({ width: size, height: size });
+    }
+    expect(violations).toEqual([]);
+  });
+
+  test('서비스 워커가 activated가 되고, HTML은 캐시하지 않으며, 오프라인에서 새로고침하면 오프라인 화면이 나온다', async ({ page, context, request }) => {
+    const violations = watchCspConsole(page);
+    expect((await request.get('/sw.js')).headers()['cache-control']).toBe('no-cache');
+
+    await page.goto('/');
+    await expect(page.getByTestId('meeting-row').first()).toBeVisible();
+    const registration = await page.evaluate(async () => {
+      const ready = await navigator.serviceWorker.ready;
+      return { scope: ready.scope, script: ready.active?.scriptURL ?? null };
+    });
+    expect(new URL(registration.scope).pathname).toBe('/');
+    expect(new URL(registration.script ?? 'about:blank').pathname).toBe('/sw.js');
+    // clients.claim()으로 이 페이지도 워커의 제어를 받는다
+    await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state ?? null)).toBe('activated');
+
+    // 워커가 제어하는 상태에서 한 번 더 열어 /assets/를 캐시에 담는다
+    await page.reload();
+    await expect(page.getByTestId('meeting-row').first()).toBeVisible();
+    const cached = await page.evaluate(async () => {
+      const result: Record<string, string[]> = {};
+      for (const name of await caches.keys()) {
+        result[name] = (await (await caches.open(name)).keys()).map((request) => request.url);
+      }
+      return result;
+    });
+    expect(Object.keys(cached).sort()).toEqual(['hanpan-v1-offline', 'hanpan-v1-static']);
+    const urls = Object.values(cached).flat();
+    const origin = new URL(page.url()).origin;
+    expect(urls.every((url) => url.startsWith(origin)), '다른 출처(글꼴 CDN 등)는 캐시하지 않는다').toBe(true);
+    const htmlUrls = urls.filter((url) => new URL(url).pathname === '/' || url.endsWith('.html'));
+    expect(htmlUrls, '페이지 HTML은 캐시하지 않는다(오프라인 화면만)').toEqual([`${origin}/offline.html`]);
+    expect(cached['hanpan-v1-static']?.some((url) => new URL(url).pathname.startsWith('/assets/'))).toBe(true);
+    expect(cached['hanpan-v1-static']?.every((url) => new URL(url).pathname.startsWith('/assets/'))).toBe(true);
+    // 배포 뒤 없어진 예전 해시 파일: Pages처럼 SPA 폴백 HTML(200)이 와도 /assets/ 키로 저장하지 않는다
+    const stale = await page.evaluate(async () => {
+      const response = await fetch('/assets/old-build-0000.js');
+      const kept = await (await caches.open('hanpan-v1-static')).match('/assets/old-build-0000.js');
+      return { status: response.status, type: response.headers.get('content-type') ?? '', kept: kept !== undefined };
+    });
+    expect(stale).toMatchObject({ status: 200, kept: false });
+    expect(stale.type).toContain('text/html');
+
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: '인터넷에 연결되어 있지 않아요' })).toBeVisible();
+    await expect(page.getByText('연결을 확인한 뒤 다시 시도해 주세요.')).toBeVisible();
+    const retry = page.getByRole('link', { name: '다시 시도' });
+    await expect(retry).toHaveAttribute('href', '/');
+    // 미리 받아 둔 offline.css가 적용된다(인라인 style 없이 — CSP)
+    expect(await retry.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(25, 27, 30)');
+
+    await context.setOffline(false);
+    await retry.click();
+    await expect(page.getByTestId('meeting-row').first()).toBeVisible();
+    expect(violations).toEqual([]);
+  });
+});

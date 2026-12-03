@@ -1,0 +1,92 @@
+/* 오프라인 화면(public/offline.html) 전용. 앱 번들 CSS 없이도 보이게 v3 토큰 값만 옮겨 적는다(src/styles/index.css). */
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: #ffffff;
+  color: #42464b;
+  font-family: 'SUIT Variable', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif;
+  letter-spacing: -0.012em;
+}
+
+.offline {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 3rem 1.125rem;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.brand {
+  margin: 0 0 2rem;
+  color: #191b1e;
+  font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: -1.5px;
+}
+
+h1 {
+  margin: 0;
+  color: #191b1e;
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.5px;
+  word-break: keep-all;
+}
+
+.description {
+  margin: 0.625rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.retry {
+  display: inline-flex;
+  min-height: 3.25rem;
+  margin-top: 2rem;
+  padding: 0 1.375rem;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  border: 1px solid #191b1e;
+  border-radius: 8px;
+  background: #191b1e;
+  color: #ffffff;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.retry:hover {
+  background: #2e3237;
+}
+
+.retry:focus-visible {
+  outline: 3px solid #486aa7;
+  outline-offset: 3px;
+}
+
+@media (min-width: 761px) {
+  .offline {
+    padding: 4rem 1.75rem;
+  }
+
+  h1 {
+    font-size: 1.75rem;
+  }
+}

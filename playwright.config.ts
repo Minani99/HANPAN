@@ -23,6 +23,8 @@ export default defineConfig({
     locale: 'ko-KR',
     timezoneId: 'Asia/Seoul',
     trace: 'retain-on-failure',
+    // 서비스 워커는 운영 빌드에서만 등록되지만, route 가로채기·결과가 흔들리지 않게 기본으로 막는다(PWA는 e2e/pwa.spec.ts — test:pwa)
+    serviceWorkers: 'block',
   },
   webServer: {
     command: `npm run dev:e2e -- --host 127.0.0.1 --port ${PORT} --strictPort`,
@@ -38,8 +40,8 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      // 스크린샷은 npm run screenshots, CSP 스모크(빌드 결과 필요)는 npm run test:csp(playwright.csp.config.ts)
-      testIgnore: /(screenshots|csp)\.spec\.ts/,
+      // 스크린샷은 npm run screenshots, CSP 스모크·PWA(빌드 결과 필요)는 npm run test:csp·test:pwa(playwright.csp.config.ts)
+      testIgnore: /(screenshots|csp|pwa)\.spec\.ts/,
     },
     {
       name: 'screenshots',

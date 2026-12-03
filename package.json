@@ -20,6 +20,7 @@
     "test:db": "tsc -p tsconfig.db.json && vitest run --config vitest.db.config.ts",
     "test:e2e": "playwright test --project=chromium",
     "test:csp": "playwright test --config playwright.csp.config.ts",
+    "test:pwa": "playwright test --config playwright.csp.config.ts --project=pwa",
     "screenshots": "playwright test --project=screenshots",
     "check:seed": "node scripts/check-no-seed.mjs",
     "check:dist": "node scripts/check-dist.mjs",

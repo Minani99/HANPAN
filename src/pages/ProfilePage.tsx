@@ -6,6 +6,7 @@ import { useSignOut } from '../auth/useSignOut';
 import { PageContainer } from '../components/layout/PageContainer';
 import { PageErrorState, PageSkeleton } from '../components/layout/PageStates';
 import { PageTitle } from '../components/layout/PageTitle';
+import { InstallAppSection } from '../components/pwa/InstallAppSection';
 import { Button, ButtonLink } from '../components/ui/Button';
 import { Checkbox } from '../components/ui/Checkbox';
 import { Chip } from '../components/ui/Chip';
@@ -69,6 +70,8 @@ export function ProfilePage() {
         )}
         <ProfileForm key={`${profile.data.id}:${onboarding}`} profile={profile.data} onboarding={onboarding} onSaved={profile.refresh} />
         {!onboarding && profile.data.isAdmin ? <AdminToolsSection /> : null}
+        {/* 홈 화면에 앱 추가: 설치 창을 띄울 수 있거나 iOS 사파리일 때만 보인다(이미 앱이면 숨김) */}
+        {onboarding ? null : <InstallAppSection />}
         {onboarding ? null : <AccountSection />}
       </div>
     </PageContainer>

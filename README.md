@@ -70,7 +70,8 @@ npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터
 | `npm run test:db` | DB 테스트 (PGlite: 마이그레이션·GRANT·RLS·RPC 규칙 + Supabase 어댑터 계약 테스트) |
 | `npm run db:bundle` | 마이그레이션을 한 파일로 묶기 → `supabase/.bundle/all-migrations.sql` (Git 제외, seed 미포함, SQL Editor 붙여 넣기용). 이미 적용한 프로젝트는 `npm run db:bundle -- --after 20261124000900`처럼 마지막으로 적용한 파일의 타임스탬프를 주면 그 뒤 파일만 `supabase/.bundle/migrations-after-<타임스탬프>.sql`로 묶는다(begin … commit) |
 | `npm run test:e2e` | E2E 테스트 (Playwright, Chromium, mock) — 개발 서버(포트 5179)를 자동으로 띄웁니다. 접근성(axe 390·1280px, 키보드, 글자 200%), 브라우저 시간대가 KST가 아닐 때(LA·UTC)의 KST 표시·저장 포함 |
-| `npm run test:csp` | CSP 스모크 테스트 — 빌드 2종(mock·가짜 Supabase env)을 임시 폴더에 만들고 생성된 `_headers`를 붙여 주요 화면의 CSP 위반 0건 확인(끝나면 임시 폴더 삭제). verify에는 없음 |
+| `npm run test:csp` | CSP 스모크 테스트 — 빌드 2종(mock·가짜 Supabase env)을 임시 폴더에 만들고 생성된 `_headers`를 붙여 주요 화면의 CSP 위반 0건 확인(끝나면 임시 폴더 삭제). PWA 테스트(`test:pwa`)도 함께 돈다. verify에는 없음 |
+| `npm run test:pwa` | 홈 화면 앱(PWA) 테스트만 — test:csp와 같은 빌드 미리보기에서 서비스 워커를 허용해 매니페스트·아이콘·서비스 워커·오프라인 화면 확인(아래 "PWA(홈 화면 설치)") |
 | `npm run screenshots` | 홈 6개 뷰포트 + 상세·만들기(390/1280)·내 모임(390)·참가자 관리(1280)·로그인(390) → `docs/screenshots/phase1`, 공간 목록(390/1280)·공간 상세(390)·관리자 신고 탭(1280)·운영정책(390) → `docs/screenshots/phase4`, 글자 200% 대표 화면 5장 → `docs/screenshots/phase5`, 후기 대화상자(390)·게임 페이지(390/1280)·끝난 모임 상세(390)·관리자 게임/후기 탭(1280) → `docs/screenshots/reviews`, 공간 상세(390/1280, 카카오맵 키 없음 — 전화·외부 지도 링크)·관리자 공간 수정 폼(1280) → `docs/screenshots/venues-map`, 비교용 시안 → `docs/screenshots/reference` |
 | `npm run check:seed` | `dist/`에 개발용 seed 데이터가 섞이지 않았는지 검사 (빌드 후 실행) |
 | `npm run check:dist` | 배포 산출물 점검: `404.html`·`_redirects` 없음(Pages SPA 폴백), `_headers`가 현재 env와 일치, `index.html` 인라인 코드 없음, 비밀 키 값 없음, `robots.txt` |
@@ -186,6 +187,25 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
 - 원본(1536×1024)은 저장소 밖에 보관하고, 저장소에는 축소본 `src/assets/categories/{장르 id}.webp`(480×320, 장당 약 20~26KB)만 둡니다. 다시 인코딩하므로 원본의 메타데이터는 축소본에 남지 않습니다.
 - 다시 만들기: `node scripts/make-category-thumbs.mjs <원본 폴더>`. 새 의존성 없이 이미 설치된 Playwright Chromium의 canvas로 가운데 3:2 자르기 → 단계적 축소 → WebP 품질 0.8로 인코딩하고, 장당 40KB를 넘으면 품질을 0.75까지 낮춥니다. 원본 폴더에서는 아무것도 실행하지 않고 경로만 인자로 넘깁니다.
 - 빌드하면 해시 파일명으로 `/assets/`에 들어가 1년 캐시를 탑니다. data: 인라인이 아닌지는 `npm run check:dist`가 확인합니다(CSP `img-src`에 `data:` 없음).
+
+## PWA(홈 화면 설치)
+
+사이트를 휴대폰 홈 화면에 앱처럼 설치할 수 있습니다(유료 서비스·외부 계정·새 npm 의존성 없음 — 매니페스트·서비스 워커를 직접 작성).
+
+- **설치 방법**
+  - 안드로이드(크롬): 마이 화면의 "홈 화면에 앱 추가" → **앱 설치** 버튼, 또는 크롬 메뉴(⋮) → "앱 설치"/"홈 화면에 추가". 앱이 시작될 때 브라우저가 보내는 설치 이벤트(`beforeinstallprompt`)를 `src/lib/pwa.ts`가 잡아 두었다가 버튼에서 띄웁니다(그래서 크롬이 스스로 띄우는 아래쪽 설치 띠는 나오지 않습니다).
+  - 아이폰·아이패드(사파리): 공유 버튼 → "홈 화면에 추가". 마이 화면에 같은 안내 문구가 보입니다. 다른 브라우저·카카오톡 같은 앱 안 브라우저에서는 안내를 숨깁니다.
+  - 이미 홈 화면 앱으로 실행 중이면(`display-mode: standalone`, iOS `navigator.standalone`) 안내를 숨깁니다.
+- **파일**: `public/manifest.webmanifest`(이름·색·아이콘 — `display: standalone`, 방향 고정 없음), `public/icons/`(192·512·maskable 512·apple-touch-icon 180), `public/sw.js`(서비스 워커), `public/offline.html`·`offline.css`(오프라인 화면 — 인라인 script·style 없음). `index.html`에 매니페스트·apple-touch-icon 링크와 `apple-mobile-web-app-*` 메타(상태 표시줄 `default` — 내용이 상태 표시줄 아래로 들어가지 않게).
+- **아이콘 다시 만들기**: `node scripts/make-app-icons.mjs` → `public/icons/*.png`(덮어씀). 잉크 바탕에 흰 "H."(Arial 900, 파비콘과 같은 인상)를 Playwright Chromium 캔버스로 그립니다(직접 그린 도형·시스템 글꼴만). maskable은 가운데 80% 안전 영역 안에 들어가는지 스크립트가 확인합니다.
+- **서비스 워커 규칙**(`public/sw.js`, 운영 빌드에서만 페이지 로드 뒤 등록 — 개발 서버·E2E는 등록하지 않음)
+  - 같은 출처 GET만 다룹니다. 다른 출처(Supabase API·인증, 카카오맵, jsDelivr 글꼴)와 GET이 아닌 요청은 그대로 통과합니다.
+  - 페이지 이동은 항상 네트워크로 받고 **HTML은 캐시하지 않습니다**(개인 정보·OAuth `?code=` 콜백 보호). 네트워크가 실패할 때만 미리 받아 둔 오프라인 화면을 보여 줍니다.
+  - `/assets/*`(해시 파일)는 캐시 우선, 성공한 응답만 저장하고 80개를 넘으면 오래된 것부터 지웁니다. 아이콘·매니페스트 같은 그 밖의 파일은 네트워크 우선이고, 설치 때 미리 받은 사본만 오프라인에서 씁니다.
+- **갱신**: `/sw.js`는 `Cache-Control: no-cache`라 배포하면 브라우저가 새 워커를 바로 받습니다(`skipWaiting`·`clients.claim`). 캐시 규칙이나 미리 받는 파일을 바꾸면 `sw.js`의 `VERSION`(`hanpan-v1`)을 올립니다 — 새 워커가 켜질 때 예전 이름의 캐시를 지웁니다.
+- **문제가 생겼을 때 등록 해제**: 데스크톱 크롬은 개발자 도구 → Application → Service workers → **Unregister**, Storage → **Clear site data**. 안드로이드 크롬은 설정 → 사이트 설정 → 모든 사이트 → 이 사이트 → 삭제. 아이폰은 설정 → 앱 → Safari → 고급 → 웹사이트 데이터에서 이 사이트 삭제(홈 화면 앱은 아이콘을 길게 눌러 삭제). 코드로 끄려면 `main.tsx`의 `registerServiceWorker()` 호출을 빼고, 이미 설치된 워커를 지우는 `sw.js`(install에서 `self.registration.unregister()`)를 한 번 배포합니다.
+- **헤더·CSP**: CSP에 `manifest-src 'self'`·`worker-src 'self'`(그 밖은 `default-src 'none'` 그대로), `/manifest.webmanifest`는 `application/manifest+json`·1시간 캐시, `/icons/*`는 7일 캐시. `/offline.html`도 다른 페이지와 같은 보안 헤더를 받습니다([SECURITY §7](docs/SECURITY.md#7-보안-헤더와-csp)). `npm run check:dist`가 파일·매니페스트 값·헤더를 확인하고, `npm run test:pwa`(test:csp에 포함)가 빌드 결과에서 매니페스트·아이콘 크기·서비스 워커 activated·오프라인 화면을 확인합니다.
+- **확인 안 됨**: 아이폰 홈 화면 앱(standalone)에서 구글·카카오 로그인(OAuth 전체 페이지 이동)이 앱 안에서 끝까지 되는지는 실제 기기 확인이 필요합니다. 실제 안드로이드·아이폰 설치, Cloudflare Pages에서의 `/offline.html` 처리(`.html` 생략 주소로 이동하는 경우 — 워커가 리디렉션 응답을 그대로 쓰지 않게 처리해 둠)도 아직 확인하지 않았습니다.
 
 ## 폴더 구조
 

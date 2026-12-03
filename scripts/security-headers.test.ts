@@ -121,7 +121,8 @@ describe('CSP와 _headers 생성', () => {
   it('정책 전체(바꾸면 docs/SECURITY.md §7과 함께 고친다)', () => {
     expect(buildCsp(null)).toBe(
       "default-src 'none'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net/gh/sun-typeface/; " +
-        "font-src https://cdn.jsdelivr.net/gh/sun-typeface/; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; " +
+        "font-src https://cdn.jsdelivr.net/gh/sun-typeface/; img-src 'self'; connect-src 'self'; manifest-src 'self'; " +
+        "worker-src 'self'; frame-ancestors 'none'; " +
         "base-uri 'self'; form-action 'self'; object-src 'none'",
     );
     const csp = parseCsp(buildCsp('https://example-ref.supabase.co'));
@@ -135,8 +136,9 @@ describe('CSP와 _headers 생성', () => {
     expect(cspDirectives(null).every(([, , reason]) => reason.length > 0)).toBe(true);
   });
 
-  it('_headers 파일: 경로 규칙 2개(/*, /assets/*)와 보안 헤더, 되읽으면 같은 규칙', () => {
+  it('_headers 파일: 경로 규칙 5개(/*, /assets/*, /sw.js, /manifest.webmanifest, /icons/*)와 보안 헤더, 되읽으면 같은 규칙', () => {
     const rules = buildHeaderRules({ supabaseOrigin: 'https://example-ref.supabase.co' });
+    expect(rules.map((rule) => rule.path)).toEqual(['/*', '/assets/*', '/sw.js', '/manifest.webmanifest', '/icons/*']);
     const text = renderHeadersFile(rules, ['생성 파일']);
     expect(text.startsWith('# 생성 파일\n/*\n  Content-Security-Policy: ')).toBe(true);
     expect(parseHeadersFile(text)).toEqual(rules);
@@ -159,6 +161,26 @@ describe('CSP와 _headers 생성', () => {
     const asset = headersForPath(rules, '/assets/index-abc123.js');
     expect(asset['Cache-Control']).toBe('public, max-age=31536000, immutable');
     expect(asset['Content-Security-Policy']).toBeDefined();
+  });
+
+  it('PWA 파일: sw.js는 no-cache, 매니페스트는 형식·짧은 캐시, 아이콘은 일주일, 오프라인 화면은 다른 페이지와 같은 보안 헤더', () => {
+    const rules = buildHeaderRules({ supabaseOrigin: null });
+    const page = headersForPath(rules, '/meetings/abc');
+    const sw = headersForPath(rules, '/sw.js');
+    expect(sw['Cache-Control']).toBe('no-cache');
+    expect(sw['Content-Security-Policy']).toBe(page['Content-Security-Policy']);
+    const manifest = headersForPath(rules, '/manifest.webmanifest');
+    expect(manifest['Content-Type']).toBe('application/manifest+json');
+    expect(manifest['Cache-Control']).toBe('public, max-age=3600');
+    expect(headersForPath(rules, '/icons/icon-512.png')['Cache-Control']).toBe('public, max-age=604800');
+    // 오프라인 화면(public/offline.html — 서비스 워커가 미리 받아 둔다)
+    expect(headersForPath(rules, '/offline.html')).toEqual(page);
+    const csp = parseCsp(page['Content-Security-Policy'] ?? '');
+    expect(csp['manifest-src']).toEqual(["'self'"]);
+    expect(csp['worker-src']).toEqual(["'self'"]);
+    // 매니페스트·아이콘 규칙이 다른 경로에 붙지 않는다
+    expect(page['Content-Type']).toBeUndefined();
+    expect(headersForPath(rules, '/sw.json')['Cache-Control']).toBeUndefined();
   });
 
   it('헤더 값에 줄바꿈이 있거나 줄이 너무 길면 파일을 만들지 않는다', () => {

@@ -146,7 +146,7 @@ export function cspDirectives(supabaseOrigin, options = {}) {
   if (supabaseOrigin) connect.push(supabaseOrigin);
   if (kakao) connect.push(...KAKAO_MAP_CONNECT_SOURCES);
   return [
-    ['default-src', ["'none'"], '아래에 적지 않은 종류(frame·worker·media·manifest·object 등)는 모두 막는다. 앱이 쓰지 않는다.'],
+    ['default-src', ["'none'"], '아래에 적지 않은 종류(frame·media·object 등)는 모두 막는다. 앱이 쓰지 않는다.'],
     [
       'script-src',
       kakao ? ["'self'", ...KAKAO_MAP_SCRIPT_SOURCES] : ["'self'"],
@@ -164,6 +164,8 @@ export function cspDirectives(supabaseOrigin, options = {}) {
       connect,
       'Supabase REST·Auth(https)만(+ 카카오맵 키가 있으면 주소 검색 dapi.kakao.com). Realtime(wss)은 쓰지 않는다. 설정이 없으면 self만.',
     ],
+    ['manifest-src', ["'self'"], '홈 화면 앱(PWA) 매니페스트 /manifest.webmanifest만(default-src \'none\'이라 따로 연다).'],
+    ['worker-src', ["'self'"], '서비스 워커 /sw.js만(운영 빌드에서 src/lib/pwa.ts가 등록). 다른 워커·blob: 워커는 없다.'],
     ['frame-ancestors', ["'none'"], '다른 사이트의 iframe 안에 넣지 못하게(클릭재킹).'],
     ['base-uri', ["'self'"], '<base> 주입으로 상대 경로를 바꾸지 못하게.'],
     ['form-action', ["'self'"], '폼 전송은 같은 출처만(앱 폼은 전송하지 않고 JS로 처리).'],
@@ -210,6 +212,24 @@ export function buildHeaderRules({ supabaseOrigin, kakaoMap = false }) {
       // Vite가 내용 해시를 붙인 파일만 있는 폴더. 이름이 바뀌면 다른 파일이므로 오래 캐시해도 된다.
       path: '/assets/*',
       headers: [['Cache-Control', 'public, max-age=31536000, immutable']],
+    },
+    {
+      // 서비스 워커(public/sw.js): 매번 서버에 확인해 배포하면 바로 새 워커를 받게 한다(브라우저 기본 최대 24시간 지연 방지)
+      path: '/sw.js',
+      headers: [['Cache-Control', 'no-cache']],
+    },
+    {
+      // 웹 앱 매니페스트: 올바른 형식으로 알리고 짧게만 캐시한다(이름·아이콘을 바꾸면 곧 반영)
+      path: '/manifest.webmanifest',
+      headers: [
+        ['Content-Type', 'application/manifest+json'],
+        ['Cache-Control', 'public, max-age=3600'],
+      ],
+    },
+    {
+      // 홈 화면 아이콘(해시 없는 파일 이름): 일주일 캐시
+      path: '/icons/*',
+      headers: [['Cache-Control', 'public, max-age=604800']],
     },
   ];
 }

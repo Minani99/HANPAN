@@ -6,7 +6,12 @@ import { App, createAppRouter } from './App';
 import { createDataAdapter, type DataAdapter } from './data';
 import { createUnconfiguredAdapter } from './data/unconfigured';
 import { devError } from './lib/devConsole';
+import { captureInstallPrompt, registerServiceWorker } from './lib/pwa';
 import './styles/index.css';
+
+// 홈 화면 앱(PWA): 설치 이벤트는 시작 직후에 오므로 먼저 잡아 두고, 서비스 워커는 운영 빌드에서 로드 뒤에 등록한다(src/lib/pwa.ts).
+captureInstallPrompt();
+registerServiceWorker();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('#root 요소를 찾을 수 없습니다.');

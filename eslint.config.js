@@ -59,4 +59,12 @@ export default defineConfig([
       globals: globals.node,
     },
   },
+  {
+    // 서비스 워커(브라우저의 워커 전역: self·caches·clients). 클래식 스크립트로 등록한다(src/lib/pwa.ts)
+    files: ['public/sw.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: globals.serviceworker,
+    },
+  },
 ]);

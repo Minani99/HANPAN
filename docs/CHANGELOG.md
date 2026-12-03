@@ -1,10 +1,25 @@
 # 변경 기록
 
-상태: UI 다듬기 — 글자 크기·보조 글자 색·포인트 색(코드·테스트·문서, 커밋 전)까지 기록 (2026-12-04). 이전: 홈 히어로 사진까지 기록 (2026-12-03). 이전: 장르 예시 사진 썸네일·E2E 간헐 실패 2건(헤더 Tab 순서, 320px 하단 CTA 바) 수정까지 기록 (2026-12-03). 이전: 개발 프로젝트 마이그레이션 11·12 적용·카카오맵·공간 입력 결과까지 기록 (2026-12-03). 이전: 대전 권역 4개 추가(코드·테스트·문서)까지 기록 (2026-12-03). 이전: 공간 연락처·지도(2026-12-02). 이전: 모임 후기·평점(2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
+상태: 홈 화면 앱(PWA)·날짜 선택 칸 크기 축소(코드·테스트·문서, 커밋 전)까지 기록 (2026-12-04). 이전: UI 다듬기 — 글자 크기·보조 글자 색·포인트 색까지 기록 (2026-12-04). 이전: 홈 히어로 사진까지 기록 (2026-12-03). 이전: 장르 예시 사진 썸네일·E2E 간헐 실패 2건(헤더 Tab 순서, 320px 하단 CTA 바) 수정까지 기록 (2026-12-03). 이전: 개발 프로젝트 마이그레이션 11·12 적용·카카오맵·공간 입력 결과까지 기록 (2026-12-03). 이전: 대전 권역 4개 추가(코드·테스트·문서)까지 기록 (2026-12-03). 이전: 공간 연락처·지도(2026-12-02). 이전: 모임 후기·평점(2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따른다. 각 항목에는 실제로 끝난 작업과 실제로 실행한 검증만 적는다.
 
 ## [Unreleased]
+
+### 추가 — 홈 화면 앱(PWA) (2026-12-04)
+
+- **매니페스트·아이콘**: `public/manifest.webmanifest`(id·start_url·scope `/`, `standalone`, `lang ko`, 이름 "HANPAN. — 대전 보드게임 모임"·짧은 이름 "HANPAN", 설명·색은 `index.html`과 같게, 방향 고정 없음). 아이콘 4개(`public/icons/` — 192·512 any, maskable 512, apple-touch-icon 180)는 새 스크립트 `scripts/make-app-icons.mjs`(Playwright Chromium 캔버스, 의존성 없음)로 그렸다 — 파비콘처럼 잉크 바탕에 흰 "H."(Arial 900), any는 둥근 정사각형, maskable·apple은 바탕을 끝까지 채우고 maskable은 80% 안전 영역 안. `index.html`에 매니페스트·apple-touch-icon 링크와 `mobile-web-app-capable`·`apple-mobile-web-app-*`(상태 표시줄 `default`) 메타.
+- **서비스 워커**(`public/sw.js`, 직접 작성): 캐시 `hanpan-v1-offline`(설치 때 오프라인 화면·CSS·아이콘·매니페스트·파비콘)·`hanpan-v1-static`(`/assets/*`, 80개 상한). 같은 출처 GET만 다루고 다른 출처·GET이 아닌 요청은 통과. 페이지 이동은 항상 네트워크·HTML 캐시 안 함, 실패할 때만 `public/offline.html`(인라인 없이 `offline.css`). `/assets/*`는 캐시 우선(200·basic이고 HTML이 아닌 응답만 저장 — Cloudflare Pages SPA 폴백이 배포 뒤 없어진 예전 해시 파일에 돌려주는 index.html(200)을 `/assets/` 키로 담지 않는다. 아직 배포 전이라 캐시 이름 `hanpan-v1`은 그대로), 그 밖은 네트워크 우선 + 미리 받은 사본. activate 때 다른 이름의 캐시 삭제, `skipWaiting`·`clients.claim`.
+- **등록·설치 안내**: `src/lib/pwa.ts` — 운영 빌드에서만 로드 뒤 `/sw.js` 등록(실패해도 조용히), 앱 시작 때 `beforeinstallprompt` 보관·`appinstalled` 처리(`main.tsx`). 마이 화면에 "홈 화면에 앱 추가"(`InstallAppSection` — 설치 창을 띄울 수 있으면 보조 버튼 "앱 설치", iOS 사파리는 공유 메뉴 안내, 이미 앱이거나 둘 다 아니면 숨김).
+- **헤더·CSP**: CSP에 `manifest-src 'self'`·`worker-src 'self'`. `/sw.js` `no-cache`, `/manifest.webmanifest` `application/manifest+json`·1시간, `/icons/*` 7일. `check:dist` 8번(PWA 파일·매니페스트 값·index.html 링크·헤더), 4번에 `offline.html` 인라인 코드 검사. SECURITY §7·README "PWA(홈 화면 설치)".
+- **테스트**: Playwright 기본 `serviceWorkers: 'block'`(E2E·CSP 설정 모두). 새 `e2e/pwa.spec.ts`(mock 빌드 미리보기, `serviceWorkers: 'allow'` — `npm run test:pwa`, test:csp에도 포함): 매니페스트 링크·필수 값, 아이콘 4개 200·실제 픽셀 크기, 서비스 워커 activated·제어, 캐시에 HTML·다른 출처 없음, 없는 `/assets/` 파일에 온 HTML(200)은 응답만 돌려주고 저장 안 함(HTML 제외 조건을 빼면 실패하는 것 확인), 오프라인 새로고침 → 오프라인 화면(CSS 적용) → 온라인으로 다시 시도. 단위 +10(새 파일 `pwa.test.ts` 4 — 등록 조건·iOS 사파리 판별, `InstallAppSection.test.tsx` 5 — 설치 창·appinstalled·iOS·숨김·standalone, `security-headers.test.ts` +1).
+- **검증(실제 실행)**: `npm run verify` 통과(단위 67개 파일 569 — +10, DB 17개 파일 292, build, check:seed, check:dist — PWA 파일 8/8), `npm run test:csp` 7개 통과(CSP 5 + PWA 2 — HTML 제외 수정 뒤 `npm run test:pwa` 2개 다시 통과), `npx playwright test e2e/a11y.spec.ts` 17개 통과. 전체 `test:e2e`·`check:builds`·`screenshots`는 돌리지 않았다(CI).
+- **확인 안 됨**: 아이폰 홈 화면 앱에서 구글·카카오 로그인(실제 기기 확인 필요), 실제 안드로이드·아이폰 설치와 설치 창, Cloudflare Pages에서의 `/offline.html`·매니페스트 Content-Type 처리. 마이 화면 설치 안내는 데스크톱 Chromium E2E에서 나타나지 않아(설치 이벤트 없음) 단위 테스트로만 확인했다.
+
+### 변경 — 날짜 선택 칸 크기 축소 (2026-12-04)
+
+- **크기**(`src/components/meeting/DateStrip.tsx`): 모바일 칸 59×72px → **52×56px**(터치 영역 44px 이상), 요일·날짜 사이 6 → 4px, 위아래 여백 8 → 6px. 데스크톱 칸 최소 높이 90 → **68px**, 줄 최소 높이 100 → **76px**(칸은 줄 높이에 맞춰 늘어나 실제 약 75px). 글자 크기·색·선택 상태(ink 배경)·8칸 구성은 그대로. UI_SPEC §3.2 날짜 스트립 줄만 고쳤다.
+- **검증(실제 실행)**: `npm run verify` 통과(단위 67개 파일 569, DB 17개 파일 292, build, check:seed, check:dist), `npm run test:pwa` 2개 통과, `npx playwright test e2e/explore.spec.ts e2e/timezone.spec.ts --project=chromium` 21개 통과(날짜 필터·6개 화면 폭 가로 넘침·320px 포함). 임시 측정(저장소에 넣지 않음): 320·390px에서 칸 52×56px·8칸 가로 스크롤·문서 가로 넘침 0px, 1280px에서 줄 76px·넘침 0px. 전체 `test:e2e`·`test:csp`·`check:builds`·`screenshots`는 돌리지 않았다(CI).
 
 ### 변경 — UI 다듬기: 글자 크기·보조 글자 색·포인트 색 (2026-12-04)
 

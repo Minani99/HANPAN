@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- 서비스 워커(public/sw.js)가 설치 때 이 파일과 offline.css를 미리 받아 둔다. CSP: 인라인 script·style 없음 -->
+    <link rel="stylesheet" href="/offline.css" />
+    <title>인터넷에 연결되어 있지 않아요 — HANPAN.</title>
+  </head>
+  <body>
+    <main class="offline">
+      <p class="brand" aria-hidden="true">HANPAN.</p>
+      <h1>인터넷에 연결되어 있지 않아요</h1>
+      <p class="description">연결을 확인한 뒤 다시 시도해 주세요.</p>
+      <a class="retry" href="/">다시 시도</a>
+    </main>
+  </body>
+</html>

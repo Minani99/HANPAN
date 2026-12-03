@@ -8,11 +8,14 @@
  * 1. 최상위 404.html 있음 — Pages가 SPA 폴백을 끈다(딥링크·새로고침이 404).
  * 2. _redirects 있음 — `/* /index.html 200`은 Pages가 무한 루프 규칙으로 보고 무시한다(SPA 폴백은 404.html이 없을 때 기본 동작).
  * 3. _headers 없음·형식 오류·보안 헤더 누락, CSP가 현재 env(VITE_SUPABASE_URL·VITE_KAKAO_MAP_JS_KEY)로 만든 값과 다름.
- * 4. index.html에 인라인 <script>·<style>·style 속성·on* 이벤트 속성(CSP script-src/style-src 'self'와 충돌).
+ * 4. index.html·offline.html에 인라인 <script>·<style>·style 속성·on* 이벤트 속성(CSP script-src/style-src 'self'와 충돌).
  * 5. 실제 비밀 키처럼 보이는 값: `sb_secret_` 키, payload role이 anon이 아닌 JWT. (키 가드 코드의 문자열 자체는 허용)
  * 6. robots.txt 없음.
  * 7. 장르 썸네일(src/assets/categories/*.webp)·히어로 사진(src/assets/hero/*.webp)이 assets/에 해시 파일로 나오지 않음,
  *    또는 JS·CSS에 data:image/webp가 있음 — data: 인라인이면 CSP img-src('self'만, data: 없음)에 막힌다.
+ * 8. 홈 화면 앱(PWA): manifest.webmanifest·sw.js·offline.html·offline.css·아이콘 4개가 없음, 매니페스트 JSON의 필수 값이 틀림
+ *    (description·theme_color는 index.html과 같아야 함), index.html에 매니페스트·apple-touch-icon 링크가 없음,
+ *    _headers의 CSP에 manifest-src·worker-src 'self'가 없거나 /sw.js no-cache·매니페스트 Content-Type이 없음.
  * 정보로만 출력: 'service_role' 문자열이 들어 있는 파일(키 가드 코드여야 한다 — docs/SECURITY.md §4).
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -23,6 +26,7 @@ import {
   HEADERS_FILE_NAME,
   buildCsp,
   headersForPath,
+  parseCsp,
   parseHeadersFile,
   parseKakaoMapKey,
   parseSupabaseOrigin,
@@ -85,19 +89,21 @@ if (!existsSync(headersFile)) {
   }
 }
 
-// 4. index.html 인라인 코드
-const indexFile = join(targetDir, 'index.html');
-if (!existsSync(indexFile)) {
-  failures.push('index.html이 없습니다.');
-} else {
-  const html = readFileSync(indexFile, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+// 4. index.html·offline.html 인라인 코드(오프라인 화면도 같은 CSP를 받는다)
+for (const htmlName of ['index.html', 'offline.html']) {
+  const htmlFile = join(targetDir, htmlName);
+  if (!existsSync(htmlFile)) {
+    failures.push(`${htmlName}이 없습니다.`);
+    continue;
+  }
+  const html = readFileSync(htmlFile, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(
     ([, attrs, body]) => !/\bsrc\s*=/.test(attrs) || body.trim() !== '',
   );
-  if (inlineScripts.length > 0) failures.push(`index.html에 인라인 <script> ${inlineScripts.length}개(CSP script-src 'self'에 막힘).`);
-  if (/<style\b/i.test(html)) failures.push("index.html에 <style> 블록이 있습니다(CSP style-src에 'unsafe-inline' 없음).");
-  if (/\sstyle\s*=/i.test(html)) failures.push('index.html에 style 속성이 있습니다.');
-  if (/\son[a-z]+\s*=/i.test(html)) failures.push('index.html에 on* 이벤트 속성이 있습니다.');
+  if (inlineScripts.length > 0) failures.push(`${htmlName}에 인라인 <script> ${inlineScripts.length}개(CSP script-src 'self'에 막힘).`);
+  if (/<style\b/i.test(html)) failures.push(`${htmlName}에 <style> 블록이 있습니다(CSP style-src에 'unsafe-inline' 없음).`);
+  if (/\sstyle\s*=/i.test(html)) failures.push(`${htmlName}에 style 속성이 있습니다.`);
+  if (/\son[a-z]+\s*=/i.test(html)) failures.push(`${htmlName}에 on* 이벤트 속성이 있습니다.`);
 }
 
 // 5. 비밀 값
@@ -161,6 +167,65 @@ for (const group of BUNDLED_IMAGE_GROUPS) {
   }
   notes.push(`${group.label} 파일: ${images.length}개 확인`);
 }
+
+// 8. 홈 화면 앱(PWA) 파일·매니페스트·헤더 — README "PWA(홈 화면 설치)", public/sw.js
+const PWA_FILES = [
+  'manifest.webmanifest',
+  'sw.js',
+  'offline.html',
+  'offline.css',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/apple-touch-icon.png',
+];
+for (const name of PWA_FILES) if (!existsSync(join(targetDir, name))) failures.push(`PWA 파일 ${name}이 없습니다(public/).`);
+const indexHtml = existsSync(join(targetDir, 'index.html')) ? readFileSync(join(targetDir, 'index.html'), 'utf8') : '';
+if (!/<link rel="manifest" href="\/manifest\.webmanifest"/.test(indexHtml)) failures.push('index.html에 <link rel="manifest" href="/manifest.webmanifest">가 없습니다.');
+if (!/<link rel="apple-touch-icon" href="\/icons\/apple-touch-icon\.png"/.test(indexHtml)) failures.push('index.html에 apple-touch-icon 링크가 없습니다.');
+const manifestFile = join(targetDir, 'manifest.webmanifest');
+if (existsSync(manifestFile)) {
+  try {
+    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+    const required = { id: '/', start_url: '/', scope: '/', display: 'standalone', lang: 'ko', dir: 'ltr', short_name: 'HANPAN' };
+    for (const [key, value] of Object.entries(required)) {
+      if (manifest[key] !== value) failures.push(`manifest.webmanifest: ${key}가 ${JSON.stringify(value)}가 아닙니다.`);
+    }
+    if (typeof manifest.name !== 'string' || manifest.name.trim() === '') failures.push('manifest.webmanifest: name이 없습니다.');
+    if ('orientation' in manifest) failures.push('manifest.webmanifest: orientation을 고정하지 않는다(가로·세로 모두).');
+    const metaDescription = /<meta name="description" content="([^"]*)"/.exec(indexHtml)?.[1];
+    if (manifest.description !== metaDescription) failures.push('manifest.webmanifest: description이 index.html의 description과 다릅니다.');
+    const themeColor = /<meta name="theme-color" content="([^"]*)"/.exec(indexHtml)?.[1];
+    if (manifest.theme_color !== themeColor || manifest.background_color !== themeColor) {
+      failures.push('manifest.webmanifest: theme_color·background_color가 index.html의 theme-color와 다릅니다.');
+    }
+    const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
+    for (const [sizes, purpose] of [['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable']]) {
+      const icon = icons.find((item) => item.sizes === sizes && item.purpose === purpose && item.type === 'image/png');
+      if (!icon) failures.push(`manifest.webmanifest: ${sizes} ${purpose} PNG 아이콘이 없습니다.`);
+      else if (typeof icon.src !== 'string' || !icon.src.startsWith('/') || !existsSync(join(targetDir, icon.src.slice(1)))) {
+        failures.push(`manifest.webmanifest: 아이콘 파일 ${icon.src}이 dist에 없습니다.`);
+      }
+    }
+  } catch (error) {
+    failures.push(`manifest.webmanifest JSON을 해석하지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+if (existsSync(headersFile)) {
+  try {
+    const rules = parseHeadersFile(readFileSync(headersFile, 'utf8'));
+    const csp = parseCsp(headersForPath(rules, '/offline.html')['Content-Security-Policy'] ?? '');
+    if (csp['manifest-src']?.join(' ') !== "'self'") failures.push(`${HEADERS_FILE_NAME}: CSP manifest-src가 'self'가 아닙니다.`);
+    if (csp['worker-src']?.join(' ') !== "'self'") failures.push(`${HEADERS_FILE_NAME}: CSP worker-src가 'self'가 아닙니다.`);
+    if (headersForPath(rules, '/sw.js')['Cache-Control'] !== 'no-cache') failures.push(`${HEADERS_FILE_NAME}: /sw.js에 Cache-Control no-cache가 없습니다.`);
+    if (headersForPath(rules, '/manifest.webmanifest')['Content-Type'] !== 'application/manifest+json') {
+      failures.push(`${HEADERS_FILE_NAME}: /manifest.webmanifest에 Content-Type application/manifest+json이 없습니다.`);
+    }
+  } catch {
+    // 해석 실패는 3번에서 이미 실패로 적었다
+  }
+}
+notes.push(`PWA 파일: ${PWA_FILES.filter((name) => existsSync(join(targetDir, name))).length}/${PWA_FILES.length}개 확인`);
 
 if (failures.length > 0) {
   console.error(`[check:dist] 실패(${label}, mode=${mode}): ${failures.length}건`);

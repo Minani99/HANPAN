@@ -173,13 +173,13 @@ Phase 5에서 확정(2026-11-25). `_headers`는 저장소에 두지 않고 **빌
 - `VITE_SUPABASE_URL` 처리: 앞뒤 공백만 정리하고, **가운데에 줄바꿈·공백·세미콜론·쉼표·따옴표·역슬래시·제어 문자가 있으면 거부**(URL 파서가 탭·줄바꿈을 조용히 지우기 전에 막는다). `https://호스트[:포트]`(끝의 `/` 하나 허용)만 받고, 경로·쿼리·해시·사용자 정보가 있거나 http면 **빌드 실패**(exit 1, 입력값은 출력하지 않음). 헤더에는 다시 조립한 origin만 들어간다. 값이 없으면 connect-src는 `'self'`만이고 콘솔에 알린다(앱은 `unconfigured`).
 - 헤더 값에 줄바꿈이 있거나 한 줄이 2,000자(Pages 한도)를 넘으면 파일을 만들지 않는다.
 - 빌드 결과에 최상위 `404.html`이 있으면 같은 스크립트가 빌드를 실패시킨다(Pages SPA 폴백 조건 — [DEPLOYMENT §7](./DEPLOYMENT.md#7-cloudflare-pages-설정)).
-- 점검: `npm run check:dist`(verify에 포함)가 `_headers`가 현재 env로 만든 값과 같은지, 보안 헤더가 다 있는지, `index.html`에 인라인 script·style·이벤트 속성이 없는지, 비밀 키 값이 없는지 확인한다.
+- 점검: `npm run check:dist`(verify에 포함)가 `_headers`가 현재 env로 만든 값과 같은지, 보안 헤더가 다 있는지, `index.html`·`offline.html`에 인라인 script·style·이벤트 속성이 없는지, 비밀 키 값이 없는지, PWA 파일·매니페스트 값·`manifest-src`·`worker-src`·`/sw.js` no-cache를 확인한다(2026-12-04).
 
 생성 결과(Supabase 설정이 있을 때 — 없으면 connect-src가 `'self'`만):
 
 ```
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net/gh/sun-typeface/; font-src https://cdn.jsdelivr.net/gh/sun-typeface/; img-src 'self'; connect-src 'self' https://<project-ref>.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net/gh/sun-typeface/; font-src https://cdn.jsdelivr.net/gh/sun-typeface/; img-src 'self'; connect-src 'self' https://<project-ref>.supabase.co; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
@@ -188,16 +188,25 @@ Phase 5에서 확정(2026-11-25). `_headers`는 저장소에 두지 않고 **빌
   Strict-Transport-Security: max-age=31536000
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+/sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: public, max-age=3600
+/icons/*
+  Cache-Control: public, max-age=604800
 ```
 
 | 항목 | 값 | 이유 |
 |---|---|---|
-| `default-src` | `'none'` | 기준 초안의 `'self'`보다 좁힘. 아래에 적지 않은 종류(frame·worker·media·manifest 등)는 앱이 쓰지 않는다 |
+| `default-src` | `'none'` | 기준 초안의 `'self'`보다 좁힘. 아래에 적지 않은 종류(frame·media·object 등)는 앱이 쓰지 않는다 |
 | `script-src` | `'self'` | 번들 JS만. `index.html`·빌드 결과에 인라인 스크립트 없음(`check:dist`가 확인). eval 없음 — Zod JIT는 꺼 둠(아래) |
 | `style-src` | `'self'` + SUIT 경로 | 번들 CSS + SUIT 글꼴 CSS. 호스트 전체가 아니라 `/gh/sun-typeface/` 경로만(버전 표기가 바뀌어도 맞게 저장소 경로까지). 인라인 `<style>`·style 속성 없음 |
 | `font-src` | SUIT 경로만 | 글꼴 파일은 jsDelivr의 SUIT 경로에서만. 자체 호스팅으로 바꾸면 `'self'`로 바꾼다([NEXT_STEPS](./NEXT_STEPS.md) 글꼴 결정) |
 | `img-src` | `'self'` | 기준 초안의 `data:`를 뺐다 — 빌드 결과에 data: 이미지 사용처가 없다(supabase-js의 MFA QR 코드 경로만 있고 앱은 쓰지 않음). 모임 사진(`imageUrl`)은 DB가 항상 null. 사진이 없는 모임의 장르 예시 사진(2026-12-03)은 번들 파일(`/assets/*.webp` — `'self'`)이고 data: 인라인이 아니다(`check:dist`가 확인). 사진 저장소를 도입하면 그 origin을 추가한다 |
 | `connect-src` | `'self'` (+ Supabase origin) | Supabase REST·Auth만(https). Realtime(`wss:`)·Storage는 쓰지 않는다. `'self'`는 modulepreload 폴리필(구형 브라우저의 fetch)용 |
+| `manifest-src` | `'self'` | 홈 화면 앱(PWA) 매니페스트 `/manifest.webmanifest`만(2026-12-04 — `default-src 'none'`이라 따로 연다) |
+| `worker-src` | `'self'` | 서비스 워커 `/sw.js`만(운영 빌드에서 `src/lib/pwa.ts`가 등록). blob: 워커·다른 출처 워커 없음. 워커는 같은 출처 GET만 다루고 HTML·API·다른 출처는 캐시하지 않는다(README "PWA(홈 화면 설치)") |
 | `frame-ancestors` / `X-Frame-Options` | `'none'` / `DENY` | 클릭재킹 방지. XFO는 frame-ancestors를 모르는 오래된 브라우저용 |
 | `base-uri` / `form-action` / `object-src` | `'self'` / `'self'` / `'none'` | `<base>` 주입·외부 폼 전송·플러그인 금지(앱 폼은 JS로 처리) |
 | `X-Content-Type-Options` | `nosniff` | MIME 추측 금지 |
@@ -206,6 +215,9 @@ Phase 5에서 확정(2026-11-25). `_headers`는 저장소에 두지 않고 **빌
 | `Cross-Origin-Opener-Policy` | `same-origin` | 다른 출처 창과 `window` 참조를 끊는다. OAuth는 팝업이 아니라 **전체 페이지 이동**이라 충돌 없음(CSP 스모크에서 Google 버튼 → 가짜 공급자 주소로 이동 확인) |
 | `Strict-Transport-Security` | `max-age=31536000` | HTTPS만. `includeSubDomains`·`preload`는 운영 도메인이 정해진 뒤 결정(되돌리기 어렵다) |
 | `/assets/*` `Cache-Control` | 1년 `immutable` | Vite가 내용 해시를 붙인 파일만 있는 폴더. `index.html`은 Pages 기본 캐시(재검증)를 따른다 |
+| `/sw.js` `Cache-Control` | `no-cache` | 서비스 워커 스크립트를 매번 서버에 확인해 배포하면 바로 새 워커를 받는다 |
+| `/manifest.webmanifest` | `Content-Type: application/manifest+json`, 1시간 캐시 | 매니페스트 형식을 알리고 이름·아이콘 변경이 곧 반영되게 짧게 캐시 |
+| `/icons/*` `Cache-Control` | 7일 | 홈 화면 아이콘(해시 없는 이름). `/offline.html`(오프라인 화면)은 별도 규칙 없이 `/*`의 보안 헤더를 그대로 받는다 |
 
 인라인 코드 점검과 결정(2026-11-25):
 - `index.html`·빌드 결과: 인라인 `<script>`·`<style>`·style 속성·`on*` 속성 없음(모듈 스크립트·CSS는 모두 파일). → `'unsafe-inline'`·해시 불필요.
