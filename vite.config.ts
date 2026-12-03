@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { loadEnv, type Plugin } from 'vite';
@@ -39,14 +38,6 @@ function pagesHeadersPreview(): Plugin {
   };
 }
 
-/**
- * 히어로 이미지 교체 지점.
- * `public/images/hero.jpg`가 있으면 그 사진을, 없으면 중립 SVG 일러스트를 사용한다.
- * 파일 존재 여부는 dev 서버 시작/빌드 시점에 판단하므로 파일을 추가한 뒤에는 서버를 재시작한다.
- */
-const heroImageFile = fileURLToPath(new URL('./public/images/hero.jpg', import.meta.url));
-const heroImageUrl = existsSync(heroImageFile) ? '/images/hero.jpg' : '';
-
 export default defineConfig(({ command, mode }) => {
   /**
    * service_role 키 가드(빌드 시점): 브라우저에 노출되는 VITE_ 변수 이름에 SERVICE_ROLE이 있거나
@@ -73,7 +64,6 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [react(), tailwindcss(), pagesHeadersPreview()],
     define: {
-      __HERO_IMAGE_URL__: JSON.stringify(heroImageUrl),
       // 이름만 넣는다(값은 넣지 않음). 런타임 가드가 SERVICE_ROLE 이름을 확인한다.
       __HANPAN_PUBLIC_ENV_NAMES__: JSON.stringify(publicEnvNames),
     },

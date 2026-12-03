@@ -169,18 +169,16 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
 - 입력란 글자: 모바일(760px 이하) 16px(iOS 확대 방지), 데스크톱 15px.
 - 글꼴: [SUIT Variable](https://github.com/sun-typeface/SUIT) (SIL Open Font License 1.1), jsDelivr CDN에서 로드.
 - 아이콘: 인라인 SVG(`src/components/ui/Icon.tsx`). 외부 아이콘 패키지를 쓰지 않습니다.
-- 사진이 없는 모임은 장르별 예시 사진(`CategoryThumbnail` — AI로 만든 장르별 이미지의 480×320 WebP 축소본, 시안처럼 채도 70%)을 씁니다. 실제 모임·장소 사진이 아니며 운영정책 §9에 그렇게 알립니다(출처는 아래 "장르 썸네일 이미지"). 사진을 불러오지 못하면 회색 플레이스홀더(`CategoryPlaceholder`)로 바뀝니다. 이 밖의 외부·AI 생성 이미지는 쓰지 않습니다.
+- 사진이 없는 모임은 장르별 예시 사진(`CategoryThumbnail` — AI로 만든 장르별 이미지의 480×320 WebP 축소본, 시안처럼 채도 70%)을 씁니다. 실제 모임·장소 사진이 아니며 운영정책 §9에 그렇게 알립니다(출처는 아래 "장르 썸네일 이미지"). 사진을 불러오지 못하면 회색 플레이스홀더(`CategoryPlaceholder`)로 바뀝니다. 홈 상단 히어로 사진도 같은 방식으로 만든 AI 예시 사진입니다(아래 "히어로 이미지 교체"). 이 밖의 외부·AI 생성 이미지는 쓰지 않습니다.
   상세 화면도 큰 배너 대신 목록 썸네일과 같은 크기의 작은 장르 사진(데스크톱 183×105 제목 왼쪽, 모바일 86×96 장르 배지 위)을 씁니다.
 
 ### 히어로 이미지 교체
 
-시안의 히어로 사진은 출처·라이선스를 확인할 수 없어 사용하지 않았고, 같은 자리에 회색조 SVG 일러스트를 넣었습니다.
-사용 권한이 확인된 사진으로 바꾸려면:
-
-1. 사진을 `public/images/hero.jpg`로 저장합니다(가로형, 1200px 이상 권장).
-2. 개발 서버를 재시작하거나 다시 빌드합니다. `vite.config.ts`가 파일 존재를 감지해 자동으로 사진을 사용합니다
-   (저채도 `saturate(.62) contrast(.96)` 적용, 왼쪽 사선 마스크 유지).
-3. 파일을 지우면 다시 SVG 일러스트로 돌아갑니다.
+- 출처: 2026-12-03 운영자가 OpenAI 이미지 생성으로 만든 보드게임 테이블 사진 1장입니다(원목 테이블 린넨 위 격자 원목 보드와 나무 말·큐브, 주사위 3개, 간식 그릇·물잔, 엎은 카드, 잎·흰 꽃). 장르 썸네일과 같은 날 같은 방식으로 만들었고 글자·사람·손·현금이 없습니다. 실제 모임·장소 사진이 아니며, 운영정책 §9에 그렇게 알립니다. 시안(`hanpan_v3_design_lab.html`)에 들어 있는 히어로 사진은 출처·라이선스를 확인할 수 없어 쓰지 않습니다.
+- 원본(1536×1024)은 저장소 밖에 보관하고, 저장소에는 축소본 `src/assets/hero/hero-640.webp`(640×427, 약 39KB)와 `hero-1280.webp`(1280×853, 약 127KB)만 둡니다. 다시 인코딩하므로 원본의 메타데이터는 축소본에 남지 않습니다.
+- 화면(`src/components/explore/HeroArt.tsx`): `srcset`(640w·1280w)과 `sizes`로 1x 화면은 640, 2x 화면은 1280을 받습니다. 시안에서 실제로 적용되는 값처럼 object-cover·저채도 `saturate(.62) contrast(.96)`이고 왼쪽 사선 흰 마스크는 그대로입니다. 그림은 데스크톱(761px 이상)에서만 보이며, `loading="lazy"`라 그림이 숨겨지는 모바일에서는 사진을 내려받지 않습니다. 사진을 불러오지 못하면 회색조 SVG 그림으로 바뀝니다.
+- 바꾸기·다시 만들기: 사용 권한을 확인한 사진을 원본 폴더에 `hero.webp`(또는 `.png`·`.jpg`)로 두고 `node scripts/make-category-thumbs.mjs <원본 폴더> --hero`를 실행합니다. 가운데 3:2 자르기 → 단계적 축소 → WebP 품질 0.8로 인코딩하고, 1x 60KB·2x 150KB를 넘으면 품질을 0.7까지 낮춥니다. 원본 폴더에서는 아무것도 실행하지 않고 경로만 인자로 넘깁니다. (예전의 `public/images/hero.jpg` 자동 감지는 없앴습니다.)
+- 빌드하면 해시 파일명으로 `/assets/`에 들어가 1년 캐시를 탑니다. data: 인라인이 아닌지는 `npm run check:dist`가 확인합니다.
 
 ### 장르 썸네일 이미지
 
@@ -212,6 +210,7 @@ src/
   components/content/        Markdown(정책 문서 렌더러 — React 요소만)
   content/policies/          terms.md, privacy.md, operations.md(이용자 공개용 초안, ?raw import)
   assets/categories/         장르 예시 사진 6장(480×320 WebP 축소본 — 위 "장르 썸네일 이미지")
+  assets/hero/               홈 히어로 사진(640w·1280w WebP 축소본 — 위 "히어로 이미지 교체")
   components/explore/        ExploreHero, HeroArt, QuickActions, ExploreAsides
   pages/                     Explore, MeetingDetail, MeetingCreate, MeetingEdit, Participants, MyMeetings, Login,
                              AuthCallback, Profile, AccountDeletionRequested, Venues, VenueDetail, Game, Admin, Policy,
@@ -232,7 +231,7 @@ supabase/                    migrations/(12개), seed.sql(개발 전용), tests/
 scripts/                     check-no-seed.mjs(빌드 결과 seed 유입 검사), bundle-migrations.mjs(db:bundle), race-test.ts(동시성, BLOCKED),
                              write-headers.mjs(빌드 후 dist/_headers 생성), check-dist.mjs(산출물 점검), check-builds.mjs(빌드 변형 검증),
                              csp-preview.mjs(CSP 스모크용 빌드·미리보기 서버), test-tz.mjs(test:tz — 다른 시스템 시간대로 단위 테스트),
-                             make-category-thumbs.mjs(장르 썸네일 축소본 — Playwright Chromium canvas, 원본 폴더는 인자로),
+                             make-category-thumbs.mjs(장르 썸네일·히어로 사진 축소본 — Playwright Chromium canvas, 원본 폴더는 인자로),
                              lib/(security-headers: 보안 헤더 순수 함수, build-variant)
 e2e/                         Playwright 테스트(a11y·csp·timezone 포함), 스크린샷 스크립트. playwright.csp.config.ts는 CSP 스모크 전용
 .github/workflows/ci.yml     GitHub Actions CI(README "CI")

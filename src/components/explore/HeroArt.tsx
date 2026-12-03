@@ -1,10 +1,26 @@
+import { useState } from 'react';
+import heroImage1280 from '../../assets/hero/hero-1280.webp';
+import heroImage640 from '../../assets/hero/hero-640.webp';
+
 /**
  * 히어로 오른쪽 그림.
- * - `public/images/hero.jpg`가 있으면(빌드 시 감지, vite.config.ts) 그 사진을 저채도로 보여준다.
- * - 없으면 보드게임 테이블을 연상시키는 회색조 추상 SVG를 그린다.
+ * - 2026-12-03 운영자가 이미지 생성(AI)으로 만든 보드게임 테이블 사진(격자 원목 보드·나무 말·큐브, 주사위, 간식·물잔,
+ *   엎은 카드, 잎·흰 꽃)의 축소본을 보여 준다 — 실제 모임·장소 사진이 아니다(운영정책 §9).
+ *   원본은 저장소 밖에 두고 `scripts/make-category-thumbs.mjs --hero`로 640w·1280w WebP를 만든다(README "히어로 이미지 교체").
+ *   Vite가 해시 파일명으로 `/assets/`에 내보낸다(장기 캐시, CSP img-src 'self' — data: 인라인 아님, `check:dist`가 확인).
+ * - 사진을 불러오지 못하면 보드게임 테이블을 연상시키는 회색조 추상 SVG를 그린다.
  *   (시안의 base64 사진은 출처·라이선스를 확인할 수 없어 사용하지 않는다.)
  */
-const HERO_IMAGE_URL: string = __HERO_IMAGE_URL__;
+export const HERO_IMAGE_SOURCES = { w640: heroImage640, w1280: heroImage1280 } as const;
+export const HERO_IMAGE_SRCSET = `${heroImage640} 640w, ${heroImage1280} 1280w`;
+/**
+ * 그림 영역은 데스크톱(md, 761px 이상)에서만 보이고 가로 약 336~540px(페이지 최대 폭 1190px에서 540px)이다.
+ * 1x 화면은 640w, 2x 화면은 1280w를 고른다. md 미만은 숨겨져 내려받지 않는다(loading="lazy" — 아래).
+ */
+export const HERO_IMAGE_SIZES = '(min-width: 761px) 540px, 1px';
+/** 2x 축소본의 실제 픽셀 크기(scripts/make-category-thumbs.mjs --hero). 비율을 미리 알려 주는 width/height 속성용 */
+export const HERO_IMAGE_WIDTH = 1280;
+export const HERO_IMAGE_HEIGHT = 853;
 
 const HEX = 'M0 -18 L15.6 -9 L15.6 9 L0 18 L-15.6 9 L-15.6 -9 Z';
 
@@ -25,6 +41,7 @@ function HeroIllustration() {
       className="absolute inset-0 h-full w-full"
       focusable="false"
       aria-hidden="true"
+      data-testid="hero-illustration"
     >
       {/* 테이블 */}
       <rect width="640" height="300" fill="#e7eaed" />
@@ -108,16 +125,29 @@ function HeroIllustration() {
   );
 }
 
+/**
+ * 장식 그림(부모 `hero-art`가 aria-hidden) — `alt=""`. object-cover, 저채도는 시안에서 실제로 적용되는 값
+ * `.hero-picture img { filter: saturate(.62) contrast(.96) }`(기본 규칙 saturate(.86)을 뒤 규칙이 덮어씀).
+ * - `loading="lazy"`: md 미만에서는 부모가 `hidden`(display: none)이라 화면에 그려지지 않아 사진을 내려받지 않는다.
+ *   데스크톱 첫 화면에서는 보이는 위치라 바로 받는다(E2E가 1280px 로드·390px 요청 없음을 확인).
+ * - 불러오기에 실패하면 회색조 SVG로 바꾼다.
+ */
 export function HeroArt() {
-  if (HERO_IMAGE_URL) {
-    return (
-      <img
-        src={HERO_IMAGE_URL}
-        alt=""
-        decoding="async"
-        className="absolute inset-0 h-full w-full object-cover saturate-62 contrast-96"
-      />
-    );
-  }
-  return <HeroIllustration />;
+  const [failed, setFailed] = useState(false);
+  if (failed) return <HeroIllustration />;
+  return (
+    <img
+      src={heroImage640}
+      srcSet={HERO_IMAGE_SRCSET}
+      sizes={HERO_IMAGE_SIZES}
+      alt=""
+      width={HERO_IMAGE_WIDTH}
+      height={HERO_IMAGE_HEIGHT}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className="absolute inset-0 h-full w-full object-cover saturate-62 contrast-96"
+      data-testid="hero-photo"
+    />
+  );
 }

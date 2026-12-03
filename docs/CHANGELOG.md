@@ -1,10 +1,20 @@
 # 변경 기록
 
-상태: 장르 예시 사진 썸네일(코드·테스트·문서, 커밋 전)·E2E 간헐 실패 2건(헤더 Tab 순서, 320px 하단 CTA 바) 수정까지 기록 (2026-12-03). 이전: 개발 프로젝트 마이그레이션 11·12 적용·카카오맵·공간 입력 결과까지 기록 (2026-12-03). 이전: 대전 권역 4개 추가(코드·테스트·문서)까지 기록 (2026-12-03). 이전: 공간 연락처·지도(2026-12-02). 이전: 모임 후기·평점(2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
+상태: 홈 히어로 사진(코드·테스트·문서, 커밋 전)까지 기록 (2026-12-03). 이전: 장르 예시 사진 썸네일·E2E 간헐 실패 2건(헤더 Tab 순서, 320px 하단 CTA 바) 수정까지 기록 (2026-12-03). 이전: 개발 프로젝트 마이그레이션 11·12 적용·카카오맵·공간 입력 결과까지 기록 (2026-12-03). 이전: 대전 권역 4개 추가(코드·테스트·문서)까지 기록 (2026-12-03). 이전: 공간 연락처·지도(2026-12-02). 이전: 모임 후기·평점(2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따른다. 각 항목에는 실제로 끝난 작업과 실제로 실행한 검증만 적는다.
 
 ## [Unreleased]
+
+### 변경 — 홈 히어로 사진(AI 예시 사진) (2026-12-03)
+
+- **화면**: 홈 상단 히어로 오른쪽 그림을 회색조 SVG에서 운영자가 만든 AI 예시 사진으로 바꿨다(`HeroArt`). `<img alt="" srcset="…640w, …1280w" sizes="(min-width: 761px) 540px, 1px" width="1280" height="853" loading="lazy" decoding="async">`, object-cover, 저채도 `saturate-62 contrast-96`(시안에서 실제로 적용되는 `.hero-picture img { filter: saturate(.62) contrast(.96) }` — 기본 규칙 `saturate(.86)`을 뒤 규칙이 덮어씀, 이전 코드와 같은 값). 크기·레이아웃·사선 마스크·색 토큰은 그대로다. 불러오지 못하면(onError) 기존 회색조 SVG로 바꾼다(SVG 코드 유지). 그림 영역은 md 미만에서 숨겨져(`hidden md:block`) lazy 이미지를 내려받지 않는다.
+- **이미지**: 2026-12-03 운영자가 OpenAI 이미지 생성으로 만든 보드게임 테이블 사진 1장(격자 원목 보드·나무 말·큐브, 주사위 3개, 간식 그릇·물잔, 엎은 카드, 잎·흰 꽃 — 글자·사람·손·현금 없음, 장르 썸네일과 같은 날 같은 방식). 원본(1536×1024)은 저장소 밖에 두고 축소본만 넣었다: `src/assets/hero/hero-640.webp` 640×427 39,460B, `hero-1280.webp` 1280×853 130,182B(둘 다 품질 0.80). Vite가 해시 파일명으로 `/assets/`에 내보낸다(CSP img-src `'self'`).
+- **스크립트**: `scripts/make-category-thumbs.mjs`에 `--hero`를 더했다(같은 Playwright Chromium canvas 방식, 새 의존성 없음 — 원본 폴더의 `hero` 파일 하나에서 1x 640w ≤ 60KB·2x 1280w ≤ 150KB). 바꾼 스크립트로 장르 썸네일을 다시 만들어 기존 6장과 해시가 같은 것을, 히어로는 두 번 실행해 같은 파일이 나오는 것을 확인했다.
+- **정리**: `vite.config.ts`의 `public/images/hero.jpg` 감지·`__HERO_IMAGE_URL__` define과 `src/vite-env.d.ts`의 타입 선언을 지웠다(코드 정리 — `public/images/.gitkeep`은 그대로). `check:dist` 7번에 히어로 사진(`src/assets/hero/*.webp`)이 `dist/assets/`에 해시 파일로 있는지 확인을 더했다(JS·CSS의 `data:image/webp` 검사는 그대로). CSP `img-src` 이유 문구에서 `public/images`를 뺐다.
+- **정책·문서**: 운영정책 §9 "예시 이미지" — 홈 상단 사진과 사진이 없는 모임의 장르별 기본 이미지가 AI 예시 이미지라고 알린다. README "히어로 이미지 교체"(출처·축소본·다시 만들기)·디자인 메모·폴더 구조.
+- **테스트**: 단위 +2(새 파일 `HeroArt.test.tsx` — 사진 렌더(srcset·sizes·lazy·object-cover·채도·대비), 실패하면 SVG).
+- **검증(실제 실행)**: `npm run verify` 통과(단위 63개 파일 551 — +2, DB 17개 파일 292, build, check:seed, check:dist — 장르 썸네일 6개·히어로 사진 2개), `npx playwright test e2e/explore.spec.ts e2e/a11y.spec.ts` 32개 통과(홈 axe·키보드·글자 200%·넘침 포함). 임시 Playwright 스크립트(저장소에 넣지 않음)로 확인: 그림 영역 폭 761px 336·1024px 460·1280px 이상 539(높이 275), 1280px에서 사진 로드(1x 화면은 640w, 2x 화면은 1280w — 이 확인은 채도 86%였을 때 했고, 뒤에 시안 실제 값 62%·대비 96%로 바꿔 `npx vitest run src/components/explore`·`npm run build`만 다시 돌림), 390px에서는 사진 파일 요청 없음(같은 페이지를 1280px로 넓히면 그때 받음). 이번에는 범위를 줄여 `npm run test:tz`·`npm run test:e2e` 전체·`npm run test:csp`·`npm run check:builds`·`npm run screenshots`는 돌리지 않았다(푸시 뒤 CI). UI_SPEC §3.3-5·NEXT_STEPS 결정 #4·TEST_PLAN·ARCHITECTURE의 히어로 관련 문구는 아직 옛 내용이다(이번 범위 밖).
 
 ### 수정 — E2E 헤더 Tab 순서 테스트의 간헐 실패 (2026-12-03)
 
