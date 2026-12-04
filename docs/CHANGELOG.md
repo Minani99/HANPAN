@@ -1,10 +1,18 @@
 # 변경 기록
 
-상태: 앱 아이콘 "H + 포인트 점"·브랜드 점 색(코드·테스트·문서, 커밋 전)까지 기록 (2026-12-04). 이전: 홈 화면 앱(PWA)·날짜 선택 칸 크기 축소까지 기록 (2026-12-04). 이전: UI 다듬기 — 글자 크기·보조 글자 색·포인트 색까지 기록 (2026-12-04). 이전: 홈 히어로 사진까지 기록 (2026-12-03). 이전: 장르 예시 사진 썸네일·E2E 간헐 실패 2건(헤더 Tab 순서, 320px 하단 CTA 바) 수정까지 기록 (2026-12-03). 이전: 개발 프로젝트 마이그레이션 11·12 적용·카카오맵·공간 입력 결과까지 기록 (2026-12-03). 이전: 대전 권역 4개 추가(코드·테스트·문서)까지 기록 (2026-12-03). 이전: 공간 연락처·지도(2026-12-02). 이전: 모임 후기·평점(2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
+상태: 카카오 로그인 켬(개발 프로젝트·공유 사이트, 문서)까지 기록 (2026-12-04). 이전: 앱 아이콘 "H + 포인트 점"·브랜드 점 색까지 기록 (2026-12-04). 이전: 홈 화면 앱(PWA)·날짜 선택 칸 크기 축소까지 기록 (2026-12-04). 이전: UI 다듬기 — 글자 크기·보조 글자 색·포인트 색까지 기록 (2026-12-04). 이전: 홈 히어로 사진까지 기록 (2026-12-03). 이전: 장르 예시 사진 썸네일·E2E 간헐 실패 2건(헤더 Tab 순서, 320px 하단 CTA 바) 수정까지 기록 (2026-12-03). 이전: 개발 프로젝트 마이그레이션 11·12 적용·카카오맵·공간 입력 결과까지 기록 (2026-12-03). 이전: 대전 권역 4개 추가(코드·테스트·문서)까지 기록 (2026-12-03). 이전: 공간 연락처·지도(2026-12-02). 이전: 모임 후기·평점(2026-11-30). 이전: Cloudflare Pages 첫 배포·GitHub Actions CI 첫 실행까지 기록 (2026-11-26)
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따른다. 각 항목에는 실제로 끝난 작업과 실제로 실행한 검증만 적는다.
 
 ## [Unreleased]
+
+### 검증 — 카카오 로그인 켬 (2026-12-04, 사람이 실제로 확인)
+
+- **한 일**(개발 프로젝트·공유 사이트 — 순서와 함정은 DEPLOYMENT §5): Kakao Developers 앱(카카오맵용 앱)에서 카카오 로그인 ON, 리다이렉트 URI `https://<project-ref>.supabase.co/auth/v1/callback` 등록(REST API 키 설정 화면) → 개인 개발자 비즈 앱 전환(본인인증·앱 아이콘) → 동의항목: 닉네임 `profile_nickname` 필수, 프로필 사진 `profile_image` 선택, 카카오계정(이메일) `account_email` 선택 → Supabase Kakao provider 켬(Client ID = REST API 키, Client Secret = "카카오 로그인"용 코드). "Allow users without an email"도 켜도록 운영자에게 안내했다(화면으로 다시 확인하지는 않았다). Pages 환경 변수 `VITE_AUTH_KAKAO_ENABLED=true` 저장 → 재배포.
+- **겪은 문제**: (1) Supabase(GoTrue)의 Kakao provider는 scope `account_email profile_image profile_nickname`을 항상 요청해(앱이 줄일 수 없음) 비즈 앱이 아닐 때 `invalid_scope: Invalid scope: account_email`로 실패 → 개인 개발자 비즈 앱 전환 뒤 동의항목 설정으로 해결. (2) 화면에 `500: Unable to exchange external code`, Supabase Auth 로그에 `oauth2: "invalid_client" "Bad client credentials"` → Client ID(REST API 키)·Client Secret("카카오 로그인"용 코드)을 다시 붙여 넣어 해결.
+- **결과**: 공유 사이트에서 카카오 로그인 성공(Supabase Auth 로그에 `Login` 기록). 앱은 제공자의 이름·프로필 사진을 화면에 쓰지 않는다(`supabase/tests/schema.test.ts`의 가입 트리거 메타데이터 테스트).
+- **확인 안 됨**: 이메일 비동의로 가입, 두 번째 카카오 계정, 같은 이메일의 Google 계정과 연결 여부, 앱 화면 흐름 세부(최초 설정 화면 등 — Auth 로그만 확인), 아이폰 홈 화면 앱에서 로그인. 운영 프로젝트는 여전히 없다(`BLOCKED:`).
+- **문서**: DEPLOYMENT(상태·현재 상태·§0 표·§1 Kakao 앱 행·§2 Pages 환경 변수 메모·§3.3 provider 결과·**§5를 실제 순서와 함정으로 다시 씀**(예전 4단계 "프로필 사진은 요청하지 않는다"와 미확인 2줄 해소)·§6.1 표·§7 환경 변수·§8.1·§11 체크리스트), PRIVACY_DRAFT §2(Kakao 항목: 회원번호·닉네임(필수)·프로필 사진 주소(선택)·이메일(선택) → 인증 시스템에 저장, 화면에 쓰지 않음, "사진" 문구를 사진 파일/프로필 이미지 주소로 정리)와 앱의 개인정보처리방침 초안 `src/content/policies/privacy.md`(원본 초안을 고치면 함께 고치는 규칙), README(Supabase 상태·설정 4단계·아직 확인하지 않은 범위), NEXT_STEPS 다음 순서 5, SECURITY §13. 테스트는 정책 화면 테스트만 돌렸다(`npx vitest run src/pages/PolicyPage.test.tsx src/components/content` 9개 통과 — 정책 본문에 내부 표기가 없는지).
 
 ### 변경 — 앱 아이콘 "H + 포인트 점"·브랜드 점 색 (2026-12-04)
 
