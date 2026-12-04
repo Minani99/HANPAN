@@ -5,6 +5,11 @@ import { expect, test, type Page } from '@playwright/test';
  * mock 빌드 미리보기(빌드 결과 + _headers)에서 서비스 워커를 허용해 확인한다. 규칙은 public/sw.js, 등록은 src/lib/pwa.ts.
  */
 
+/** public/sw.js의 VERSION으로 만든 캐시 이름, 아이콘 주소의 버전(?v=N — manifest·index.html·sw.js가 같아야 한다) */
+const OFFLINE_CACHE = 'hanpan-v2-offline';
+const STATIC_CACHE = 'hanpan-v2-static';
+const ICON_VERSION = '?v=2';
+
 /** PNG 헤더(IHDR)의 픽셀 크기 */
 function pngSize(bytes: Buffer): { width: number; height: number } {
   expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
@@ -25,7 +30,7 @@ test.describe('홈 화면 앱(PWA)', () => {
     const violations = watchCspConsole(page);
     await page.goto('/');
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
-    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/icons/apple-touch-icon.png');
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', `/icons/apple-touch-icon.png${ICON_VERSION}`);
     await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute('content', 'default');
 
     const response = await request.get('/manifest.webmanifest');
@@ -48,27 +53,36 @@ test.describe('홈 화면 앱(PWA)', () => {
     });
     expect(manifest).not.toHaveProperty('orientation');
     expect(manifest.icons.map(({ src, sizes, purpose }) => `${src} ${sizes} ${purpose}`)).toEqual([
-      '/icons/icon-192.png 192x192 any',
-      '/icons/icon-512.png 512x512 any',
-      '/icons/icon-maskable-512.png 512x512 maskable',
+      `/icons/icon-192.png${ICON_VERSION} 192x192 any`,
+      `/icons/icon-512.png${ICON_VERSION} 512x512 any`,
+      `/icons/icon-maskable-512.png${ICON_VERSION} 512x512 maskable`,
     ]);
 
     for (const [src, size] of [
-      ['/icons/icon-192.png', 192],
-      ['/icons/icon-512.png', 512],
-      ['/icons/icon-maskable-512.png', 512],
-      ['/icons/apple-touch-icon.png', 180],
+      [`/icons/icon-192.png${ICON_VERSION}`, 192],
+      [`/icons/icon-512.png${ICON_VERSION}`, 512],
+      [`/icons/icon-maskable-512.png${ICON_VERSION}`, 512],
+      [`/icons/apple-touch-icon.png${ICON_VERSION}`, 180],
     ] as const) {
       const icon = await request.get(src);
       expect(icon.status(), src).toBe(200);
+      // ?v=N은 주소에만 붙는다 — 경로 규칙(/icons/* 7일 캐시)은 그대로 적용된다
+      expect(icon.headers()['cache-control'], src).toBe('public, max-age=604800');
       expect(pngSize(await icon.body()), src).toEqual({ width: size, height: size });
     }
     expect(violations).toEqual([]);
   });
 
-  test('서비스 워커가 activated가 되고, HTML은 캐시하지 않으며, 오프라인에서 새로고침하면 오프라인 화면이 나온다', async ({ page, context, request }) => {
+  test('서비스 워커가 activated가 되고(예전 버전 캐시는 삭제), HTML은 캐시하지 않으며, 오프라인에서 새로고침하면 오프라인 화면이 나온다', async ({ page, context, request }) => {
     const violations = watchCspConsole(page);
     expect((await request.get('/sw.js')).headers()['cache-control']).toBe('no-cache');
+
+    // 예전 버전(v1) 캐시가 남아 있던 기기: 앱을 띄우지 않는 같은 출처 파일에서 만들어 둔다 → 새 워커의 activate가 지워야 한다
+    await page.goto('/favicon.svg');
+    await page.evaluate(async () => {
+      await (await caches.open('hanpan-v1-static')).put('/assets/old-build.js', new Response('old'));
+      await caches.open('hanpan-v1-offline');
+    });
 
     await page.goto('/');
     await expect(page.getByTestId('meeting-row').first()).toBeVisible();
@@ -91,20 +105,23 @@ test.describe('홈 화면 앱(PWA)', () => {
       }
       return result;
     });
-    expect(Object.keys(cached).sort()).toEqual(['hanpan-v1-offline', 'hanpan-v1-static']);
+    expect(Object.keys(cached).sort(), '예전 버전(v1) 캐시는 지워지고 현재 버전 캐시만 남는다').toEqual([OFFLINE_CACHE, STATIC_CACHE]);
     const urls = Object.values(cached).flat();
     const origin = new URL(page.url()).origin;
     expect(urls.every((url) => url.startsWith(origin)), '다른 출처(글꼴 CDN 등)는 캐시하지 않는다').toBe(true);
     const htmlUrls = urls.filter((url) => new URL(url).pathname === '/' || url.endsWith('.html'));
     expect(htmlUrls, '페이지 HTML은 캐시하지 않는다(오프라인 화면만)').toEqual([`${origin}/offline.html`]);
-    expect(cached['hanpan-v1-static']?.some((url) => new URL(url).pathname.startsWith('/assets/'))).toBe(true);
-    expect(cached['hanpan-v1-static']?.every((url) => new URL(url).pathname.startsWith('/assets/'))).toBe(true);
+    expect(cached[STATIC_CACHE]?.some((url) => new URL(url).pathname.startsWith('/assets/'))).toBe(true);
+    expect(cached[STATIC_CACHE]?.every((url) => new URL(url).pathname.startsWith('/assets/'))).toBe(true);
+    // 미리 받은 아이콘은 버전이 붙은 주소(manifest·index.html과 같은 주소)
+    const icons = ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
+    expect(cached[OFFLINE_CACHE]).toEqual(expect.arrayContaining(icons.map((name) => `${origin}/icons/${name}${ICON_VERSION}`)));
     // 배포 뒤 없어진 예전 해시 파일: Pages처럼 SPA 폴백 HTML(200)이 와도 /assets/ 키로 저장하지 않는다
-    const stale = await page.evaluate(async () => {
+    const stale = await page.evaluate(async (cacheName) => {
       const response = await fetch('/assets/old-build-0000.js');
-      const kept = await (await caches.open('hanpan-v1-static')).match('/assets/old-build-0000.js');
+      const kept = await (await caches.open(cacheName)).match('/assets/old-build-0000.js');
       return { status: response.status, type: response.headers.get('content-type') ?? '', kept: kept !== undefined };
-    });
+    }, STATIC_CACHE);
     expect(stale).toMatchObject({ status: 200, kept: false });
     expect(stale.type).toContain('text/html');
 

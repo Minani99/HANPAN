@@ -2,6 +2,7 @@
  * HANPAN 서비스 워커 — 홈 화면 앱(PWA)용. 의존성 없이 직접 작성했다(README "PWA(홈 화면 설치)").
  * 등록: src/lib/pwa.ts(운영 빌드에서만). 응답 헤더: /sw.js는 Cache-Control: no-cache(scripts/lib/security-headers.mjs)라
  * 배포하면 브라우저가 바로 새 워커를 받는다. 캐시 내용을 바꾸면 VERSION을 올린다(예전 캐시는 activate 때 지운다).
+ * 아이콘을 바꾸면 아이콘 주소의 ?v=N도 manifest.webmanifest·index.html과 같이 올린다(/icons/*는 7일 캐시 — check:dist가 세 곳을 비교).
  *
  * 규칙(같은 출처 GET만 다룬다 — 다른 출처(Supabase·카카오·글꼴 CDN)와 GET이 아닌 요청은 손대지 않고 그대로 통과)
  * - 페이지 이동(navigate): 항상 네트워크. HTML은 캐시에 저장하지 않는다(개인 정보·OAuth ?code= 콜백 보호).
@@ -10,7 +11,7 @@
  * - 그 밖의 같은 출처 파일(/icons/, /manifest.webmanifest, /favicon.svg 등): 네트워크 우선, 실패하면 캐시.
  *   저장은 install 때 미리 받은 PRECACHE_URLS만 한다.
  */
-const VERSION = 'hanpan-v1';
+const VERSION = 'hanpan-v2'; // v2(2026-12-04): 앱 아이콘 "H + 포인트 점"으로 교체
 const OFFLINE_CACHE = `${VERSION}-offline`;
 const STATIC_CACHE = `${VERSION}-static`;
 const MAX_ASSETS = 80;
@@ -20,10 +21,10 @@ const PRECACHE_URLS = [
   '/offline.css',
   '/favicon.svg',
   '/manifest.webmanifest',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable-512.png',
-  '/icons/apple-touch-icon.png',
+  '/icons/icon-192.png?v=2',
+  '/icons/icon-512.png?v=2',
+  '/icons/icon-maskable-512.png?v=2',
+  '/icons/apple-touch-icon.png?v=2',
 ];
 
 self.addEventListener('install', (event) => {

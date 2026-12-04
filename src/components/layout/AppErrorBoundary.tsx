@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { getUnexpectedErrorDescription } from '../../domain/errorMessages';
 import { devError } from '../../lib/devConsole';
+import { BrandWordmark } from './BrandWordmark';
 
 interface AppErrorBoundaryState {
   hasError: boolean;
@@ -29,7 +30,9 @@ export class AppErrorBoundary extends Component<{ children?: ReactNode }, AppErr
     return (
       <main className="mx-auto flex min-h-[70vh] w-full max-w-page items-center justify-center px-gutter-sm md:px-gutter">
         <div role="alert" className="max-w-xl text-center">
-          <p className="font-brand text-md font-black tracking-tight text-muted">HANPAN.</p>
+          <p className="font-brand text-md font-black tracking-tight text-muted">
+            <BrandWordmark />
+          </p>
           <h1 className="mt-3 text-3xl leading-tight font-heavy tracking-section text-ink text-wrap-ko md:text-4xl">
             화면을 표시하지 못했어요.
           </h1>

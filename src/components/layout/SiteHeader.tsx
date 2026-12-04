@@ -9,6 +9,7 @@ import { saveReturnTo } from '../../lib/returnTo';
 import { RegionDialog } from '../meeting/RegionDialog';
 import { Icon } from '../ui/Icon';
 import { VisuallyHidden } from '../ui/VisuallyHidden';
+import { BrandWordmark } from './BrandWordmark';
 import { isExplorePath, isExploreSection, isPathWithin } from './navigation';
 import { PageContainer } from './PageContainer';
 
@@ -64,7 +65,7 @@ export function SiteHeader() {
           aria-label="HANPAN 홈"
           className="shrink-0 font-brand text-brand-sm leading-none font-black tracking-brand whitespace-nowrap text-ink md:text-brand"
         >
-          HANPAN.
+          <BrandWordmark />
         </Link>
 
         <nav aria-label="주요 메뉴" className="hidden self-stretch md:flex">

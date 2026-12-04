@@ -15,7 +15,8 @@
  *    또는 JS·CSS에 data:image/webp가 있음 — data: 인라인이면 CSP img-src('self'만, data: 없음)에 막힌다.
  * 8. 홈 화면 앱(PWA): manifest.webmanifest·sw.js·offline.html·offline.css·아이콘 4개가 없음, 매니페스트 JSON의 필수 값이 틀림
  *    (description·theme_color는 index.html과 같아야 함), index.html에 매니페스트·apple-touch-icon 링크가 없음,
- *    _headers의 CSP에 manifest-src·worker-src 'self'가 없거나 /sw.js no-cache·매니페스트 Content-Type이 없음.
+ *    _headers의 CSP에 manifest-src·worker-src 'self'가 없거나 /sw.js no-cache·매니페스트 Content-Type이 없음,
+ *    아이콘 주소(매니페스트 icons·index.html apple-touch-icon·sw.js PRECACHE_URLS)에 ?v=N이 없거나 세 곳의 주소·버전이 다름.
  * 정보로만 출력: 'service_role' 문자열이 들어 있는 파일(키 가드 코드여야 한다 — docs/SECURITY.md §4).
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -182,7 +183,12 @@ const PWA_FILES = [
 for (const name of PWA_FILES) if (!existsSync(join(targetDir, name))) failures.push(`PWA 파일 ${name}이 없습니다(public/).`);
 const indexHtml = existsSync(join(targetDir, 'index.html')) ? readFileSync(join(targetDir, 'index.html'), 'utf8') : '';
 if (!/<link rel="manifest" href="\/manifest\.webmanifest"/.test(indexHtml)) failures.push('index.html에 <link rel="manifest" href="/manifest.webmanifest">가 없습니다.');
-if (!/<link rel="apple-touch-icon" href="\/icons\/apple-touch-icon\.png"/.test(indexHtml)) failures.push('index.html에 apple-touch-icon 링크가 없습니다.');
+const appleTouchIcon = /<link rel="apple-touch-icon" href="(\/icons\/apple-touch-icon\.png[^"]*)"/.exec(indexHtml)?.[1];
+if (!appleTouchIcon) failures.push('index.html에 apple-touch-icon 링크가 없습니다.');
+/** 아이콘 주소 → dist 안 파일 경로(?v=N은 캐시 갱신용이라 파일 이름과 상관없다) */
+const iconFilePath = (src) => src.split('?')[0].slice(1);
+/** 화면에 쓰는 아이콘 주소(매니페스트 icons + apple-touch-icon) — 아래에서 sw.js PRECACHE_URLS·버전과 비교한다 */
+const iconUrls = appleTouchIcon ? [appleTouchIcon] : [];
 const manifestFile = join(targetDir, 'manifest.webmanifest');
 if (existsSync(manifestFile)) {
   try {
@@ -203,10 +209,11 @@ if (existsSync(manifestFile)) {
     for (const [sizes, purpose] of [['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable']]) {
       const icon = icons.find((item) => item.sizes === sizes && item.purpose === purpose && item.type === 'image/png');
       if (!icon) failures.push(`manifest.webmanifest: ${sizes} ${purpose} PNG 아이콘이 없습니다.`);
-      else if (typeof icon.src !== 'string' || !icon.src.startsWith('/') || !existsSync(join(targetDir, icon.src.slice(1)))) {
+      else if (typeof icon.src !== 'string' || !icon.src.startsWith('/') || !existsSync(join(targetDir, iconFilePath(icon.src)))) {
         failures.push(`manifest.webmanifest: 아이콘 파일 ${icon.src}이 dist에 없습니다.`);
       }
     }
+    for (const icon of icons) if (typeof icon.src === 'string') iconUrls.push(icon.src);
   } catch (error) {
     failures.push(`manifest.webmanifest JSON을 해석하지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -225,7 +232,19 @@ if (existsSync(headersFile)) {
     // 해석 실패는 3번에서 이미 실패로 적었다
   }
 }
+// 아이콘 주소의 ?v=N: /icons/*는 7일 캐시라 파일 이름이 같으면 기기에 예전 아이콘이 남는다. 아이콘을 바꾸면 세 곳을 함께 올린다
+const swFile = join(targetDir, 'sw.js');
+const swSource = existsSync(swFile) ? readFileSync(swFile, 'utf8') : '';
+const iconVersions = new Set(iconUrls.map((url) => /\?v=(\d+)$/.exec(url)?.[1] ?? ''));
+for (const url of iconUrls) {
+  if (!/\?v=\d+$/.test(url)) failures.push(`아이콘 주소 ${url}에 ?v=N(캐시 갱신용 버전)이 없습니다.`);
+  if (swSource && !swSource.includes(`'${url}'`)) failures.push(`sw.js PRECACHE_URLS에 ${url}이 없습니다(주소·버전이 manifest·index.html과 같아야 한다).`);
+}
+const swIconUrls = [...swSource.matchAll(/'(\/icons\/[^']*)'/g)].map((match) => match[1]);
+for (const url of swIconUrls) if (!iconUrls.includes(url)) failures.push(`sw.js PRECACHE_URLS의 ${url}이 manifest·index.html의 아이콘 주소와 다릅니다.`);
+if (iconVersions.size > 1) failures.push(`아이콘 주소의 버전이 서로 다릅니다(${[...iconVersions].map((v) => `?v=${v}`).join(', ')}).`);
 notes.push(`PWA 파일: ${PWA_FILES.filter((name) => existsSync(join(targetDir, name))).length}/${PWA_FILES.length}개 확인`);
+notes.push(`PWA 아이콘 주소: ${iconUrls.length}개, 버전 ${[...iconVersions].map((v) => `?v=${v}`).join(', ') || '없음'}`);
 
 if (failures.length > 0) {
   console.error(`[check:dist] 실패(${label}, mode=${mode}): ${failures.length}건`);

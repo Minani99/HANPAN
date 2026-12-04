@@ -74,6 +74,9 @@ const PAIRS: readonly Pair[] = [
   ['warning', 'surface', TEXT, '주의 문구'],
   ['white', 'ink', TEXT, 'Primary 버튼·선택된 칩·토스트'],
   ['focus', 'surface', NON_TEXT, '포커스 링'],
+  // 로고(워드마크 마침표·앱 아이콘 점)는 WCAG 1.4.3 글자 대비 예외 — 그래픽 3:1만 확인한다. 글자 색으로 쓰지 않는다
+  ['brand-dot', 'surface', NON_TEXT, '헤더 워드마크 "HANPAN."의 마침표'],
+  ['brand-dot', 'ink', NON_TEXT, '앱 아이콘·파비콘의 점(잉크 바탕)'],
 ];
 
 /**

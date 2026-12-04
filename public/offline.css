@@ -38,6 +38,11 @@ body {
   letter-spacing: -1.5px;
 }
 
+/* 워드마크 마침표: 로고 전용 브랜드 점 색(--color-brand-dot, 앱 아이콘의 점과 같음) */
+.brand-dot {
+  color: #e0603a;
+}
+
 h1 {
   margin: 0;
   color: #191b1e;

@@ -35,6 +35,7 @@
 | `--color-success` / `-soft` | `#067647` / `#ECFDF3` | 성공 문구 / 안내 상자 | 흰 배경 5.69:1, soft 5.40:1 |
 | `--color-warning` / `-soft` | `#7A4A00` / `#FFF8E6` | 주의 문구 / 안내 상자 | 흰 배경 7.48:1, soft 7.06:1 |
 | `--color-point` / `-soft` | `#B4441F` / `#FDF1EC` | 포인트(테라코타) — "사람이 더 필요해요 / 곧 마감" 신호 전용 | 흰 배경 5.55:1, hover 5.32:1, point-soft 5.01:1 |
+| `--color-brand-dot` | `#E0603A` | 로고·아이콘의 마침표 점 전용 그래픽 색(헤더 워드마크 "HANPAN."의 마침표, 앱 아이콘·파비콘의 점, 2026-12-04). 글자 색으로 쓰지 않는다(글자는 point) | 흰 배경 3.56:1, ink 4.85:1 — 로고라 글자 대비 예외, 그래픽 3:1만 확인 |
 
 - axe(`e2e/a11y.spec.ts`, 390·1280px 주요 화면)의 `color-contrast` 위반은 0건이다. axe는 hover 상태와 비텍스트 대비(테두리)를 보지 않는다 — 위 알려진 예외는 단위 테스트에 비율째 기록해 두었다.
 - **포인트 색 사용 규칙**(2026-12-04): 모집 중(open)인 모임에만 쓴다 — 목록 행의 '최소 인원 모집 중' 배지(`Badge tone="point"`), 남은 자리가 2 이하(`FEW_SEATS_LEFT`·`isFewSeatsLeft`)일 때의 'N자리 남음'(`text-point font-semibold`). 상세 인원 요약(`PeopleSummary`)도 같은 규칙으로 'N자리 남음'·'최소 N명 · M명 더 모여야 해요'를 강조한다.

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   FONT_CDN_SOURCE,
@@ -173,6 +175,15 @@ describe('CSP와 _headers 생성', () => {
     expect(manifest['Content-Type']).toBe('application/manifest+json');
     expect(manifest['Cache-Control']).toBe('public, max-age=3600');
     expect(headersForPath(rules, '/icons/icon-512.png')['Cache-Control']).toBe('public, max-age=604800');
+    // 매니페스트의 아이콘 주소는 ?v=N(갱신용)이 붙는다 — 경로 규칙은 경로만 보므로 같은 일주일 캐시를 받는다
+    const manifestPath = join(import.meta.dirname, '..', 'public', 'manifest.webmanifest');
+    const { icons: manifestIcons } = JSON.parse(readFileSync(manifestPath, 'utf8')) as { icons: Array<{ src: string }> };
+    expect(manifestIcons).toHaveLength(3);
+    for (const { src } of manifestIcons) {
+      const { pathname, search } = new URL(src, 'https://example.test');
+      expect(search, src).toMatch(/^\?v=\d+$/);
+      expect(headersForPath(rules, pathname)['Cache-Control'], src).toBe('public, max-age=604800');
+    }
     // 오프라인 화면(public/offline.html — 서비스 워커가 미리 받아 둔다)
     expect(headersForPath(rules, '/offline.html')).toEqual(page);
     const csp = parseCsp(page['Content-Security-Policy'] ?? '');

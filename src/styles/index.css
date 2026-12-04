@@ -49,6 +49,10 @@
      흰 배경 5.55:1, point-soft 위 5.01:1, hover 5.32:1 (src/styles/contrast.test.ts) */
   --color-point: #b4441f;
   --color-point-soft: #fdf1ec;
+  /* 로고·아이콘의 마침표 점 전용 그래픽 색. 글자 색으로 쓰지 않는다(글자는 --color-point).
+     워드마크 "HANPAN."의 마침표·앱 아이콘·파비콘의 점(scripts/make-app-icons.mjs가 이 값을 읽는다).
+     흰 배경 3.56:1, ink 위 4.85:1 — 로고라 글자 대비 기준 밖, 그래픽 3:1만 확인(src/styles/contrast.test.ts) */
+  --color-brand-dot: #e0603a;
 
   /* 글꼴 */
   --font-*: initial;
