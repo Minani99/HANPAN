@@ -11,8 +11,11 @@ import { cn } from '../../lib/cn';
 import { Spinner } from './Spinner';
 import { VisuallyHidden } from './VisuallyHidden';
 
-/** danger: 위험 동작 — 보조 버튼 모양 + 위험 글자색(빨간 배경을 쓰지 않는다, UI_SPEC §3.1) */
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'text';
+/**
+ * danger: 위험 동작 — 보조 버튼 모양 + 위험 글자색(빨간 배경을 쓰지 않는다, UI_SPEC §3.1)
+ * kakao·google: 소셜 로그인 버튼 전용 브랜드 모양(SocialLoginButton에서만 쓴다, UI_SPEC §4.6)
+ */
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'text' | 'kakao' | 'google';
 /** lg 52px(CTA) / md 48px / sm 44px */
 export type ButtonSize = 'lg' | 'md' | 'sm';
 
@@ -45,9 +48,26 @@ const VARIANT_CLASS: Record<ButtonVariant, Record<ButtonState, string>> = {
     busy: 'border border-transparent bg-transparent text-ink opacity-85 cursor-progress',
     disabled: 'border border-transparent bg-transparent text-disabled-text cursor-not-allowed',
   },
+  kakao: {
+    idle: 'border border-kakao bg-kakao text-kakao-label hover:border-kakao-hover hover:bg-kakao-hover',
+    busy: 'border border-kakao bg-kakao text-kakao-label opacity-85 cursor-progress',
+    disabled: 'border border-disabled-bg bg-disabled-bg text-disabled-text cursor-not-allowed',
+  },
+  google: {
+    idle: 'border border-google-border bg-surface text-google-label hover:bg-soft',
+    busy: 'border border-google-border bg-surface text-google-label opacity-85 cursor-progress',
+    disabled: 'border border-disabled-bg bg-disabled-bg text-disabled-text cursor-not-allowed',
+  },
 };
 
-const DEFAULT_SIZE: Record<ButtonVariant, ButtonSize> = { primary: 'lg', secondary: 'md', danger: 'md', text: 'sm' };
+const DEFAULT_SIZE: Record<ButtonVariant, ButtonSize> = {
+  primary: 'lg',
+  secondary: 'md',
+  danger: 'md',
+  text: 'sm',
+  kakao: 'lg',
+  google: 'lg',
+};
 
 export interface ButtonStyleOptions {
   variant?: ButtonVariant;
@@ -59,7 +79,9 @@ export interface ButtonStyleOptions {
 /** 링크 등 다른 요소에 버튼 모양을 입힐 때 사용 */
 export function buttonClassName({ variant = 'primary', size, fullWidth, state = 'idle' }: ButtonStyleOptions = {}) {
   return cn(
-    'inline-flex items-center justify-center gap-2 rounded-lg text-center font-bold leading-tight text-wrap-ko transition-colors duration-150 select-none',
+    'inline-flex items-center justify-center gap-2 text-center font-bold leading-tight text-wrap-ko transition-colors duration-150 select-none',
+    // 소셜 로그인 버튼은 카카오 버튼 가이드의 모서리 12px(두 버튼을 같게), 그 밖은 8px
+    variant === 'kakao' || variant === 'google' ? 'rounded-social' : 'rounded-lg',
     variant === 'text' ? 'px-2' : null,
     SIZE_CLASS[size ?? DEFAULT_SIZE[variant]],
     VARIANT_CLASS[variant][state],

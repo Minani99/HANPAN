@@ -53,6 +53,14 @@
      워드마크 "HANPAN."의 마침표·앱 아이콘·파비콘의 점(scripts/make-app-icons.mjs가 이 값을 읽는다).
      흰 배경 3.56:1, ink 위 4.85:1 — 로고라 글자 대비 기준 밖, 그래픽 3:1만 확인(src/styles/contrast.test.ts) */
   --color-brand-dot: #e0603a;
+  /* 소셜 로그인 버튼 전용(로그인 화면 SocialLoginButton) — 각 제공자의 브랜드 버튼 색. 다른 곳에 쓰지 않는다.
+     카카오: 바탕 #FEE500, 글자 검정 85%(바탕 위에 합성하면 12.52:1, hover 위 11.34:1), hover는 조금 진하게.
+     Google: 흰 바탕(surface)·hover soft, 글자 #1F1F1F(흰 배경 16.48:1), 1px 테두리 #747775(그래픽 4.53:1) — contrast.test.ts */
+  --color-kakao: #fee500;
+  --color-kakao-hover: #f0d800;
+  --color-kakao-label: rgb(0 0 0 / 0.85);
+  --color-google-border: #747775;
+  --color-google-label: #1f1f1f;
 
   /* 글꼴 */
   --font-*: initial;
@@ -132,6 +140,7 @@
   --radius-xl: 9px; /* 모바일 빠른 메뉴 */
   --radius-2xl: 10px;
   --radius-dialog: 12px;
+  --radius-social: 12px; /* 소셜 로그인 버튼(카카오 버튼 가이드) */
   --radius-full: 9999px;
 
   /* 컨트롤 높이·레이아웃 치수 (min-h-*, h-*, w-*, basis-* 등에 사용) */

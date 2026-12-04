@@ -35,9 +35,9 @@ function DayButton({ small, strong, selected, hiddenDetail, onClick }: DayButton
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        // 모바일 52×56px(터치 44px 이상), 데스크톱 칸 높이 68px — 2026-12-04 줄임(글자 크기·색·선택 상태는 그대로)
-        'relative flex min-h-14 shrink-0 basis-[52px] flex-col items-center justify-center gap-1 rounded-md border px-1 py-1.5 text-center transition-colors duration-150',
-        'md:min-h-17 md:basis-auto md:rounded-none md:border-0 md:border-l md:border-border',
+        // 모바일 52×52px(터치 44px 이상), 데스크톱 칸 높이 56px — 2026-12-04 두 번 줄임(글자 크기·색·선택 상태·구분선은 그대로)
+        'relative flex min-h-13 shrink-0 basis-[52px] flex-col items-center justify-center gap-1 rounded-md border px-1 py-1.5 text-center transition-colors duration-150',
+        'md:min-h-14 md:basis-auto md:rounded-none md:border-0 md:border-l md:border-border',
         selected ? 'border-ink bg-ink text-white md:bg-ink' : 'border-border bg-surface text-ink hover:bg-soft',
       )}
     >
@@ -58,7 +58,7 @@ export function DateStrip({ days, selected, onSelect }: DateStripProps) {
 
   return (
     <div>
-      <div className="md:flex md:min-h-19 md:items-stretch md:border-b md:border-border">
+      <div className="md:flex md:min-h-14 md:items-stretch md:border-b md:border-border">
         <div aria-hidden="true" className="hidden shrink-0 basis-filter-label items-center text-md font-bold text-ink md:flex">
           날짜로 찾기
         </div>

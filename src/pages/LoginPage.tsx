@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { AuthPending, ONBOARDING_PATH } from '../auth/RequireAuth';
+import { SocialLoginButton } from '../components/auth/SocialLoginButton';
 import { PageContainer } from '../components/layout/PageContainer';
 import { Button } from '../components/ui/Button';
 import { ErrorText, Notice } from '../components/ui/Notice';
@@ -15,15 +16,11 @@ import { readPublicEnv } from '../lib/env';
 import { consumeReturnTo, peekReturnTo } from '../lib/returnTo';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
-const PROVIDER_LABEL: Record<OAuthProvider, string> = {
-  google: 'Google로 계속하기',
-  kakao: '카카오로 계속하기',
-};
-
 /**
  * 로그인 (`/login`).
  * - 로그인 상태가 되면(이미 로그인했거나 방금 로그인) returnTo로, 최초 설정 전이면 /profile?onboarding=1로 간다.
  * - mock 모드(개발·e2e)에서만 '개발용 테스트 계정' 섹션을 보여준다. 이 섹션은 어댑터의 선택 메서드가 있을 때만 렌더된다.
+ * - 소셜 버튼은 제공자 브랜드 모양(SocialLoginButton). 카카오(VITE_AUTH_KAKAO_ENABLED=true일 때만)를 위, Google을 아래에 둔다.
  */
 export function LoginPage() {
   useDocumentTitle('로그인');
@@ -78,28 +75,20 @@ export function LoginPage() {
         ) : null}
 
         <div className="mt-7 space-y-2.5">
-          <Button
-            variant="secondary"
-            size="lg"
-            fullWidth
-            disabled={unavailable}
-            focusableWhenDisabled
-            onClick={() => startOAuth('google')}
-          >
-            {PROVIDER_LABEL.google}
-          </Button>
           {kakaoEnabled ? (
-            <Button
-              variant="secondary"
-              size="lg"
-              fullWidth
+            <SocialLoginButton
+              provider="kakao"
               disabled={unavailable}
               focusableWhenDisabled
               onClick={() => startOAuth('kakao')}
-            >
-              {PROVIDER_LABEL.kakao}
-            </Button>
+            />
           ) : null}
+          <SocialLoginButton
+            provider="google"
+            disabled={unavailable}
+            focusableWhenDisabled
+            onClick={() => startOAuth('google')}
+          />
         </div>
         <ErrorText message={error} className="mt-3" />
 

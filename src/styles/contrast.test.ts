@@ -22,6 +22,28 @@ function readThemeColors(css: string): Record<string, string> {
 
 const COLORS = readThemeColors(CSS);
 
+/** 반투명 색 토큰(`rgb(r g b / a)`)을 배경 토큰 위에 합성한 #rrggbb — 대비는 실제로 보이는 색으로 계산한다 */
+function blendTokenOn(name: string, background: string): string {
+  const theme = /@theme\s*\{([\s\S]*?)\n\}/.exec(CSS)?.[1] ?? '';
+  const match = new RegExp(`--color-${name}:\\s*rgb\\((\\d+) (\\d+) (\\d+) / ([\\d.]+)\\)\\s*;`).exec(theme);
+  if (!match) throw new Error(`index.css @theme에 --color-${name}(rgb(r g b / a))가 없습니다`);
+  const alpha = Number(match[4]);
+  const base = COLORS[background];
+  if (!base) throw new Error(`index.css @theme에 --color-${background}(#rrggbb)가 없습니다`);
+  return `#${[1, 2, 3]
+    .map((index) => {
+      const back = Number.parseInt(base.slice(index * 2 - 1, index * 2 + 1), 16);
+      return Math.round(Number(match[index]) * alpha + back * (1 - alpha))
+        .toString(16)
+        .padStart(2, '0');
+    })
+    .join('')}`;
+}
+
+// 카카오 로그인 버튼 글자(검정 85%)를 바탕·hover 바탕에 합성한 색 — 이름은 '글자@바탕'
+COLORS['kakao-label@kakao'] = blendTokenOn('kakao-label', 'kakao');
+COLORS['kakao-label@kakao-hover'] = blendTokenOn('kakao-label', 'kakao-hover');
+
 function token(name: string): string {
   const value = COLORS[name];
   if (!value) throw new Error(`index.css @theme에 --color-${name}(#rrggbb)가 없습니다`);
@@ -77,6 +99,12 @@ const PAIRS: readonly Pair[] = [
   // 로고(워드마크 마침표·앱 아이콘 점)는 WCAG 1.4.3 글자 대비 예외 — 그래픽 3:1만 확인한다. 글자 색으로 쓰지 않는다
   ['brand-dot', 'surface', NON_TEXT, '헤더 워드마크 "HANPAN."의 마침표'],
   ['brand-dot', 'ink', NON_TEXT, '앱 아이콘·파비콘의 점(잉크 바탕)'],
+  // 소셜 로그인 버튼(로그인 화면) — 제공자 브랜드 색
+  ['kakao-label@kakao', 'kakao', TEXT, '카카오 로그인 버튼 글자(검정 85% 합성)'],
+  ['kakao-label@kakao-hover', 'kakao-hover', TEXT, '카카오 로그인 버튼 hover'],
+  ['google-label', 'surface', TEXT, 'Google 로그인 버튼 글자'],
+  ['google-label', 'soft', TEXT, 'Google 로그인 버튼 hover'],
+  ['google-border', 'surface', NON_TEXT, 'Google 로그인 버튼 테두리'],
 ];
 
 /**
@@ -94,6 +122,8 @@ describe('색 대비 (src/styles/index.css 토큰)', () => {
       expect(token(name)).toMatch(/^#[0-9a-f]{6}$/);
     }
     expect(token('ink')).toBe('#191b1e');
+    // 합성 확인: 검정 85%를 #fee500 위에 → 채널마다 15%만 남는다
+    expect(token('kakao-label@kakao')).toBe('#262200');
   });
 
   it.each(PAIRS.map((pair) => [`${pair[0]} / ${pair[1]} ≥ ${pair[2]}:1 (${pair[3]})`, pair] as const))('%s', (_label, pair) => {
