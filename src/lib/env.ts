@@ -1,3 +1,5 @@
+import { parseFeedbackUrl } from './feedbackUrl';
+
 /**
  * 공개 환경 변수(VITE_*) 읽기.
  * VITE_ 값은 빌드 결과에 포함되어 누구나 볼 수 있다. service_role 키 같은 비밀 값은 절대 넣지 않는다.
@@ -18,6 +20,11 @@ export interface PublicEnv {
    * REST API 키·Admin 키는 넣지 않는다(이름에 KAKAO와 REST/ADMIN/SECRET이 함께 든 VITE_ 변수가 있으면 빌드가 멈춘다 — keyGuard).
    */
   kakaoMapJsKey: string | null;
+  /**
+   * 의견 보내기 주소(베타 테스트 설문·폼 등). https만(src/lib/feedbackUrl.ts). 없거나 형식이 틀리면 null → 링크 없음
+   * (형식이 틀리면 운영 빌드는 멈춘다 — vite.config.ts).
+   */
+  feedbackUrl: string | null;
 }
 
 type RawEnv = Partial<Record<keyof ImportMetaEnv, string | undefined>>;
@@ -45,6 +52,11 @@ function readKakaoMapJsKey(value: string | undefined): string | null {
   return KAKAO_MAP_JS_KEY_PATTERN.test(trimmed) ? trimmed : null;
 }
 
+function readFeedbackUrl(value: string | undefined): string | null {
+  const result = parseFeedbackUrl(value);
+  return result.status === 'ok' ? result.url : null;
+}
+
 export function parsePublicEnv(raw: RawEnv): PublicEnv {
   const supabaseUrl = readHttpUrl(raw.VITE_SUPABASE_URL);
   const anonKey = raw.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
@@ -53,6 +65,7 @@ export function parsePublicEnv(raw: RawEnv): PublicEnv {
     kakaoAuthEnabled: raw.VITE_AUTH_KAKAO_ENABLED?.trim().toLowerCase() === 'true',
     siteUrl: readHttpUrl(raw.VITE_SITE_URL),
     kakaoMapJsKey: readKakaoMapJsKey(raw.VITE_KAKAO_MAP_JS_KEY),
+    feedbackUrl: readFeedbackUrl(raw.VITE_FEEDBACK_URL),
   };
 }
 
@@ -63,5 +76,6 @@ export function readPublicEnv(): PublicEnv {
     VITE_AUTH_KAKAO_ENABLED: import.meta.env.VITE_AUTH_KAKAO_ENABLED,
     VITE_SITE_URL: import.meta.env.VITE_SITE_URL,
     VITE_KAKAO_MAP_JS_KEY: import.meta.env.VITE_KAKAO_MAP_JS_KEY,
+    VITE_FEEDBACK_URL: import.meta.env.VITE_FEEDBACK_URL,
   });
 }

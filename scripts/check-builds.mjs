@@ -3,7 +3,8 @@
  * 운영 빌드 변형 검증(배포 전 1회 또는 빌드 설정을 바꿨을 때). `npm run check:builds`
  *
  * 임시 폴더(node_modules/.tmp/hanpan-builds/)에 운영 모드(production)로 빌드하고 끝나면 지운다. 로컬 .env.local 값과 무관하게
- * VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY·VITE_KAKAO_MAP_JS_KEY를 매번 명시한다(빈 문자열 = 설정 없음).
+ * VITE_SUPABASE_URL·VITE_SUPABASE_ANON_KEY·VITE_KAKAO_MAP_JS_KEY를 매번 명시한다(빈 문자열 = 설정 없음). 베타·앱 출시용 값
+ * (VITE_SITE_URL·VITE_FEEDBACK_URL·TWA_PACKAGE_NAME·TWA_SHA256_FINGERPRINTS)은 변형이 따로 정하지 않으면 비운다.
  * 실제 Supabase·카카오에는 접속하지 않는다.
  *
  * 1. env 없음        → 빌드 성공, check:seed 통과, check:dist 통과(connect-src 'self'만), 앱은 unconfigured(빈 상태)
@@ -11,11 +12,15 @@
  *                    → 빌드 성공, check:seed·check:dist 통과(connect-src에 그 origin), 번들에 그 URL이 들어감
  * 3. 가짜 Supabase env + 가짜 카카오맵 키(kakao-js-key-dummy)
  *                    → 빌드 성공, check:seed·check:dist 통과(CSP에 카카오맵 출처), 번들에 키가 들어감(공개 키), 키 없는 빌드에는 없음
- * 4. 막혀야 하는 env  → 빌드 실패: service_role 형태 JWT, sb_secret_ 키, SERVICE_ROLE이 들어간 VITE_ 변수 이름(키 가드),
- *                      카카오 REST API 키로 보이는 VITE_ 이름(키 가드), http:// URL·경로가 있는 URL·형식이 틀린 카카오 키(보안 헤더 생성)
+ * 4. 베타·앱 출시용 env(가짜 사이트 주소·의견 보내기 주소·안드로이드 패키지 이름·지문 — 모두 예시 값)
+ *                    → 빌드 성공, check:seed·check:dist 통과, og:image·og:url이 그 사이트의 절대 주소, 번들에 의견 보내기 주소,
+ *                      .well-known/assetlinks.json(패키지·지문)과 _headers 규칙. env 없는 빌드에는 그 파일·주소가 없음
+ * 5. 막혀야 하는 env  → 빌드 실패: service_role 형태 JWT, sb_secret_ 키, SERVICE_ROLE이 들어간 VITE_ 변수 이름(키 가드),
+ *                      카카오 REST API 키로 보이는 VITE_ 이름(키 가드), http:// URL·경로가 있는 URL·형식이 틀린 카카오 키(보안 헤더 생성),
+ *                      https가 아닌 의견 보내기 주소, TWA 값 하나만 있음·형식이 틀린 지문
  */
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   FAKE_KAKAO_MAP_JS_KEY,
@@ -29,6 +34,13 @@ import {
 
 const WORK_DIR = join(TMP_ROOT, 'hanpan-builds');
 const NO_SUPABASE = { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', VITE_KAKAO_MAP_JS_KEY: '' };
+/** 베타·앱 출시용 값 — 변형이 정하지 않으면 비운다(로컬 .env.local 값에 흔들리지 않게) */
+const NO_RELEASE = { VITE_SITE_URL: '', VITE_FEEDBACK_URL: '', TWA_PACKAGE_NAME: '', TWA_SHA256_FINGERPRINTS: '' };
+/** 예시 값(실제 주소·앱이 아니다). 지문은 00:01:…:1F — 실제 서명 키 지문이 아니다 */
+const FAKE_SITE_URL = 'https://hanpan-site.example';
+const FAKE_FEEDBACK_URL = 'https://forms.example/hanpan-beta';
+const FAKE_TWA_PACKAGE = 'com.example.hanpan';
+const FAKE_TWA_FINGERPRINT = Array.from({ length: 32 }, (_, index) => index.toString(16).padStart(2, '0').toUpperCase()).join(':');
 const results = [];
 
 function runNode(script, scriptArgs, env) {
@@ -54,7 +66,8 @@ function bundleContains(dir, needle) {
   });
 }
 
-function expectBuildOk(name, env) {
+function expectBuildOk(name, variantEnv) {
+  const env = { ...NO_RELEASE, ...variantEnv };
   const outDir = join(WORK_DIR, name);
   const build = buildVariant({ mode: 'production', outDir, env });
   if (!build.ok) {
@@ -69,8 +82,8 @@ function expectBuildOk(name, env) {
   return outDir;
 }
 
-function expectBuildFails(name, env, step, pattern) {
-  const build = buildVariant({ mode: 'production', outDir: join(WORK_DIR, name), env });
+function expectBuildFails(name, variantEnv, step, pattern) {
+  const build = buildVariant({ mode: 'production', outDir: join(WORK_DIR, name), env: { ...NO_RELEASE, ...variantEnv } });
   const ok = !build.ok && build.step === step && pattern.test(build.output);
   record(`${name}: ${step}에서 실패해야 함`, ok, ok ? (build.output.match(pattern)?.[0] ?? '') : `결과: ${build.ok ? '성공' : `${build.step} 실패`}\n${build.output}`);
 }
@@ -85,6 +98,11 @@ try {
     // supabase-js 자체에 '*.supabase.co' 문자열이 있으므로 https://<ref>.supabase.co 형태만 본다
     record('no-env: 번들에 Supabase 프로젝트 URL 없음', !bundleContains(plain, /https:\/\/[a-z0-9-]+\.supabase\.co/));
     record('no-env: _headers에 카카오 출처 없음(키 없으면 정책 그대로)', !/kakao/.test(headers));
+    const html = readFileSync(join(plain, 'index.html'), 'utf8');
+    record(
+      'no-env: og:image는 상대 주소, og:url 없음, assetlinks.json 없음',
+      html.includes('<meta property="og:image" content="/og-image.png?v=') && !html.includes('<meta property="og:url"') && !existsSync(join(plain, '.well-known')),
+    );
   }
 
   // 2. 가짜 Supabase env
@@ -114,7 +132,45 @@ try {
   }
   if (configured) record('fake-supabase: 키 없는 빌드 번들에는 카카오맵 키 없음', !bundleContains(configured, FAKE_KAKAO_MAP_JS_KEY));
 
-  // 4. 막혀야 하는 설정
+  // 4. 베타·앱 출시용 env
+  const releaseEnv = {
+    ...NO_SUPABASE,
+    VITE_SITE_URL: `${FAKE_SITE_URL}/`,
+    VITE_FEEDBACK_URL: FAKE_FEEDBACK_URL,
+    TWA_PACKAGE_NAME: FAKE_TWA_PACKAGE,
+    TWA_SHA256_FINGERPRINTS: ` ${FAKE_TWA_FINGERPRINT.toLowerCase()} `,
+  };
+  const release = expectBuildOk('release-env', releaseEnv);
+  if (release) {
+    const html = readFileSync(join(release, 'index.html'), 'utf8');
+    record(
+      `release-env: og:image·og:url이 ${FAKE_SITE_URL} 절대 주소`,
+      html.includes(`<meta property="og:image" content="${FAKE_SITE_URL}/og-image.png?v=`) &&
+        html.includes(`<meta property="og:url" content="${FAKE_SITE_URL}/" />`),
+    );
+    record('release-env: 번들에 의견 보내기 주소가 들어감', bundleContains(release, FAKE_FEEDBACK_URL));
+    const linksFile = join(release, '.well-known', 'assetlinks.json');
+    let links = null;
+    try {
+      links = JSON.parse(readFileSync(linksFile, 'utf8'));
+    } catch {
+      links = null;
+    }
+    record(
+      'release-env: .well-known/assetlinks.json(handle_all_urls, 패키지 이름, 대문자로 맞춘 지문 1개)',
+      Array.isArray(links) &&
+        links.length === 1 &&
+        links[0].relation?.[0] === 'delegate_permission/common.handle_all_urls' &&
+        links[0].target?.package_name === FAKE_TWA_PACKAGE &&
+        JSON.stringify(links[0].target?.sha256_cert_fingerprints) === JSON.stringify([FAKE_TWA_FINGERPRINT]),
+    );
+    const headers = readFileSync(join(release, '_headers'), 'utf8');
+    record('release-env: _headers에 /.well-known/assetlinks.json 규칙(JSON 형식)', headers.includes('/.well-known/assetlinks.json\n  Content-Type: application/json\n'));
+    record('release-env: 번들에 TWA 값(패키지 이름·지문)이 들어가지 않음(빌드 전용 env)', !bundleContains(release, FAKE_TWA_PACKAGE) && !bundleContains(release, FAKE_TWA_FINGERPRINT));
+  }
+  if (plain) record('no-env: 번들에 의견 보내기 주소 없음', !bundleContains(plain, FAKE_FEEDBACK_URL));
+
+  // 5. 막혀야 하는 설정
   expectBuildFails(
     'service-role-jwt',
     { VITE_SUPABASE_URL: FAKE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY: fakeSupabaseJwt('service_role') },
@@ -156,6 +212,30 @@ try {
     { VITE_SUPABASE_URL: `${FAKE_SUPABASE_URL}/rest/v1`, VITE_SUPABASE_ANON_KEY: fakeSupabaseJwt('anon') },
     'write-headers',
     /경로·쿼리 없이 origin만/,
+  );
+  expectBuildFails(
+    'feedback-url-javascript',
+    { ...NO_SUPABASE, VITE_FEEDBACK_URL: 'javascript:alert(1)' },
+    'vite build',
+    /VITE_FEEDBACK_URL 형식이 올바르지 않습니다[^\n]*빌드를 중단합니다/,
+  );
+  expectBuildFails(
+    'feedback-url-http',
+    { ...NO_SUPABASE, VITE_FEEDBACK_URL: 'http://forms.example/hanpan-beta' },
+    'vite build',
+    /VITE_FEEDBACK_URL 형식이 올바르지 않습니다[^\n]*빌드를 중단합니다/,
+  );
+  expectBuildFails(
+    'twa-partial',
+    { ...NO_SUPABASE, TWA_PACKAGE_NAME: FAKE_TWA_PACKAGE },
+    'vite build',
+    /TWA_PACKAGE_NAME과 TWA_SHA256_FINGERPRINTS는 함께 넣어야 합니다[^\n]*빌드를 중단합니다/,
+  );
+  expectBuildFails(
+    'twa-bad-fingerprint',
+    { ...NO_SUPABASE, TWA_PACKAGE_NAME: FAKE_TWA_PACKAGE, TWA_SHA256_FINGERPRINTS: FAKE_TWA_FINGERPRINT.slice(0, -3) },
+    'vite build',
+    /TWA_SHA256_FINGERPRINTS 형식이 올바르지 않습니다[^\n]*빌드를 중단합니다/,
   );
 } finally {
   removeDir(WORK_DIR);

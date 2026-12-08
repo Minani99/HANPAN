@@ -106,6 +106,7 @@ describe('공개 환경 변수(VITE_) 목록이 코드와 문서에서 같다', 
   it('코드가 쓰는 이름 = vite-env.d.ts 선언 = .env.example', () => {
     expect([...used].sort()).toEqual([
       'VITE_AUTH_KAKAO_ENABLED',
+      'VITE_FEEDBACK_URL',
       'VITE_KAKAO_MAP_JS_KEY',
       'VITE_SITE_URL',
       'VITE_SUPABASE_ANON_KEY',

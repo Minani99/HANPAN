@@ -183,12 +183,17 @@ export function buildCsp(supabaseOrigin, options = {}) {
     .join('; ');
 }
 
+/** 안드로이드 앱(TWA) 연결 파일 경로(scripts/lib/twa.mjs ASSET_LINKS_PATH와 같은 파일) */
+export const ASSET_LINKS_URL_PATH = '/.well-known/assetlinks.json';
+
 /**
  * `_headers` 규칙. 순서대로 쓰며, Cloudflare Pages는 경로에 맞는 규칙의 헤더를 모두 합쳐서 붙인다.
- * @param {{ supabaseOrigin: string | null, kakaoMap?: boolean }} options
+ * assetLinks: 빌드 결과에 /.well-known/assetlinks.json이 있을 때만 그 규칙을 더한다(없으면 그 주소는 SPA 폴백 index.html이라
+ * JSON 형식 헤더를 붙이면 안 된다).
+ * @param {{ supabaseOrigin: string | null, kakaoMap?: boolean, assetLinks?: boolean }} options
  * @returns {Array<{ path: string, headers: Array<[string, string]> }>}
  */
-export function buildHeaderRules({ supabaseOrigin, kakaoMap = false }) {
+export function buildHeaderRules({ supabaseOrigin, kakaoMap = false, assetLinks = false }) {
   return [
     {
       path: '/*',
@@ -231,6 +236,23 @@ export function buildHeaderRules({ supabaseOrigin, kakaoMap = false }) {
       path: '/icons/*',
       headers: [['Cache-Control', 'public, max-age=604800']],
     },
+    {
+      // 링크 미리보기 그림(index.html og:image — 해시 없는 이름, 바꾸면 주소의 ?v=N을 올린다): 아이콘과 같이 일주일 캐시
+      path: '/og-image.png',
+      headers: [['Cache-Control', 'public, max-age=604800']],
+    },
+    ...(assetLinks
+      ? [
+          {
+            // 안드로이드 앱(TWA) 연결 파일: JSON으로 알리고 짧게만 캐시한다(지문을 바꾸면 곧 반영 — docs/APP_RELEASE.md)
+            path: ASSET_LINKS_URL_PATH,
+            headers: /** @type {Array<[string, string]>} */ ([
+              ['Content-Type', 'application/json'],
+              ['Cache-Control', 'public, max-age=3600'],
+            ]),
+          },
+        ]
+      : []),
   ];
 }
 

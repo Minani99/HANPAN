@@ -12,6 +12,7 @@
 | 데이터 | `.env.local`(Supabase 환경 변수)이 **없으면** 개발 서버는 **개발용 mock 데이터**로 동작합니다. 모임·공간·계정은 모두 가상이고, 모임 제목은 `[예시]`로 시작합니다. 실제 모임이 아닙니다. `.env.local`이 **있으면** `npm run dev`는 그 Supabase 프로젝트의 실제 데이터를 씁니다(예시 데이터는 `npm run dev:e2e`) |
 | Supabase | **개발 프로젝트에 연결해 핵심 흐름 일부를 확인했습니다**(2026-11-26): 마이그레이션 9개 적용, Google 로그인 왕복, 최초 설정, 모임 만들기·상세·내 모임, 관리자 지정·관리자 화면 조회. 이후 마이그레이션 10~12를 적용했고(2026-12-03 기준 12까지), 공유용 사이트에서 관리자 공간 등록·수정(보드게임 카페 12곳)과 카카오맵 지도·주소로 좌표 찾기를 확인했습니다(2026-12-02~03). 2026-12-04에는 카카오 로그인을 켜고 공유용 사이트에서 로그인에 성공했습니다(Supabase Auth 로그로 확인 — [DEPLOYMENT §5](docs/DEPLOYMENT.md#5-kakao-oauth-선택)). **아직 확인하지 않은 항목이 남아 있습니다**: 두 번째 계정이 필요한 흐름(참가 신청·승인·거절·출석·대기), 신고, 관리자 쓰기(숨김·계정 제한 등, 공간 저장의 제약 오류 문구), 오류 응답 형식, 동시 신청 경쟁, 카카오 로그인의 세부(이메일 비동의 가입·화면 흐름), 운영 프로젝트([DEPLOYMENT §6.1](docs/DEPLOYMENT.md#61-첫-연결-확인-결과-2026-11-26-개발-프로젝트)). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로도 확인합니다 |
 | CI | GitHub Actions 워크플로 **첫 실행 성공**(2026-11-26, 커밋 `461fb9d`, 약 8분 — [CI](#ci)) |
+| 버전 | **0.9.0(베타)**. 마이 화면 맨 아래 "앱 정보"와 오류 화면에 `HANPAN 베타 0.9.0 · 빌드 abc1234`(빌드 = 커밋 앞 7자리)가 보입니다. 알파·베타 테스트([docs/BETA_TEST.md](docs/BETA_TEST.md))와 안드로이드 Play 스토어 앱([docs/APP_RELEASE.md](docs/APP_RELEASE.md))은 **준비만** 했습니다(2026-12-07 — 의견 보내기 링크·링크 미리보기·앱 연결 파일은 환경 변수를 넣으면 켜짐) |
 
 화면: 탐색·상세·신청·모임 만들기/수정·내 모임·참가자 관리·로그인/프로필·공간·신고·관리자 도구·정책·후기 대화상자·게임 페이지.
 
@@ -34,6 +35,8 @@ npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터
 | 문서 | 내용 |
 |---|---|
 | [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md) | 출시 체크리스트: 사용자 결정, 외부 설정, 남은 일 |
+| [docs/BETA_TEST.md](docs/BETA_TEST.md) | 알파·베타 테스트: 시작 전 체크, 테스터 안내문, 시나리오 확인표, 버그 등급, 종료 기준 |
+| [docs/APP_RELEASE.md](docs/APP_RELEASE.md) | 앱 출시 준비: 안드로이드 Play 스토어(TWA)·서명 키·앱 연결 파일, 아이폰, 버전 규칙 |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Supabase·OAuth·Cloudflare Pages 설정과 배포·롤백 절차 |
 | [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | 테스트 레벨·명령·최근 결과 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 구조, 데이터 계층, 환경 변수 |
@@ -75,7 +78,7 @@ npm run dev:e2e        # .env.local이 있어도 항상 개발용 mock 데이터
 | `npm run screenshots` | 홈 6개 뷰포트 + 상세·만들기(390/1280)·내 모임(390)·참가자 관리(1280)·로그인(390) → `docs/screenshots/phase1`, 공간 목록(390/1280)·공간 상세(390)·관리자 신고 탭(1280)·운영정책(390) → `docs/screenshots/phase4`, 글자 200% 대표 화면 5장 → `docs/screenshots/phase5`, 후기 대화상자(390)·게임 페이지(390/1280)·끝난 모임 상세(390)·관리자 게임/후기 탭(1280) → `docs/screenshots/reviews`, 공간 상세(390/1280, 카카오맵 키 없음 — 전화·외부 지도 링크)·관리자 공간 수정 폼(1280) → `docs/screenshots/venues-map`, 비교용 시안 → `docs/screenshots/reference` |
 | `npm run check:seed` | `dist/`에 개발용 seed 데이터가 섞이지 않았는지 검사 (빌드 후 실행) |
 | `npm run check:dist` | 배포 산출물 점검: `404.html`·`_redirects` 없음(Pages SPA 폴백), `_headers`가 현재 env와 일치, `index.html` 인라인 코드 없음, 비밀 키 값 없음, `robots.txt` |
-| `npm run check:builds` | 운영 빌드 변형 검증(임시 폴더, 끝나면 삭제): env 없음·가짜 Supabase env·가짜 카카오맵 키(`kakao-js-key-dummy` — CSP에 카카오 출처)는 성공, service_role·`sb_secret_`·`SERVICE_ROLE` 이름·카카오 REST 키 이름(`VITE_KAKAO_REST_API_KEY` 등)·http·경로 있는 URL·형식이 틀린 카카오 키는 빌드 실패 |
+| `npm run check:builds` | 운영 빌드 변형 검증(임시 폴더, 끝나면 삭제): env 없음·가짜 Supabase env·가짜 카카오맵 키(`kakao-js-key-dummy` — CSP에 카카오 출처)·베타·앱 출시용 예시 값(사이트 주소 → 링크 미리보기 절대 주소, 의견 보내기 주소, 안드로이드 패키지 이름·가짜 지문 → `assetlinks.json`)은 성공, service_role·`sb_secret_`·`SERVICE_ROLE` 이름·카카오 REST 키 이름(`VITE_KAKAO_REST_API_KEY` 등)·http·경로 있는 URL·형식이 틀린 카카오 키·https가 아닌 의견 보내기 주소·TWA 값 하나만·형식이 틀린 지문은 빌드 실패 |
 | `npm run verify` | typecheck → lint → test → test:db → build → check:seed → check:dist 순차 실행 |
 
 ## CI
@@ -158,9 +161,11 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
 | `VITE_SUPABASE_URL` | Supabase 프로젝트 URL |
 | `VITE_SUPABASE_ANON_KEY` | Supabase publishable 키(`sb_publishable_…`, 또는 레거시 anon 키). **secret(`sb_secret_…`)·service_role 키는 절대 넣지 마세요.** `VITE_` 값은 브라우저 번들에 그대로 포함됩니다. |
 | `VITE_AUTH_KAKAO_ENABLED` | 카카오 로그인 허용 여부 (`true`일 때만 버튼 노출·요청). Supabase Kakao provider 설정을 마친 뒤 켭니다 |
-| `VITE_SITE_URL` | 서비스 기준 URL. 모임 상세 공유 링크에만 사용(없으면 현재 주소의 origin). OAuth 리디렉션에는 쓰지 않습니다 |
+| `VITE_SITE_URL` | 서비스 기준 URL. 모임 상세 공유 링크(없으면 현재 주소의 origin)와, https 주소(경로 없이)일 때 운영 빌드의 링크 미리보기 그림·주소(`og:image`·`og:url`)에 씁니다. OAuth 리디렉션에는 쓰지 않습니다 |
 | `VITE_KAKAO_MAP_JS_KEY` | 카카오맵 **JavaScript 키**(선택). 있으면 공간 상세에 지도, 관리자 공간 폼에 "주소로 좌표 찾기", CSP에 카카오 출처가 더해집니다. 비우면 지도 없이 주소·외부 지도 링크만 보입니다. Kakao Developers에 등록한 사이트 도메인에서만 동작합니다. **REST API 키·Admin 키는 넣지 마세요**([DEPLOYMENT §5.1](docs/DEPLOYMENT.md#51-카카오맵지도-설정-선택-2026-12-02)) |
+| `VITE_FEEDBACK_URL` | 의견 보내기 주소(선택, **https만** — 베타 테스트 설문·폼 등). 있으면 마이 화면 "앱 정보"와 푸터에 "의견 보내기(외부)" 링크가 생깁니다. https가 아닌 값이면 운영 빌드가 멈춥니다([BETA_TEST §2](docs/BETA_TEST.md#2-시작-전-체크-운영자)) |
 
+- 빌드 전용 `TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS`(안드로이드 앱 연결 — `VITE_`가 아니라 번들에 들어가지 않음)는 Cloudflare Pages Production 환경 변수에만 넣습니다. 둘 다 있으면 빌드가 `/.well-known/assetlinks.json`을 만들고, 하나만 있거나 형식이 틀리면 빌드가 멈춥니다([APP_RELEASE §2.4](docs/APP_RELEASE.md#24-사이트에-연결-파일-올리기-설정만으로)).
 - `.env.local`은 개발 서버(`npm run dev`)와 단위 테스트(`npm run test`)가 함께 읽습니다. Supabase 값을 넣으면 개발 서버가 실제 Supabase로 바뀌고, `VITE_SITE_URL` 같은 값이 테스트 결과에 영향을 줄 수 있습니다(위 "빠른 시작").
 
 ## 디자인 구현 메모
@@ -196,8 +201,10 @@ Google·카카오 버튼은 mock 모드에서 실제 OAuth로 연결되지 않�
   - 안드로이드(크롬): 마이 화면의 "홈 화면에 앱 추가" → **앱 설치** 버튼, 또는 크롬 메뉴(⋮) → "앱 설치"/"홈 화면에 추가". 앱이 시작될 때 브라우저가 보내는 설치 이벤트(`beforeinstallprompt`)를 `src/lib/pwa.ts`가 잡아 두었다가 버튼에서 띄웁니다(그래서 크롬이 스스로 띄우는 아래쪽 설치 띠는 나오지 않습니다).
   - 아이폰·아이패드(사파리): 공유 버튼 → "홈 화면에 추가". 마이 화면에 같은 안내 문구가 보입니다. 다른 브라우저·카카오톡 같은 앱 안 브라우저에서는 안내를 숨깁니다.
   - 이미 홈 화면 앱으로 실행 중이면(`display-mode: standalone`, iOS `navigator.standalone`) 안내를 숨깁니다.
-- **파일**: `public/manifest.webmanifest`(이름·색·아이콘 — `display: standalone`, 방향 고정 없음), `public/icons/`(192·512·maskable 512·apple-touch-icon 180), `public/sw.js`(서비스 워커), `public/offline.html`·`offline.css`(오프라인 화면 — 인라인 script·style 없음). `index.html`에 매니페스트·apple-touch-icon 링크와 `apple-mobile-web-app-*` 메타(상태 표시줄 `default` — 내용이 상태 표시줄 아래로 들어가지 않게).
+- **파일**: `public/manifest.webmanifest`(이름·색·아이콘 — `display: standalone`, 방향 고정 없음, 바로가기 2개 "모임 만들기"·"내 모임"), `public/icons/`(192·512·maskable 512·apple-touch-icon 180), `public/sw.js`(서비스 워커), `public/offline.html`·`offline.css`(오프라인 화면 — 인라인 script·style 없음). `index.html`에 매니페스트·apple-touch-icon 링크와 `apple-mobile-web-app-*` 메타(상태 표시줄 `default` — 내용이 상태 표시줄 아래로 들어가지 않게).
 - **아이콘 다시 만들기**: `node scripts/make-app-icons.mjs` → `public/icons/*.png`와 `public/favicon.svg`(덮어씀). 디자인은 "H + 포인트 점" — 잉크 바탕에 도형으로 그린 흰 H와 오른쪽 아래 브랜드 점(`--color-brand-dot`, 색은 `src/styles/index.css`에서 읽음)이라 글꼴이 없어 OS마다 모양이 같습니다. Playwright Chromium 캔버스로 그리고, 파비콘은 16·32px에서 뭉개지지 않게 픽셀 격자에 맞춥니다. maskable은 가운데 80% 안전 영역 안에 들어가는지 스크립트가 확인합니다.
+- **링크 미리보기 그림**: `node scripts/make-og-image.mjs` → `public/og-image.png`(1200×630, 덮어씀 — 워드마크·"대전 보드게임 모임"·앱 아이콘, 색은 `src/styles/index.css`, 한글은 이 PC의 시스템 글꼴). 그림을 바꾸면 `index.html`의 `og:image` 주소 `?v=N`을 올립니다(`/og-image.png`는 7일 캐시). `VITE_SITE_URL`이 https origin이면 운영 빌드가 절대 주소로 바꿉니다.
+- **스토어 앱**: 안드로이드 Play 스토어(TWA)와 아이폰은 [docs/APP_RELEASE.md](docs/APP_RELEASE.md).
 - **아이콘을 바꾸면 버전을 올립니다**: `/icons/*`는 7일 캐시라 주소가 같으면 기기에 예전 아이콘이 남습니다. 아이콘 주소의 `?v=N`을 `manifest.webmanifest`·`index.html`(apple-touch-icon)·`sw.js`의 `PRECACHE_URLS`에서 함께 올리고 `sw.js`의 `VERSION`도 올립니다(세 곳의 주소·버전이 같은지는 `npm run check:dist`가 확인). 파일 이름은 그대로 둡니다.
 - **서비스 워커 규칙**(`public/sw.js`, 운영 빌드에서만 페이지 로드 뒤 등록 — 개발 서버·E2E는 등록하지 않음)
   - 같은 출처 GET만 다룹니다. 다른 출처(Supabase API·인증, 카카오맵, jsDelivr 글꼴)와 GET이 아닌 요청은 그대로 통과합니다.

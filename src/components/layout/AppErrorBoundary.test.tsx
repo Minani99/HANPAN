@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataAdapterError } from '../../data/adapter';
 import { getUnexpectedErrorDescription } from '../../domain/errorMessages';
+import { APP_VERSION_LABEL } from '../../lib/appInfo';
 import { AppErrorBoundary } from './AppErrorBoundary';
 
 function Boom({ error }: { error: unknown }): never {
@@ -25,6 +26,8 @@ describe('AppErrorBoundary', () => {
     expect(document.body).not.toHaveTextContent('secret-token-123');
     expect(screen.getByRole('button', { name: '새로고침' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '홈으로 가기' })).toHaveAttribute('href', '/');
+    // 테스터가 알릴 때 적을 앱 버전·빌드
+    expect(screen.getByTestId('app-version')).toHaveTextContent(APP_VERSION_LABEL);
   });
 
   it('그 밖의 오류는 일반 안내', () => {

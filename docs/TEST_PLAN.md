@@ -15,7 +15,7 @@
 | 동시성 | `scripts/race-test.ts` + 실제 Postgres | 동시 신청·동시 승인 시 정원 초과 없음 | `node scripts/race-test.ts --confirm-dev-db`(미실행 — 개발용 프로젝트는 2026-11-26 준비됨, 절차 §4.1) |
 | E2E | Playwright(chromium), mock 모드 `--mode e2e` | 핵심 사용자 흐름, 뷰포트, URL 쿼리, **접근성**(`e2e/a11y.spec.ts`: axe 390·1280px serious·critical 0건, 키보드, 글자 200%), **시간대**(`e2e/timezone.spec.ts`: 브라우저 LA·UTC에서 KST 표시·필터·저장) | `npm run test:e2e` |
 | CSP 스모크 | Playwright(`playwright.csp.config.ts`) + 빌드 결과 + 생성 `_headers`(vite preview) | 주요 화면 CSP 위반 0건, 보안 헤더, 대조군(인라인 script·style 속성 차단 감지), 가짜 Supabase env의 connect-src·OAuth 이동 | `npm run test:csp`(별도 — verify에 없음) |
-| 빌드 변형 | `scripts/check-builds.mjs` | 임시 폴더에 운영 빌드: env 없음·가짜 Supabase env·가짜 카카오맵 키(CSP에 카카오 출처) 성공(check:seed·check:dist), service_role·sb_secret_·SERVICE_ROLE 이름·카카오 REST 키 이름·http·경로 URL·형식이 틀린 카카오 키는 빌드 실패 | `npm run check:builds`(별도) |
+| 빌드 변형 | `scripts/check-builds.mjs` | 임시 폴더에 운영 빌드: env 없음·가짜 Supabase env·가짜 카카오맵 키(CSP에 카카오 출처)·베타·앱 출시용 예시 값(링크 미리보기 절대 주소·의견 보내기 주소·`assetlinks.json`, 2026-12-07) 성공(check:seed·check:dist), service_role·sb_secret_·SERVICE_ROLE 이름·카카오 REST 키 이름·http·경로 URL·형식이 틀린 카카오 키·https가 아닌 의견 보내기 주소(`javascript:`·`http:`)·TWA 값 하나만·형식이 틀린 지문은 빌드 실패 | `npm run check:builds`(별도) |
 | 스크린샷 | Playwright `screenshots` 프로젝트 | 6개 뷰포트 시각 비교 + 글자 200% 대표 화면(phase5) | `npm run screenshots` |
 | 산출물 | `scripts/check-no-seed.mjs`, `scripts/check-dist.mjs` | `dist/`에 seed 마커 없음 / `404.html`·`_redirects` 없음, `_headers`가 현재 env와 일치, index.html 인라인 코드 없음, 비밀 키 값 없음, robots.txt, 장르 썸네일이 `/assets/` 파일(JS·CSS에 `data:image/webp` 없음) | `npm run check:seed`, `npm run check:dist` |
 | 통합 | - | 타입 → 린트 → 테스트 → DB 테스트 → 빌드(+ `_headers`) → seed 점검 → 산출물 점검 | `npm run verify` |

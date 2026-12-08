@@ -1,7 +1,7 @@
 {
   "name": "hanpan",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.9.0",
   "type": "module",
   "description": "HANPAN(한판) - 대전 보드게임 모임 매칭 웹서비스 MVP",
   "engines": {

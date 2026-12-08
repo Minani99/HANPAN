@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { getUnexpectedErrorDescription } from '../../domain/errorMessages';
+import { APP_VERSION_LABEL } from '../../lib/appInfo';
 import { devError } from '../../lib/devConsole';
 import { BrandWordmark } from './BrandWordmark';
 
@@ -13,6 +14,7 @@ interface AppErrorBoundaryState {
  * (인증·토스트 컨텍스트, 라우터 자체 등)에서 터진 오류를 친절한 화면으로 바꾼다.
  * - 라우터 바깥이라 Link 대신 일반 링크를 쓴다.
  * - 오류 상세(메시지·스택)는 화면에 쓰지 않고, 개발 모드 콘솔에만 남긴다.
+ * - 맨 아래에 앱 버전·빌드를 작게 보여 준다(테스터가 문제를 알릴 때 적는다 — docs/BETA_TEST.md).
  */
 export class AppErrorBoundary extends Component<{ children?: ReactNode }, AppErrorBoundaryState> {
   override state: AppErrorBoundaryState = { hasError: false, error: null };
@@ -54,6 +56,9 @@ export class AppErrorBoundary extends Component<{ children?: ReactNode }, AppErr
               홈으로 가기
             </a>
           </div>
+          <p className="mt-8 text-sm text-muted" data-testid="app-version">
+            {APP_VERSION_LABEL}
+          </p>
         </div>
       </main>
     );

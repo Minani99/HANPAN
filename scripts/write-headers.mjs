@@ -11,6 +11,8 @@
  *   (성공하면 정리된 origin만 출력 — 번들에도 들어가는 공개 값).
  * - VITE_KAKAO_MAP_JS_KEY가 있으면 카카오맵 SDK 출처(script·img·connect)를 더한다. 없으면 정책 그대로.
  *   형식(영문·숫자·_·-, 128자 이하)이 틀리면 exit 1. 키 값은 출력하지 않는다.
+ * - 빌드 결과에 .well-known/assetlinks.json(안드로이드 앱 연결 — vite.config.ts가 TWA_* env로 만듦)이 있으면 그 경로에
+ *   Content-Type: application/json·짧은 캐시 규칙을 더한다. 없으면 규칙도 없다(그 주소는 SPA 폴백 index.html).
  * - Cloudflare Pages는 최상위 404.html이 없을 때만 SPA로 동작한다(모르는 경로 → index.html).
  *   빌드 결과에 404.html이 있으면 딥링크가 깨지므로 exit 1(docs/DEPLOYMENT.md §7).
  * - 정책 내용과 이유: scripts/lib/security-headers.mjs, docs/SECURITY.md §7.
@@ -20,6 +22,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 import {
+  ASSET_LINKS_URL_PATH,
   HEADERS_FILE_NAME,
   HeadersConfigError,
   buildHeaderRules,
@@ -77,11 +80,12 @@ if (kakaoMap) {
   console.log('[headers] VITE_KAKAO_MAP_JS_KEY가 있어 CSP에 카카오맵 SDK 출처(script·img·connect)를 더합니다.');
 }
 
-const content = renderHeadersFile(buildHeaderRules({ supabaseOrigin, kakaoMap }), [
+const assetLinks = existsSync(join(outDir, ...ASSET_LINKS_URL_PATH.slice(1).split('/')));
+const content = renderHeadersFile(buildHeaderRules({ supabaseOrigin, kakaoMap, assetLinks }), [
   'scripts/write-headers.mjs가 빌드 때 생성 — 직접 고치지 말 것. 정책과 이유: docs/SECURITY.md §7',
-  `mode=${mode}, connect-src: ${supabaseOrigin ? "'self' + Supabase origin" : "'self'만"}, 카카오맵: ${kakaoMap ? '있음' : '없음'}`,
+  `mode=${mode}, connect-src: ${supabaseOrigin ? "'self' + Supabase origin" : "'self'만"}, 카카오맵: ${kakaoMap ? '있음' : '없음'}, 안드로이드 앱 연결: ${assetLinks ? '있음' : '없음'}`,
 ]);
 writeFileSync(join(outDir, HEADERS_FILE_NAME), content, 'utf8');
 console.log(
-  `[headers] ${label}/${HEADERS_FILE_NAME} 작성${supabaseOrigin ? ` (connect-src에 ${supabaseOrigin} 포함)` : ''}${kakaoMap ? ' (카카오맵 출처 포함)' : ''}`,
+  `[headers] ${label}/${HEADERS_FILE_NAME} 작성${supabaseOrigin ? ` (connect-src에 ${supabaseOrigin} 포함)` : ''}${kakaoMap ? ' (카카오맵 출처 포함)' : ''}${assetLinks ? ` (${ASSET_LINKS_URL_PATH} 규칙 포함)` : ''}`,
 );

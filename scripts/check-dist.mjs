@@ -16,14 +16,23 @@
  * 8. 홈 화면 앱(PWA): manifest.webmanifest·sw.js·offline.html·offline.css·아이콘 4개가 없음, 매니페스트 JSON의 필수 값이 틀림
  *    (description·theme_color는 index.html과 같아야 함), index.html에 매니페스트·apple-touch-icon 링크가 없음,
  *    _headers의 CSP에 manifest-src·worker-src 'self'가 없거나 /sw.js no-cache·매니페스트 Content-Type이 없음,
- *    아이콘 주소(매니페스트 icons·index.html apple-touch-icon·sw.js PRECACHE_URLS)에 ?v=N이 없거나 세 곳의 주소·버전이 다름.
+ *    아이콘 주소(매니페스트 icons·shortcuts·index.html apple-touch-icon·sw.js PRECACHE_URLS)에 ?v=N이 없거나 세 곳의 주소·버전이 다름,
+ *    매니페스트 shortcuts의 url이 앱 안 경로가 아님.
+ * 9. 링크 미리보기(Open Graph): index.html에 og:type·og:site_name·og:title(= <title>)·og:description(= description)·og:image(?v=N)·
+ *    og:image:width 1200·og:image:height 630·og:image:alt·og:locale ko_KR·twitter:card summary_large_image가 없음,
+ *    그림 파일이 없거나 1200×630 PNG가 아님, VITE_SITE_URL이 https origin인데 og:image가 그 origin의 절대 주소가 아니거나 og:url이 다름
+ *    (아니면 상대 주소·og:url 없음이어야 함), _headers에 /og-image.png 캐시 규칙이 없음.
+ * 10. 안드로이드 앱 연결(.well-known/assetlinks.json): TWA_* env가 있는데 파일이 없거나 env로 만든 내용과 다름, env가 없는데 파일이 있음,
+ *    JSON 구조가 틀림, _headers에 Content-Type application/json이 없음. env 형식 오류도 실패.
  * 정보로만 출력: 'service_role' 문자열이 들어 있는 파일(키 가드 코드여야 한다 — docs/SECURITY.md §4).
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
+import { parseSiteOrigin } from './lib/open-graph.mjs';
 import {
+  ASSET_LINKS_URL_PATH,
   HEADERS_FILE_NAME,
   buildCsp,
   headersForPath,
@@ -32,6 +41,7 @@ import {
   parseKakaoMapKey,
   parseSupabaseOrigin,
 } from './lib/security-headers.mjs';
+import { ASSET_LINKS_PATH, buildAssetLinks, parseTwaConfig, validateAssetLinks } from './lib/twa.mjs';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -214,6 +224,22 @@ if (existsSync(manifestFile)) {
       }
     }
     for (const icon of icons) if (typeof icon.src === 'string') iconUrls.push(icon.src);
+    // 바로가기(앱 아이콘을 길게 눌렀을 때 메뉴): 앱 안 경로만, 아이콘은 위 아이콘 파일을 같은 주소·버전으로 다시 쓴다
+    const shortcuts = manifest.shortcuts === undefined ? [] : manifest.shortcuts;
+    if (!Array.isArray(shortcuts)) failures.push('manifest.webmanifest: shortcuts가 배열이 아닙니다.');
+    else {
+      for (const shortcut of shortcuts) {
+        const name = typeof shortcut?.name === 'string' ? shortcut.name : '';
+        if (name.trim() === '') failures.push('manifest.webmanifest: 이름 없는 shortcuts 항목이 있습니다.');
+        if (typeof shortcut?.url !== 'string' || !/^\/(?!\/)/.test(shortcut.url)) failures.push(`manifest.webmanifest: shortcuts "${name}"의 url이 앱 안 경로(/…)가 아닙니다.`);
+        for (const icon of Array.isArray(shortcut?.icons) ? shortcut.icons : []) {
+          if (typeof icon?.src !== 'string' || !icon.src.startsWith('/') || !existsSync(join(targetDir, iconFilePath(icon.src)))) {
+            failures.push(`manifest.webmanifest: shortcuts "${name}"의 아이콘 파일이 dist에 없습니다.`);
+          } else iconUrls.push(icon.src);
+        }
+      }
+      notes.push(`매니페스트 바로가기: ${shortcuts.length}개`);
+    }
   } catch (error) {
     failures.push(`manifest.webmanifest JSON을 해석하지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -244,7 +270,100 @@ const swIconUrls = [...swSource.matchAll(/'(\/icons\/[^']*)'/g)].map((match) => 
 for (const url of swIconUrls) if (!iconUrls.includes(url)) failures.push(`sw.js PRECACHE_URLS의 ${url}이 manifest·index.html의 아이콘 주소와 다릅니다.`);
 if (iconVersions.size > 1) failures.push(`아이콘 주소의 버전이 서로 다릅니다(${[...iconVersions].map((v) => `?v=${v}`).join(', ')}).`);
 notes.push(`PWA 파일: ${PWA_FILES.filter((name) => existsSync(join(targetDir, name))).length}/${PWA_FILES.length}개 확인`);
-notes.push(`PWA 아이콘 주소: ${iconUrls.length}개, 버전 ${[...iconVersions].map((v) => `?v=${v}`).join(', ') || '없음'}`);
+notes.push(`PWA 아이콘 주소: ${new Set(iconUrls).size}개, 버전 ${[...iconVersions].map((v) => `?v=${v}`).join(', ') || '없음'}`);
+
+// 9. 링크 미리보기(Open Graph) — index.html, public/og-image.png, vite.config.ts(VITE_SITE_URL로 절대 주소)
+const metaContent = (attribute, key) =>
+  new RegExp(`<meta ${attribute}="${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" content="([^"]*)"`).exec(indexHtml)?.[1];
+const ogRequired = {
+  'og:type': 'website',
+  'og:locale': 'ko_KR',
+  'og:image:width': '1200',
+  'og:image:height': '630',
+};
+for (const [key, value] of Object.entries(ogRequired)) {
+  if (metaContent('property', key) !== value) failures.push(`index.html: ${key}가 ${value}가 아닙니다.`);
+}
+for (const key of ['og:site_name', 'og:image:alt']) if (!metaContent('property', key)?.trim()) failures.push(`index.html: ${key}가 없습니다.`);
+if (metaContent('name', 'twitter:card') !== 'summary_large_image') failures.push('index.html: twitter:card가 summary_large_image가 아닙니다.');
+const pageTitle = /<title>([^<]*)<\/title>/.exec(indexHtml)?.[1];
+if (!metaContent('property', 'og:title') || metaContent('property', 'og:title') !== pageTitle) failures.push('index.html: og:title이 없거나 <title>과 다릅니다.');
+if (!metaContent('property', 'og:description') || metaContent('property', 'og:description') !== metaContent('name', 'description')) {
+  failures.push('index.html: og:description이 없거나 description과 다릅니다.');
+}
+const ogImage = metaContent('property', 'og:image');
+const ogUrl = metaContent('property', 'og:url');
+const siteForOg = parseSiteOrigin(loadEnv(mode, projectRoot, 'VITE_').VITE_SITE_URL);
+if (!ogImage) {
+  failures.push('index.html: og:image가 없습니다.');
+} else {
+  if (siteForOg.origin) {
+    // VITE_SITE_URL이 https origin → 그 origin의 절대 주소 + og:url
+    if (!ogImage.startsWith(`${siteForOg.origin}/`)) failures.push('index.html: og:image가 VITE_SITE_URL 기준 절대 주소가 아닙니다(같은 env로 다시 빌드하세요).');
+    if (ogUrl !== `${siteForOg.origin}/`) failures.push('index.html: og:url이 없거나 VITE_SITE_URL origin과 다릅니다.');
+  } else {
+    if (!/^\/(?!\/)/.test(ogImage)) failures.push('index.html: VITE_SITE_URL이 https origin이 아닌데 og:image가 상대 주소(/…)가 아닙니다.');
+    if (ogUrl !== undefined) failures.push('index.html: VITE_SITE_URL이 https origin이 아닌데 og:url이 있습니다.');
+  }
+  const { pathname, search } = new URL(ogImage, 'https://check-dist.invalid');
+  if (!/^\?v=\d+$/.test(search)) failures.push(`index.html: og:image 주소에 ?v=N(캐시 갱신용 버전)이 없습니다.`);
+  const ogFile = join(targetDir, ...pathname.slice(1).split('/'));
+  if (!existsSync(ogFile)) failures.push(`링크 미리보기 그림 ${pathname}이 dist에 없습니다(public/og-image.png).`);
+  else {
+    const png = readFileSync(ogFile);
+    const isPng = png.length > 24 && png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const size = isPng ? { width: png.readUInt32BE(16), height: png.readUInt32BE(20) } : null;
+    if (!size || size.width !== 1200 || size.height !== 630) failures.push(`링크 미리보기 그림 ${pathname}이 1200×630 PNG가 아닙니다.`);
+    else notes.push(`링크 미리보기: ${pathname} 1200×630 ${png.length}B, og:image ${siteForOg.origin ? '절대 주소(VITE_SITE_URL) + og:url' : '상대 주소(VITE_SITE_URL이 https origin 아님)'}`);
+  }
+  if (existsSync(headersFile)) {
+    try {
+      const rules = parseHeadersFile(readFileSync(headersFile, 'utf8'));
+      if (!/max-age=\d+/.test(headersForPath(rules, pathname)['Cache-Control'] ?? '')) failures.push(`${HEADERS_FILE_NAME}: ${pathname}에 Cache-Control 캐시 규칙이 없습니다.`);
+    } catch {
+      // 해석 실패는 3번에서 이미 실패로 적었다
+    }
+  }
+}
+
+// 10. 안드로이드 앱(TWA) 연결 파일 — 빌드 전용 env TWA_PACKAGE_NAME·TWA_SHA256_FINGERPRINTS(docs/APP_RELEASE.md). 값은 출력하지 않는다
+const assetLinksFile = join(targetDir, ...ASSET_LINKS_PATH.split('/'));
+let twa = null;
+try {
+  twa = parseTwaConfig(loadEnv(mode, projectRoot, 'TWA_'));
+} catch (error) {
+  failures.push(`TWA_* 환경 변수: ${error instanceof Error ? error.message : String(error)}`);
+}
+if (existsSync(assetLinksFile)) {
+  let statements;
+  try {
+    statements = JSON.parse(readFileSync(assetLinksFile, 'utf8'));
+  } catch {
+    failures.push(`${ASSET_LINKS_PATH}이 올바른 JSON이 아닙니다.`);
+  }
+  if (statements !== undefined) {
+    for (const problem of validateAssetLinks(statements)) failures.push(`${ASSET_LINKS_PATH}: ${problem}`);
+    if (!twa) failures.push(`${ASSET_LINKS_PATH}이 있는데 TWA_* 환경 변수가 없습니다(예전 빌드 결과가 남았는지 확인 — 같은 env로 다시 빌드하세요).`);
+    else if (JSON.stringify(statements) !== JSON.stringify(buildAssetLinks(twa))) {
+      failures.push(`${ASSET_LINKS_PATH}이 현재 TWA_* 환경 변수로 만든 내용과 다릅니다(같은 env로 다시 빌드하세요).`);
+    }
+  }
+  if (existsSync(headersFile)) {
+    try {
+      const rules = parseHeadersFile(readFileSync(headersFile, 'utf8'));
+      if (headersForPath(rules, ASSET_LINKS_URL_PATH)['Content-Type'] !== 'application/json') {
+        failures.push(`${HEADERS_FILE_NAME}: ${ASSET_LINKS_URL_PATH}에 Content-Type application/json이 없습니다.`);
+      }
+    } catch {
+      // 해석 실패는 3번에서 이미 실패로 적었다
+    }
+  }
+  notes.push(`안드로이드 앱 연결: ${ASSET_LINKS_PATH} 있음(지문 ${twa ? twa.fingerprints.length : '?'}개)`);
+} else if (twa) {
+  failures.push(`TWA_* 환경 변수가 있는데 ${ASSET_LINKS_PATH}이 없습니다(vite.config.ts가 만든다 — 같은 env로 다시 빌드하세요).`);
+} else {
+  notes.push('안드로이드 앱 연결: 없음(TWA_* 환경 변수 없음)');
+}
 
 if (failures.length > 0) {
   console.error(`[check:dist] 실패(${label}, mode=${mode}): ${failures.length}건`);

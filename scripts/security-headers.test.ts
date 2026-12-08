@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  ASSET_LINKS_URL_PATH,
   FONT_CDN_SOURCE,
   HeadersConfigError,
   KAKAO_MAP_CONNECT_SOURCES,
@@ -138,9 +139,9 @@ describe('CSP와 _headers 생성', () => {
     expect(cspDirectives(null).every(([, , reason]) => reason.length > 0)).toBe(true);
   });
 
-  it('_headers 파일: 경로 규칙 5개(/*, /assets/*, /sw.js, /manifest.webmanifest, /icons/*)와 보안 헤더, 되읽으면 같은 규칙', () => {
+  it('_headers 파일: 경로 규칙 6개(/*, /assets/*, /sw.js, /manifest.webmanifest, /icons/*, /og-image.png)와 보안 헤더, 되읽으면 같은 규칙', () => {
     const rules = buildHeaderRules({ supabaseOrigin: 'https://example-ref.supabase.co' });
-    expect(rules.map((rule) => rule.path)).toEqual(['/*', '/assets/*', '/sw.js', '/manifest.webmanifest', '/icons/*']);
+    expect(rules.map((rule) => rule.path)).toEqual(['/*', '/assets/*', '/sw.js', '/manifest.webmanifest', '/icons/*', '/og-image.png']);
     const text = renderHeadersFile(rules, ['생성 파일']);
     expect(text.startsWith('# 생성 파일\n/*\n  Content-Security-Policy: ')).toBe(true);
     expect(parseHeadersFile(text)).toEqual(rules);
@@ -192,6 +193,39 @@ describe('CSP와 _headers 생성', () => {
     // 매니페스트·아이콘 규칙이 다른 경로에 붙지 않는다
     expect(page['Content-Type']).toBeUndefined();
     expect(headersForPath(rules, '/sw.json')['Cache-Control']).toBeUndefined();
+  });
+
+  it('링크 미리보기 그림(/og-image.png): 아이콘과 같은 일주일 캐시, 보안 헤더는 다른 파일과 같다', () => {
+    const rules = buildHeaderRules({ supabaseOrigin: null });
+    const page = headersForPath(rules, '/meetings/abc');
+    const og = headersForPath(rules, '/og-image.png');
+    expect(og['Cache-Control']).toBe('public, max-age=604800');
+    expect(og['Content-Security-Policy']).toBe(page['Content-Security-Policy']);
+    // index.html의 og:image 주소는 ?v=N이 붙는다 — 경로 규칙은 경로만 본다
+    const indexHtml = readFileSync(join(import.meta.dirname, '..', 'index.html'), 'utf8');
+    const ogImage = /<meta property="og:image" content="([^"]*)"/.exec(indexHtml)?.[1] ?? '';
+    const { pathname, search } = new URL(ogImage, 'https://example.test');
+    expect(pathname).toBe('/og-image.png');
+    expect(search).toMatch(/^\?v=\d+$/);
+    expect(headersForPath(rules, '/og-image.png.map')['Cache-Control']).toBeUndefined();
+  });
+
+  it('안드로이드 앱 연결 파일(/.well-known/assetlinks.json): 파일이 있는 빌드에만 JSON 형식·1시간 캐시 규칙', () => {
+    const without = buildHeaderRules({ supabaseOrigin: null });
+    expect(without.map((rule) => rule.path)).not.toContain(ASSET_LINKS_URL_PATH);
+    // 파일이 없으면 그 주소는 SPA 폴백(index.html)이라 JSON 형식 헤더를 붙이지 않는다
+    expect(headersForPath(without, ASSET_LINKS_URL_PATH)['Content-Type']).toBeUndefined();
+
+    const rules = buildHeaderRules({ supabaseOrigin: null, assetLinks: true });
+    expect(rules.map((rule) => rule.path).at(-1)).toBe(ASSET_LINKS_URL_PATH);
+    const links = headersForPath(rules, ASSET_LINKS_URL_PATH);
+    expect(links['Content-Type']).toBe('application/json');
+    expect(links['Cache-Control']).toBe('public, max-age=3600');
+    expect(links['Content-Security-Policy']).toBe(headersForPath(rules, '/')['Content-Security-Policy']);
+    const text = renderHeadersFile(rules);
+    expect(text).toContain(`${ASSET_LINKS_URL_PATH}\n  Content-Type: application/json\n  Cache-Control: public, max-age=3600\n`);
+    expect(parseHeadersFile(text)).toEqual(rules);
+    expect(headersForPath(rules, '/.well-known/other.json')['Content-Type']).toBeUndefined();
   });
 
   it('헤더 값에 줄바꿈이 있거나 줄이 너무 길면 파일을 만들지 않는다', () => {

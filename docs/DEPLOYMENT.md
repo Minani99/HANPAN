@@ -1,13 +1,13 @@
 # 배포·설정 가이드 (Supabase + Cloudflare Pages)
 
-상태: 카카오 로그인 켬 (2026-12-04 — 개발 프로젝트·공유 사이트, 실제 설정 순서와 함정 §5, Pages `VITE_AUTH_KAKAO_ENABLED=true` §2·§7). 이전: 개발 프로젝트 적용 결과 반영 (2026-12-03 — 마이그레이션 11(2026-12-02)·12(2026-12-03) 적용 결과 §3.2.2·§3.2.3, 카카오맵 키 설정·고친 CSP 빌드 확인 §5.1, 관리자 화면으로 공간 12곳 입력 §8.1). 이전: 대전 권역 추가 (2026-12-03 — 마이그레이션 12 적용 → push 순서와 확인 SQL §3.2.3, 권역 추가는 DB 행 먼저·새 코드 사용은 프론트 배포 뒤). 이전: 공간 연락처·지도 추가 (2026-12-02 — 마이그레이션 11 적용 → push 순서와 확인 SQL §3.2.2, 카카오맵 JavaScript 키 설정 순서·실제 키 확인 체크리스트 §5.1, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §2·§7). 이전: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·운영 배포는 `BLOCKED:`(운영 프로젝트의 Kakao provider도 그때 따로 설정)
+상태: 베타·앱 출시 준비 (2026-12-07 — §2에 `VITE_FEEDBACK_URL`(의견 보내기 링크)·`TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS`(안드로이드 앱 연결 파일, 빌드 전용)과 `VITE_SITE_URL`의 링크 미리보기 용도 추가. 값은 아직 넣지 않았다 — 절차는 [BETA_TEST](./BETA_TEST.md)·[APP_RELEASE](./APP_RELEASE.md)). 이전: 카카오 로그인 켬 (2026-12-04 — 개발 프로젝트·공유 사이트, 실제 설정 순서와 함정 §5, Pages `VITE_AUTH_KAKAO_ENABLED=true` §2·§7). 이전: 개발 프로젝트 적용 결과 반영 (2026-12-03 — 마이그레이션 11(2026-12-02)·12(2026-12-03) 적용 결과 §3.2.2·§3.2.3, 카카오맵 키 설정·고친 CSP 빌드 확인 §5.1, 관리자 화면으로 공간 12곳 입력 §8.1). 이전: 대전 권역 추가 (2026-12-03 — 마이그레이션 12 적용 → push 순서와 확인 SQL §3.2.3, 권역 추가는 DB 행 먼저·새 코드 사용은 프론트 배포 뒤). 이전: 공간 연락처·지도 추가 (2026-12-02 — 마이그레이션 11 적용 → push 순서와 확인 SQL §3.2.2, 카카오맵 JavaScript 키 설정 순서·실제 키 확인 체크리스트 §5.1, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §2·§7). 이전: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·운영 배포는 `BLOCKED:`(운영 프로젝트의 Kakao provider도 그때 따로 설정)
 
 > **현재 상태(2026-11-26, 2026-12-04 갱신):** **개발용** Supabase 프로젝트와 Google OAuth 클라이언트(게시 상태 "테스트 중")를 만들고, 로컬 개발 서버(`.env.local`)에서 로그인 왕복과 핵심 흐름 일부를 확인했다(§6.1). 같은 날 **개발용 Supabase에 연결된 공유·체험용 사이트**를 Cloudflare Pages에 배포했다(§7·§8). **운영 출시가 아니다**(§8.1). 2026-12-02~03에는 개발 프로젝트에 마이그레이션 11·12를 적용하고(§3.2.2·§3.2.3), Kakao Developers 앱의 카카오맵 JavaScript 키를 Pages에 넣어 공유 사이트에서 지도와 주소 검색을 확인했다(§5.1). 2026-12-04에는 개발 프로젝트에 Kakao provider를 켜고 공유 사이트에서 카카오 로그인에 성공했다(§5 — Supabase Auth 로그로 확인). 두 번째 계정이 필요한 흐름·동시 신청 경쟁은 아직 확인하지 않았다. **운영** Supabase 프로젝트와 운영 도메인은 아직 없다(`BLOCKED:`).
 > 아래 외부 콘솔 단계는 모두 **사용자가 직접** 수행한다. 실제 운영 배포는 사용자 승인 후에만 한다.
 > 앱 쪽 준비는 끝났다: env 2개(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)를 넣으면 Supabase 어댑터가 동작하고(개발 프로젝트에서 확인), `npm run build`가 환경에 맞는 보안 헤더(`dist/_headers`)를 만든다. Cloudflare Pages가 이 헤더를 응답에 그대로 붙이는 것도 첫 배포에서 확인했다(§8).
 > 콘솔 메뉴 이름과 위치는 각 서비스가 바꿀 수 있다. 화면이 다르면 각 서비스 공식 문서를 기준으로 한다. 이 문서에서 `미확인:`으로 표시한 것은 실제 화면·배포에서 확인해야 한다.
 
-관련 문서: [ARCHITECTURE §11](./ARCHITECTURE.md#11-환경-변수) · [SECURITY](./SECURITY.md) · [DB_SCHEMA](./DB_SCHEMA.md) · [OPERATIONS](./OPERATIONS.md)(백업·장애 대응) · [NEXT_STEPS](./NEXT_STEPS.md)(출시 체크리스트)
+관련 문서: [ARCHITECTURE §11](./ARCHITECTURE.md#11-환경-변수) · [SECURITY](./SECURITY.md) · [DB_SCHEMA](./DB_SCHEMA.md) · [OPERATIONS](./OPERATIONS.md)(백업·장애 대응) · [NEXT_STEPS](./NEXT_STEPS.md)(출시 체크리스트) · [BETA_TEST](./BETA_TEST.md)(알파·베타 테스트) · [APP_RELEASE](./APP_RELEASE.md)(안드로이드·아이폰 앱)
 
 ## 0. 한눈에 보는 순서
 
@@ -40,8 +40,11 @@
 | `VITE_SUPABASE_URL` | 운영 필수 | 공개(번들·CSP 헤더에 들어감) | 운영 Supabase 프로젝트 → Project Settings → API의 Project URL (`https://<ref>.supabase.co`, 경로 없이) | **개발용** Supabase 프로젝트의 Project URL |
 | `VITE_SUPABASE_ANON_KEY` | 운영 필수 | 공개(번들에 들어감 — RLS가 보호 경계) | 운영 프로젝트의 publishable 키(`sb_publishable_…` — §3.1. 레거시 anon 키도 받지만 은퇴 예정) | 개발용 프로젝트의 publishable 키 |
 | `VITE_AUTH_KAKAO_ENABLED` | 선택(기본 꺼짐) | 공개 | Kakao provider 설정을 끝낸 운영 프로젝트면 `true` | 개발용 프로젝트 설정에 맞춤 |
-| `VITE_SITE_URL` | 선택 | 공개 | 운영 주소(모임 공유 링크용. OAuth와 무관) | 비움(현재 주소 사용) 또는 프리뷰 주소 |
+| `VITE_SITE_URL` | 선택 | 공개 | 운영 주소(모임 공유 링크용. OAuth와 무관). **https origin(경로 없이)이면 링크 미리보기 `og:image`를 절대 주소로 만들고 `og:url`을 넣는다**(2026-12-07). 비우거나 http면 그림 주소가 상대 주소로 남아 메신저 미리보기에 그림이 안 나올 수 있다(빌드는 계속, 로그 한 줄) | 비움(현재 주소 사용) 또는 프리뷰 주소 |
 | `VITE_KAKAO_MAP_JS_KEY` | 선택(비우면 지도 없음 — 주소·외부 지도 링크만) | 공개(번들에 들어감 — 등록한 사이트 도메인에서만 동작, CSP에 카카오 출처가 추가됨) | Kakao Developers 앱의 **JavaScript 키**(§5.1). REST API 키·Admin 키는 절대 넣지 않는다 | 같은 키(미리 보기 주소를 플랫폼 Web 사이트 도메인에 등록해야 지도가 뜬다) 또는 비움 |
+| `VITE_FEEDBACK_URL` | 선택(비우면 링크 없음) | 공개(번들에 들어감) | 의견 보내기 주소(베타 테스트 설문·폼 등, **https만**). 있으면 마이 화면 "앱 정보"와 푸터에 "의견 보내기(외부)" 링크(새 창) — [BETA_TEST §2](./BETA_TEST.md#2-시작-전-체크-운영자) | 같은 값 또는 비움 |
+| `TWA_PACKAGE_NAME` | 선택(안드로이드 앱을 낼 때만) | 비밀 아님(스토어에 공개되는 값). **빌드 전용** — `VITE_`가 아니라 번들에 들어가지 않는다 | 안드로이드 앱 패키지 이름. `TWA_SHA256_FINGERPRINTS`와 **함께** 넣으면 빌드가 `/.well-known/assetlinks.json`을 만든다 — [APP_RELEASE §2.4](./APP_RELEASE.md#24-사이트에-연결-파일-올리기-설정만으로) | 비움(앱은 운영 도메인만 연다) |
+| `TWA_SHA256_FINGERPRINTS` | 선택(위와 함께) | 비밀 아님(연결 파일로 공개됨). 그래도 **저장소·문서에는 적지 않는다** | Play Console의 앱 서명 키 인증서 SHA-256 지문(`AA:BB:…` 32바이트). 직접 설치 시험용 업로드 키 지문은 쉼표로 더한다 | 비움 |
 | `NODE_VERSION` | 선택 | 비밀 아님 | 보통 비움(`.nvmrc`의 `24.18.0`을 씀). `.nvmrc`를 못 읽는 빌드 이미지면 `24.18.0` | 같음 |
 
 - **프리뷰 배포에는 개발용 Supabase 프로젝트를 쓴다.** 프리뷰에서 운영 DB에 테스트 모임·신고가 쌓이거나 운영 사용자 데이터가 노출되지 않게 한다. 프리뷰 env를 비우면 앱은 빈 상태(`unconfigured`)로 뜨고 로그인할 수 없다.
@@ -51,7 +54,10 @@
 - 카카오 REST API 키·Admin 키·Client Secret도 `VITE_` 변수에 넣지 않는다. 이름에 `KAKAO`와 `REST`·`ADMIN`·`SECRET`이 함께 든 `VITE_` 변수(예: `VITE_KAKAO_REST_API_KEY`)가 있으면 빌드가 멈춘다. 다만 키 값의 모양은 JavaScript 키와 같아서, REST 키를 `VITE_KAKAO_MAP_JS_KEY`에 넣는 실수는 가드가 막지 못한다 — §5.1 2단계에서 **JavaScript 키**인지 꼭 확인한다.
 - `VITE_KAKAO_MAP_JS_KEY` 형식(영문·숫자·`_`·`-`, 128자 이하)이 틀리면 `npm run build`가 실패한다(보안 헤더 생성 단계). 값이 있으면 CSP에 카카오 출처가 더해진다([SECURITY §7.1](./SECURITY.md#71-카카오맵-sdk와-csp-2026-12-02)).
 - `VITE_SUPABASE_URL`이 https가 아니거나 경로·이상한 문자가 있으면 `npm run build`가 실패한다(보안 헤더 생성 단계 — [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp)).
-- `VITE_` 값은 빌드할 때 번들과 `_headers`에 들어간다. 값을 바꾸면 **재배포**해야 한다.
+- `VITE_FEEDBACK_URL`에 값이 있는데 https 주소가 아니면(`javascript:`·`http:`·공백·사용자 정보 등) `npm run build`가 실패한다(vite build 단계, 값은 출력하지 않음). 개발 서버는 경고만 하고 링크를 숨긴다.
+- `TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS`는 둘 다 비우거나 둘 다 넣는다. 하나만 있거나 형식이 틀리면 `npm run build`가 실패한다(vite build 단계). 둘 다 있으면 `dist/.well-known/assetlinks.json`과 그 경로의 `_headers` 규칙(`Content-Type: application/json`, 1시간 캐시)이 생긴다. Production에만 넣는다([APP_RELEASE §2.4](./APP_RELEASE.md#24-사이트에-연결-파일-올리기-설정만으로)). `미확인:` Pages가 `.well-known` 폴더를 그대로 응답하는지(배포 후 `curl`로 확인).
+- 앱 정보의 빌드 표시(커밋 앞 7자리)는 Pages가 빌드 때 주는 `CF_PAGES_COMMIT_SHA`를 쓴다(따로 넣을 환경 변수 없음 — 없으면 `git` 또는 `local`). `미확인:` 실제 Pages 빌드에서 이 값이 들어오는지(배포 후 마이 → 앱 정보로 확인).
+- `VITE_` 값은 빌드할 때 번들과 `_headers`에 들어간다(`TWA_*`는 빌드 결과 파일에). 값을 바꾸면 **재배포**해야 한다.
 - Pages 환경 변수에 `NODE_ENV=production`을 넣지 않는다. npm이 devDependencies(TypeScript·Vite 등 빌드 도구)를 설치하지 않아 빌드가 실패한다.
 - 로컬: `.env.example`을 `.env.local`로 복사해 두 값만 넣는다(Git 제외 파일). `.env.example`에는 `VITE_SITE_URL=http://localhost:5173`도 들어 있어 복사하면 그 값도 쓰인다.
 - `.env.local`이 있으면 `npm run dev`는 **실제 Supabase(그 프로젝트)**로 동작한다. 예시 데이터·개발용 테스트 계정이 필요하면 `npm run dev:e2e`(항상 mock)를 쓴다.

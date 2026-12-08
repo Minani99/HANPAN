@@ -1,6 +1,6 @@
 # 아키텍처
 
-상태: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript SDK 지연 로드 §4.2, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §11, 키가 있는 빌드만 CSP에 카카오 출처 §12, 결정 D11·D12). 이전: 모임 후기·평점 반영 (2026-11-30 — 게임 페이지 라우트, 후기·게임 어댑터 메서드 15개, mock 후기 규칙 모듈, 후기 대화상자. 실제 Pages 동작(SPA 폴백·헤더)은 2026-11-26 배포에서 확인). 이전: Phase 5 반영 (2026-11-25 — 보안 헤더 빌드 생성·SPA 폴백 방식·Zod jitless. Phase 3: Supabase 어댑터 구현)
+상태: 베타·앱 출시 준비 반영 (2026-12-07 — 환경 변수 `VITE_FEEDBACK_URL`·빌드 전용 `TWA_*`와 `VITE_SITE_URL`의 링크 미리보기 용도 §11, 빌드가 만드는 링크 미리보기 주소·안드로이드 앱 연결 파일·앱 버전 값 §12). 이전: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript SDK 지연 로드 §4.2, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §11, 키가 있는 빌드만 CSP에 카카오 출처 §12, 결정 D11·D12). 이전: 모임 후기·평점 반영 (2026-11-30 — 게임 페이지 라우트, 후기·게임 어댑터 메서드 15개, mock 후기 규칙 모듈, 후기 대화상자. 실제 Pages 동작(SPA 폴백·헤더)은 2026-11-26 배포에서 확인). 이전: Phase 5 반영 (2026-11-25 — 보안 헤더 빌드 생성·SPA 폴백 방식·Zod jitless. Phase 3: Supabase 어댑터 구현)
 
 관련 문서: [PRD](./PRD.md) · [DB_SCHEMA](./DB_SCHEMA.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md) · [DEPLOYMENT](./DEPLOYMENT.md)
 
@@ -206,8 +206,10 @@ npm 패키지를 넣지 않고 런타임에 `<script>`로 불러온다(`src/lib/
 | `VITE_SUPABASE_URL` | 운영 필수 | 번들에 포함(공개) | `https://<project-ref>.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | 운영 필수 | 번들에 포함(공개) | anon(또는 publishable) 키. RLS가 보호 경계 |
 | `VITE_AUTH_KAKAO_ENABLED` | 선택 | 공개 | `true`일 때만 Kakao 버튼 노출 |
-| `VITE_SITE_URL` | 선택 | 공개 | 서비스 기준 URL. 공유 링크에만 쓴다. OAuth `redirectTo`는 `window.location.origin` 기준(프리뷰 배포가 운영 주소로 돌아가지 않도록) |
+| `VITE_SITE_URL` | 선택 | 공개 | 서비스 기준 URL. 공유 링크에 쓰고, 운영 빌드에서 https origin(경로 없이)이면 링크 미리보기 `og:image`·`og:url`의 절대 주소에도 쓴다(§12). OAuth `redirectTo`는 `window.location.origin` 기준(프리뷰 배포가 운영 주소로 돌아가지 않도록) |
 | `VITE_KAKAO_MAP_JS_KEY` | 선택 | 번들에 포함(공개 — 등록한 사이트 도메인에서만 동작) | 카카오맵 **JavaScript 키**. 있으면 공간 상세 지도·관리자 "주소로 좌표 찾기"를 켜고 CSP에 카카오 출처를 더한다(§4.2, [SECURITY §7.1](./SECURITY.md#71-카카오맵-sdk와-csp-2026-12-02)). REST API 키·Admin 키 금지 |
+| `VITE_FEEDBACK_URL` | 선택 | 번들에 포함(공개) | 의견 보내기 주소(베타 테스트 설문·폼, https만 — `src/lib/feedbackUrl.ts`). 있으면 마이 화면 "앱 정보"와 푸터에 외부 링크. 값이 있는데 https가 아니면 빌드 실패([SECURITY §6](./SECURITY.md#6-xss와-외부-링크)) |
+| `TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS` | 선택(함께) | **빌드 전용**(번들에 들어가지 않음) | 안드로이드 앱(TWA) 패키지 이름·서명 인증서 지문. 둘 다 있으면 빌드가 `/.well-known/assetlinks.json`을 만든다. 하나만 있거나 형식이 틀리면 빌드 실패([APP_RELEASE](./APP_RELEASE.md)) |
 
 - 형식은 루트의 `.env.example`을 따른다. 로컬 값은 `.env.local`(Git 제외)에 둔다.
 - `VITE_` 변수는 빌드 시점에 번들에 박힌다. 값을 바꾸면 다시 빌드해야 한다.
@@ -217,7 +219,11 @@ npm 패키지를 넣지 않고 런타임에 `<script>`로 불러온다(`src/lib/
 ## 12. 빌드와 산출물 점검
 
 - `npm run build`(`tsc -b && vite build && node scripts/write-headers.mjs`) → `dist/` + `dist/_headers`(CSP connect-src = `VITE_SUPABASE_URL`의 origin, 없으면 `'self'`만. https origin이 아니면 빌드 실패 — [SECURITY §7](./SECURITY.md#7-보안-헤더와-csp)). `VITE_KAKAO_MAP_JS_KEY`가 있으면 script·img·connect에 카카오 출처를 더하고, 형식이 틀리면 빌드 실패([SECURITY §7.1](./SECURITY.md#71-카카오맵-sdk와-csp-2026-12-02)).
-- `npm run check:dist`: 산출물 점검(`404.html`·`_redirects` 없음, `_headers`가 현재 env와 일치, 인라인 코드·비밀 키 값 없음). verify에 포함.
+- `npm run check:dist`: 산출물 점검(`404.html`·`_redirects` 없음, `_headers`가 현재 env와 일치, 인라인 코드·비밀 키 값 없음, PWA 파일, 링크 미리보기 태그·그림, 안드로이드 앱 연결 파일). verify에 포함.
+- 빌드가 넣는 값(2026-12-07, `vite.config.ts`):
+  - 링크 미리보기: `index.html`의 Open Graph 태그는 상대 주소(`/og-image.png?v=N`)로 두고, `VITE_SITE_URL`이 https origin이면 `transformIndexHtml`이 `og:image`를 절대 주소로 바꾸고 `og:url`을 넣는다(`scripts/lib/open-graph.mjs`). 아니면 그대로 두고 로그 한 줄.
+  - 안드로이드 앱 연결: `TWA_*`가 모두 있으면 `generateBundle`이 `.well-known/assetlinks.json`을 만들고(`scripts/lib/twa.mjs`), `scripts/write-headers.mjs`가 그 파일이 있을 때만 JSON 형식 헤더 규칙을 더한다.
+  - 앱 버전: `define`의 `__APP_VERSION__`(`package.json` version)·`__APP_COMMIT__`(커밋 앞 7자리 — `CF_PAGES_COMMIT_SHA` → `GITHUB_SHA` → `git` → `local`, 단위 테스트는 `local`). `src/lib/appInfo.ts`가 "HANPAN 베타 0.9.0 · 빌드 abc1234"로 보여 준다(마이 화면 앱 정보, 전역 오류 화면).
 - `src/main.tsx`의 첫 import `src/lib/zodConfig.ts`가 Zod JIT(`new Function` 시험)를 끈다 — CSP `script-src 'self'`(unsafe-eval 없음)에서 위반이 기록되지 않게.
 - `npm run check:seed`: `dist/`에서 seed 마커·mock 모듈 흔적을 찾으면 실패. 배포 전 필수.
 - `npm run verify`: 타입 검사(앱·테스트·설정·DB 테스트·scripts) → 린트(`src`, `e2e`, `supabase/tests`, `scripts`) → 단위 테스트(`src`, `scripts/*.test.ts`) → DB 테스트(PGlite) → 빌드 → seed 점검 → 산출물 점검. 별도: `npm run test:csp`(빌드 결과 CSP 스모크), `npm run check:builds`(빌드 변형).

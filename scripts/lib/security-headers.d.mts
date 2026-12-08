@@ -28,7 +28,8 @@ export declare function parseSupabaseOrigin(raw: string | undefined | null): str
 export declare function parseKakaoMapKey(raw: string | undefined | null): boolean;
 export declare function cspDirectives(supabaseOrigin: string | null, options?: CspOptions): Array<[string, string[], string]>;
 export declare function buildCsp(supabaseOrigin: string | null, options?: CspOptions): string;
-export declare function buildHeaderRules(options: { supabaseOrigin: string | null; kakaoMap?: boolean }): HeaderRule[];
+export declare const ASSET_LINKS_URL_PATH: '/.well-known/assetlinks.json';
+export declare function buildHeaderRules(options: { supabaseOrigin: string | null; kakaoMap?: boolean; assetLinks?: boolean }): HeaderRule[];
 export declare function renderHeadersFile(rules: HeaderRule[], comments?: string[]): string;
 export declare function parseHeadersFile(text: string): HeaderRule[];
 export declare function pathMatches(pattern: string, pathname: string): boolean;

@@ -1,6 +1,6 @@
 # 보안 설계
 
-상태: 카카오맵 실서버 확인 반영 (2026-12-03 — 고친 CSP 빌드를 공유 사이트에 배포한 뒤 지도·마커·주소 검색 동작, CSP 위반·콘솔 오류 없음, §7.1·§13). 이전: 카카오맵 CSP 호스트 수정 (2026-12-02 — 실제 키로 받은 로더 설정대로 `kakaocdn.net` 호스트, §7.1). 이전: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript 키(공개·도메인 제한)와 서버 전용 키 이름 가드 §4, 지도 링크 허용 접두사·전화 링크 §6, 키가 있는 빌드에만 카카오 출처를 더하는 CSP와 SDK 점검 근거 §7.1, 마이그레이션 11). 이전: 모임 후기·평점 반영 (2026-11-30 — 후기 악용·개인정보·익명 집계·긍정 태그·작성자 id 결정 §3.2, 마이그레이션 10). 실제 Cloudflare Pages 응답 헤더 7종과 Redirect URL 허용 목록 밖 origin 동작을 2026-11-26 배포에서 확인한 결과를 §2·§7·§8·§13에 반영. 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 키 형식(publishable/secret) 확인, 실환경 확인 범위 §13). 이전: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase는 개발 프로젝트에서 일부만 재확인했고(§13), Cloudflare Pages는 개발 프로젝트에 연결된 공유용 배포에서 응답 헤더를 확인했다(§7).
+상태: 베타·앱 출시 준비 (2026-12-07 — 의견 보내기 외부 링크와 `VITE_FEEDBACK_URL` 검사 §6, 안드로이드 앱 서명 키·지문 §4, `_headers`의 `/og-image.png`·`/.well-known/assetlinks.json` 규칙과 빌드 점검 §7, 공개 변수 목록 §14). 이전: 카카오맵 실서버 확인 반영 (2026-12-03 — 고친 CSP 빌드를 공유 사이트에 배포한 뒤 지도·마커·주소 검색 동작, CSP 위반·콘솔 오류 없음, §7.1·§13). 이전: 카카오맵 CSP 호스트 수정 (2026-12-02 — 실제 키로 받은 로더 설정대로 `kakaocdn.net` 호스트, §7.1). 이전: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript 키(공개·도메인 제한)와 서버 전용 키 이름 가드 §4, 지도 링크 허용 접두사·전화 링크 §6, 키가 있는 빌드에만 카카오 출처를 더하는 CSP와 SDK 점검 근거 §7.1, 마이그레이션 11). 이전: 모임 후기·평점 반영 (2026-11-30 — 후기 악용·개인정보·익명 집계·긍정 태그·작성자 id 결정 §3.2, 마이그레이션 10). 실제 Cloudflare Pages 응답 헤더 7종과 Redirect URL 허용 목록 밖 origin 동작을 2026-11-26 배포에서 확인한 결과를 §2·§7·§8·§13에 반영. 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 키 형식(publishable/secret) 확인, 실환경 확인 범위 §13). 이전: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase는 개발 프로젝트에서 일부만 재확인했고(§13), Cloudflare Pages는 개발 프로젝트에 연결된 공유용 배포에서 응답 헤더를 확인했다(§7).
 
 이 문서는 설계 의도와 점검 계획이다. 보안이 "검증 완료"되었다는 뜻이 아니다. 실제 점검 결과는 [TEST_PLAN](./TEST_PLAN.md)과 [CHANGELOG](./CHANGELOG.md)에 기록한다.
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [ARCHITECTURE](./ARCHITECTURE.md) · [DEPLOYMENT](./DEPLOYMENT.md) · [OPERATIONS](./OPERATIONS.md)
@@ -119,6 +119,8 @@ PGlite DB 테스트(`supabase/tests/`) 기준. O = 허용, X = 거부(괄호는 
 | service role / secret 키 | Supabase 대시보드에만. 필요 시 운영자 로컬에서 일회성 사용 | `VITE_` 변수, 저장소, 이슈·채팅, 브라우저 |
 | DB 비밀번호·연결 문자열 | 운영자 비밀번호 관리자 | 저장소, 스크립트 기본값 |
 | Google/Kakao client secret | Supabase Auth provider 설정 화면에만 | 저장소, 프론트엔드 |
+| 안드로이드 앱 서명 키(업로드 keystore)·비밀번호 | 운영자 비밀번호 관리자 + 오프라인 백업([APP_RELEASE §2.3](./APP_RELEASE.md#23-서명-키와-지문)). 배포 서명 키는 Play App Signing(Google 보관) | 저장소, 이슈·채팅, 공유 폴더, 환경 변수 |
+| 앱 서명 인증서 SHA-256 지문·패키지 이름(`TWA_SHA256_FINGERPRINTS`·`TWA_PACKAGE_NAME`) | Cloudflare 환경 변수(Production)에만. **빌드 전용**(`VITE_`가 아니라 번들에 들어가지 않음) — 빌드가 `/.well-known/assetlinks.json`을 만든다 | 저장소·문서(공개되는 값이지만 저장소에는 적지 않는다) |
 
 - `.gitignore`가 `.env`, `.env.*`(`.env.example` 제외), `*.local`을 제외한다. 커밋 전 `service_role`, `sb_secret_`, `eyJ`(JWT 접두) 문자열을 검색한다(키 가드 코드 `src/data/supabase/keyGuard.ts`와 테스트에는 이 문자열이 일부러 들어 있다 — 실제 키 값인지 확인).
 - 키 가드(`src/data/supabase/keyGuard.ts`): 브라우저에 노출되는 `VITE_` 변수 이름에 `SERVICE_ROLE`이 있거나, `VITE_SUPABASE_ANON_KEY`가 JWT `role=service_role` 또는 `sb_secret_` 키로 보이면
@@ -162,6 +164,11 @@ PGlite DB 테스트(`supabase/tests/`) 기준. O = 허용, X = 거부(괄호는 
   3. 렌더(`src/components/ui/ExternalLink.tsx` → `src/lib/externalUrl.ts`): `new URL()`로 다시 확인해 https·호스트 있음·사용자 정보(user:pass@) 없음일 때만 `<a>`를 만든다. 아니면 아무것도 렌더하지 않는다(`javascript:`·`data:`·`http:`·`//` 모두 차단).
   4. `target="_blank" rel="noopener noreferrer"`, 문구에 "(외부)" + 외부 아이콘 + 스크린리더 "(새 창에서 열림)".
   5. 예약 링크는 공간에 `bookingUrl`이 있을 때만 보여준다(확인된 공식 링크만 등록 — OPERATIONS §4). 지도 버튼은 화면에서도 `venueMapLinks`가 허용 접두사를 다시 확인한 뒤 `ExternalLink`로 만든다.
+- **의견 보내기 링크**(2026-12-07, 베타 테스트용): 운영자가 정한 `VITE_FEEDBACK_URL`(설문·폼 주소)이 있을 때만 마이 화면 "앱 정보"와 푸터에 "의견 보내기(외부)"를 보여 준다.
+  1. 빌드 검사(`vite.config.ts` → `src/lib/feedbackUrl.ts`): 앞뒤 공백만 정리하고, 가운데 공백·제어 문자가 있거나 https·호스트·사용자 정보 없음·500자 이하(위 3번과 같은 `safeExternalUrl`)를 통과하지 못하면 **빌드 실패**(`javascript:`·`data:`·`http:`·`//` 포함, 값은 출력하지 않음). 개발 서버는 경고만 하고 앱은 링크를 숨긴다.
+  2. 렌더: 같은 `ExternalLink`(https 재확인, 새 창, `rel="noopener noreferrer"`, "(외부)" + 아이콘 + "(새 창에서 열림)"). 푸터에서는 푸터 링크 모양(`tone="quiet"`)만 다르다.
+  3. CSP 영향 없음: 링크를 눌러 새 창으로 이동하는 것은 `connect-src`·`form-action` 대상이 아니다. 폼 페이지를 iframe으로 넣지 않는다(`default-src 'none'` 그대로).
+  4. `noreferrer`라 폼 쪽에 어느 화면에서 왔는지 전해지지 않는다 — 테스터가 앱 정보의 버전·빌드를 직접 적게 한다([BETA_TEST §3](./BETA_TEST.md#3-테스터-안내문-복사해서-고쳐-쓰기)).
 - 정책 문서(`/policies/:slug`)는 `src/lib/markdown.ts`의 작은 부분집합 파서로 React 요소만 만든다. HTML은 해석하지 않고 글자로 남기며, 링크는 `/`로 시작하는 내부 경로만 만든다.
 
 ## 7. 보안 헤더와 CSP
@@ -173,7 +180,9 @@ Phase 5에서 확정(2026-11-25). `_headers`는 저장소에 두지 않고 **빌
 - `VITE_SUPABASE_URL` 처리: 앞뒤 공백만 정리하고, **가운데에 줄바꿈·공백·세미콜론·쉼표·따옴표·역슬래시·제어 문자가 있으면 거부**(URL 파서가 탭·줄바꿈을 조용히 지우기 전에 막는다). `https://호스트[:포트]`(끝의 `/` 하나 허용)만 받고, 경로·쿼리·해시·사용자 정보가 있거나 http면 **빌드 실패**(exit 1, 입력값은 출력하지 않음). 헤더에는 다시 조립한 origin만 들어간다. 값이 없으면 connect-src는 `'self'`만이고 콘솔에 알린다(앱은 `unconfigured`).
 - 헤더 값에 줄바꿈이 있거나 한 줄이 2,000자(Pages 한도)를 넘으면 파일을 만들지 않는다.
 - 빌드 결과에 최상위 `404.html`이 있으면 같은 스크립트가 빌드를 실패시킨다(Pages SPA 폴백 조건 — [DEPLOYMENT §7](./DEPLOYMENT.md#7-cloudflare-pages-설정)).
-- 점검: `npm run check:dist`(verify에 포함)가 `_headers`가 현재 env로 만든 값과 같은지, 보안 헤더가 다 있는지, `index.html`·`offline.html`에 인라인 script·style·이벤트 속성이 없는지, 비밀 키 값이 없는지, PWA 파일·매니페스트 값·`manifest-src`·`worker-src`·`/sw.js` no-cache를 확인한다(2026-12-04).
+- 점검: `npm run check:dist`(verify에 포함)가 `_headers`가 현재 env로 만든 값과 같은지, 보안 헤더가 다 있는지, `index.html`·`offline.html`에 인라인 script·style·이벤트 속성이 없는지, 비밀 키 값이 없는지, PWA 파일·매니페스트 값·`manifest-src`·`worker-src`·`/sw.js` no-cache를 확인한다(2026-12-04). 2026-12-07부터 링크 미리보기 태그·그림(1200×630)·`/og-image.png` 캐시 규칙, `VITE_SITE_URL`에 따른 절대/상대 주소, 안드로이드 앱 연결 파일(있으면 JSON 구조·`TWA_*` env와 일치·`application/json` 헤더, env가 없는데 파일이 있으면 실패)도 확인한다.
+- 링크 미리보기(`vite.config.ts`, `scripts/lib/open-graph.mjs`): `VITE_SITE_URL`이 https origin일 때만 `og:image`를 절대 주소로 바꾸고 `og:url`을 넣는다. 값은 URL 파서로 다시 조립한 origin만 쓰고, 공백·따옴표·꺾쇠 등이 있으면 쓰지 않으며, 넣을 때 HTML 속성 이스케이프를 한다. 쓸 수 없는 값이면 상대 주소를 그대로 두고 로그 한 줄만 남긴다(빌드 계속 — 입력값은 출력하지 않음).
+- 안드로이드 앱 연결 파일(`scripts/lib/twa.mjs`): `TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS`가 모두 있을 때만 `/.well-known/assetlinks.json`을 만든다. 패키지 이름·지문 형식을 검사하고 하나만 있거나 틀리면 빌드 실패(값은 출력하지 않음). 파일이 있을 때만 `_headers`에 그 경로의 JSON 형식 규칙을 더한다(없으면 그 주소는 SPA 폴백 HTML이라 JSON 헤더를 붙이지 않는다).
 
 생성 결과(Supabase 설정이 있을 때 — 없으면 connect-src가 `'self'`만):
 
@@ -195,6 +204,16 @@ Phase 5에서 확정(2026-11-25). `_headers`는 저장소에 두지 않고 **빌
   Cache-Control: public, max-age=3600
 /icons/*
   Cache-Control: public, max-age=604800
+/og-image.png
+  Cache-Control: public, max-age=604800
+```
+
+`TWA_*` env로 `dist/.well-known/assetlinks.json`이 만들어진 빌드에는 다음 규칙이 더 붙는다:
+
+```
+/.well-known/assetlinks.json
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600
 ```
 
 | 항목 | 값 | 이유 |
@@ -218,6 +237,8 @@ Phase 5에서 확정(2026-11-25). `_headers`는 저장소에 두지 않고 **빌
 | `/sw.js` `Cache-Control` | `no-cache` | 서비스 워커 스크립트를 매번 서버에 확인해 배포하면 바로 새 워커를 받는다 |
 | `/manifest.webmanifest` | `Content-Type: application/manifest+json`, 1시간 캐시 | 매니페스트 형식을 알리고 이름·아이콘 변경이 곧 반영되게 짧게 캐시 |
 | `/icons/*` `Cache-Control` | 7일 | 홈 화면 아이콘(해시 없는 이름). `/offline.html`(오프라인 화면)은 별도 규칙 없이 `/*`의 보안 헤더를 그대로 받는다 |
+| `/og-image.png` `Cache-Control` | 7일 | 링크 미리보기 그림(해시 없는 이름 — 바꾸면 `index.html`의 `?v=N`을 올린다, 2026-12-07) |
+| `/.well-known/assetlinks.json` | `Content-Type: application/json`, 1시간 캐시 | 안드로이드 앱(TWA) 연결 파일이 있는 빌드에만. 지문을 바꾸면 곧 반영되게 짧게 캐시(2026-12-07) |
 
 인라인 코드 점검과 결정(2026-11-25):
 - `index.html`·빌드 결과: 인라인 `<script>`·`<style>`·style 속성·`on*` 속성 없음(모듈 스크립트·CSS는 모두 파일). → `'unsafe-inline'`·해시 불필요.
@@ -355,7 +376,7 @@ CSP 스모크 테스트 — `npm run test:csp`(`playwright.csp.config.ts`, `e2e/
 | `localStorage` | `data/mock/`에만(개발·e2e 전용, 운영 번들에 없음 — `check:seed`). supabase 모드에서 앱이 직접 저장하는 데이터 없음 |
 | `sessionStorage` | `lib/returnTo.ts`에만(로그인 후 복귀 경로) |
 | `target="_blank"` | 외부 링크는 `ExternalLink`(https·`noopener noreferrer`)만. 그 밖에는 최초 설정 화면의 약관·방침 **내부** 링크 2개(새 탭 — 입력 중인 설정 보존. 스크린리더용 "(새 창에서 열림)"을 Phase 5에 추가) |
-| `VITE_` 공개 변수 | 코드 = `src/vite-env.d.ts` = `.env.example` = README·ARCHITECTURE §11·DEPLOYMENT 표: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AUTH_KAKAO_ENABLED`, `VITE_SITE_URL`, `VITE_KAKAO_MAP_JS_KEY`(2026-12-02). 문서의 `VITE_SUPABASE_SERVICE_ROLE_KEY`·`VITE_KAKAO_REST_API_KEY`·`VITE_KAKAO_ADMIN_KEY`는 "넣으면 빌드가 멈추는 예"로만 등장 |
+| `VITE_` 공개 변수 | 코드 = `src/vite-env.d.ts` = `.env.example` = README·ARCHITECTURE §11·DEPLOYMENT 표: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AUTH_KAKAO_ENABLED`, `VITE_SITE_URL`, `VITE_KAKAO_MAP_JS_KEY`(2026-12-02), `VITE_FEEDBACK_URL`(2026-12-07). 문서의 `VITE_SUPABASE_SERVICE_ROLE_KEY`·`VITE_KAKAO_REST_API_KEY`·`VITE_KAKAO_ADMIN_KEY`는 "넣으면 빌드가 멈추는 예"로만 등장. 빌드 전용 `TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS`는 `VITE_`가 아니라 번들에 들어가지 않는다(`npm run check:builds`가 번들에 없음을 확인) |
 
 **dist(운영 빌드, `grep -F`)** — 우리 코드가 아니라 라이브러리 코드에서만 나온다
 

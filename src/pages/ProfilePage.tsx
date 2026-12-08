@@ -11,6 +11,7 @@ import { Button, ButtonLink } from '../components/ui/Button';
 import { Checkbox } from '../components/ui/Checkbox';
 import { Chip } from '../components/ui/Chip';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { ExternalLink } from '../components/ui/ExternalLink';
 import { FieldMessages } from '../components/ui/field';
 import { Notice } from '../components/ui/Notice';
 import { Select } from '../components/ui/Select';
@@ -24,6 +25,7 @@ import { useAsyncData } from '../data/useAsyncData';
 import { CATEGORIES } from '../domain/categories';
 import { getErrorMessage } from '../domain/errorMessages';
 import { PROFILE_LIMITS, charLength } from '../domain/limits';
+import { APP_VERSION_LABEL } from '../lib/appInfo';
 import {
   PROFILE_FIELD_ORDER,
   mapProfileServerError,
@@ -33,6 +35,7 @@ import {
   type ProfileFormValues,
 } from '../domain/profileSchema';
 import { REGIONS } from '../domain/regions';
+import { readPublicEnv } from '../lib/env';
 import { focusFormField } from '../lib/focusField';
 import { consumeReturnTo } from '../lib/returnTo';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -42,7 +45,7 @@ export const DELETION_REQUESTED_PATH = '/account/deletion-requested';
 /**
  * 프로필 (`/profile`, 로그인 필요 — 최초 설정 전에도 열린다).
  * - 최초 설정(약관 동의 전): 닉네임 · 선호 권역 · 관심 장르 · 필수 동의 2개 → 저장 후 returnTo
- * - 일반: 내 정보 수정, 로그아웃, 탈퇴 요청
+ * - 일반: 내 정보 수정, 로그아웃, 탈퇴 요청, 앱 정보(버전·빌드, 의견 보내기 링크)
  * 실명·본인확인 배지는 없고, 이메일 등 비공개 정보는 보여주지 않는다.
  */
 export function ProfilePage() {
@@ -73,6 +76,7 @@ export function ProfilePage() {
         {/* 홈 화면에 앱 추가: 설치 창을 띄울 수 있거나 iOS 사파리일 때만 보인다(이미 앱이면 숨김) */}
         {onboarding ? null : <InstallAppSection />}
         {onboarding ? null : <AccountSection />}
+        {onboarding ? null : <AppInfoSection />}
       </div>
     </PageContainer>
   );
@@ -304,6 +308,31 @@ function AdminToolsSection() {
       <ButtonLink to="/admin" variant="secondary" className="mt-4">
         관리자 도구 열기
       </ButtonLink>
+    </section>
+  );
+}
+
+/**
+ * 앱 정보: 버전·빌드(테스터가 문제를 알릴 때 적는다 — docs/BETA_TEST.md)와 의견 보내기 링크(VITE_FEEDBACK_URL이 있을 때만).
+ */
+function AppInfoSection() {
+  const feedbackUrl = readPublicEnv().feedbackUrl;
+  return (
+    <section aria-labelledby="app-info" className="mt-10 border-t border-border pt-7" data-testid="app-info">
+      <h2 id="app-info" className="text-lg font-heavy text-ink">
+        앱 정보
+      </h2>
+      <p className="mt-1.5 text-sm text-muted" data-testid="app-version">
+        {APP_VERSION_LABEL}
+      </p>
+      {feedbackUrl ? (
+        <>
+          <p className="mt-3 text-sm leading-relaxed text-text text-wrap-ko">불편한 점이나 바라는 기능이 있으면 알려 주세요.</p>
+          <ExternalLink href={feedbackUrl} className="mt-1 text-sm" data-testid="profile-feedback-link">
+            의견 보내기(외부)
+          </ExternalLink>
+        </>
+      ) : null}
     </section>
   );
 }

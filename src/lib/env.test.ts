@@ -36,6 +36,17 @@ describe('lib/env', () => {
     }
   });
 
+  it('의견 보내기 주소: https만(앞뒤 공백 제거), 없거나 형식이 틀리면 null', () => {
+    expect(parsePublicEnv({}).feedbackUrl).toBeNull();
+    expect(parsePublicEnv({ VITE_FEEDBACK_URL: '' }).feedbackUrl).toBeNull();
+    expect(parsePublicEnv({ VITE_FEEDBACK_URL: ' https://forms.example/hanpan-beta ' }).feedbackUrl).toBe(
+      'https://forms.example/hanpan-beta',
+    );
+    for (const bad of ['javascript:alert(1)', 'http://forms.example/a', 'data:text/html,x', 'https://forms.example/a b']) {
+      expect(parsePublicEnv({ VITE_FEEDBACK_URL: bad }).feedbackUrl, bad).toBeNull();
+    }
+  });
+
   it('사이트 URL', () => {
     expect(parsePublicEnv({ VITE_SITE_URL: 'http://localhost:5173' }).siteUrl).toBe('http://localhost:5173');
     expect(parsePublicEnv({ VITE_SITE_URL: '' }).siteUrl).toBeNull();

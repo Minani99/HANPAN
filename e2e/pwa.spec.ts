@@ -57,6 +57,10 @@ test.describe('홈 화면 앱(PWA)', () => {
       `/icons/icon-512.png${ICON_VERSION} 512x512 any`,
       `/icons/icon-maskable-512.png${ICON_VERSION} 512x512 maskable`,
     ]);
+    // 바로가기(앱 아이콘을 길게 눌렀을 때): 모임 만들기·내 모임 — 아이콘은 위 192 아이콘을 같은 주소로 다시 쓴다(미리 받는 파일 그대로)
+    const shortcuts = manifest.shortcuts as Array<{ name: string; url: string; icons: Array<{ src: string }> }>;
+    expect(shortcuts.map(({ name, url }) => `${name} ${url}`)).toEqual(['모임 만들기 /meetings/new', '내 모임 /my/meetings']);
+    for (const shortcut of shortcuts) expect(shortcut.icons.map(({ src }) => src)).toEqual([`/icons/icon-192.png${ICON_VERSION}`]);
 
     for (const [src, size] of [
       [`/icons/icon-192.png${ICON_VERSION}`, 192],
@@ -71,6 +75,30 @@ test.describe('홈 화면 앱(PWA)', () => {
       expect(pngSize(await icon.body()), src).toEqual({ width: size, height: size });
     }
     expect(violations).toEqual([]);
+  });
+
+  test('링크 미리보기(Open Graph): 메타 태그가 있고 그림이 1200×630 PNG·일주일 캐시(미리보기 빌드는 VITE_SITE_URL을 비워 상대 주소)', async ({ page, request }) => {
+    await page.goto('/');
+    const meta = async (selector: string) => page.locator(selector).getAttribute('content');
+    expect(await meta('meta[property="og:type"]')).toBe('website');
+    expect(await meta('meta[property="og:title"]')).toBe(await page.title());
+    expect(await meta('meta[property="og:description"]')).toBe(await meta('meta[name="description"]'));
+    expect(await meta('meta[property="og:locale"]')).toBe('ko_KR');
+    expect(await meta('meta[name="twitter:card"]')).toBe('summary_large_image');
+    expect(await meta('meta[property="og:image:width"]')).toBe('1200');
+    expect(await meta('meta[property="og:image:height"]')).toBe('630');
+    const ogImage = (await meta('meta[property="og:image"]')) ?? '';
+    expect(ogImage).toMatch(/^\/og-image\.png\?v=\d+$/);
+    await expect(page.locator('meta[property="og:url"]')).toHaveCount(0);
+
+    const image = await request.get(ogImage);
+    expect(image.status()).toBe(200);
+    expect(image.headers()['content-type']).toContain('image/png');
+    expect(image.headers()['cache-control']).toBe('public, max-age=604800');
+    expect(pngSize(await image.body())).toEqual({ width: 1200, height: 630 });
+    // 안드로이드 앱 연결 파일은 TWA_* env가 있는 빌드에만 있다 — 없는 빌드에서 그 주소는 SPA 폴백(HTML)이고 JSON 헤더가 붙지 않는다
+    const assetLinks = await request.get('/.well-known/assetlinks.json');
+    expect(assetLinks.headers()['content-type'] ?? '').not.toContain('application/json');
   });
 
   test('서비스 워커가 activated가 되고(예전 버전 캐시는 삭제), HTML은 캐시하지 않으며, 오프라인에서 새로고침하면 오프라인 화면이 나온다', async ({ page, context, request }) => {

@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_SITE_URL?: string;
   /** 카카오맵 JavaScript 키(공개용, 등록한 도메인에서만 동작). REST API 키·Admin 키 금지 */
   readonly VITE_KAKAO_MAP_JS_KEY?: string;
+  /** 의견 보내기 주소(선택, https만 — 베타 테스트 설문·폼 등) */
+  readonly VITE_FEEDBACK_URL?: string;
 }
 
 interface ImportMeta {
@@ -15,3 +17,8 @@ interface ImportMeta {
 
 /** vite.config.ts의 define으로 주입. 브라우저에 노출되는 VITE_ 환경 변수의 이름 목록(값은 넣지 않는다). */
 declare const __HANPAN_PUBLIC_ENV_NAMES__: readonly string[];
+
+/** vite.config.ts의 define으로 주입. package.json의 version(예: '0.9.0') — src/lib/appInfo.ts */
+declare const __APP_VERSION__: string;
+/** vite.config.ts의 define으로 주입. 빌드한 커밋 앞 7자리, 알 수 없으면 'local' — src/lib/appInfo.ts */
+declare const __APP_COMMIT__: string;
