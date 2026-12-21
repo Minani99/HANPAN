@@ -19,6 +19,7 @@ import { safeExternalUrl, safeKakaoPlaceUrl, safeNaverPlaceUrl } from '../../lib
 import { DataAdapterError } from '../adapter';
 import type {
   AdminCategory,
+  AdminFeedbackItem,
   AdminMeeting,
   AdminReport,
   AdminReview,
@@ -713,4 +714,31 @@ export function parseReviewedMeetingIds(data: unknown): string[] {
 export function parseAdminReviewPage(data: unknown): PageResult<AdminReview> {
   const page = parseResponse(z.object({ items: z.array(adminReviewRowSchema), total: nonNegativeInt }), data, 'admin_list_reviews');
   return { items: page.items.map((row) => ({ ...row, hostTags: [...row.hostTags] })), total: page.total };
+}
+
+/* ------------------------------------------------------------------ */
+/* 의견 보내기 (마이그레이션 13)                                          */
+/* ------------------------------------------------------------------ */
+
+/** admin_list_feedback 원소. 작성자는 닉네임만(이메일·사용자 id 없음) */
+export const adminFeedbackRowSchema = z.object({
+  id: uuid,
+  category: z.enum(['bug', 'idea', 'other']),
+  body: z.string(),
+  pagePath: z.string().nullable(),
+  appVersion: z.string().nullable(),
+  status: z.enum(['new', 'read', 'done']),
+  adminNote: z.string().nullable(),
+  createdAt: timestamp,
+  handledAt: timestamp.nullable(),
+  authorNickname: z.string().nullable(),
+});
+
+export function parseFeedbackId(data: unknown): string {
+  return parseResponse(uuid, data, 'submit_feedback');
+}
+
+export function parseAdminFeedbackPage(data: unknown): PageResult<AdminFeedbackItem> {
+  const page = parseResponse(z.object({ items: z.array(adminFeedbackRowSchema), total: nonNegativeInt }), data, 'admin_list_feedback');
+  return { items: page.items.map((row) => ({ ...row })), total: page.total };
 }

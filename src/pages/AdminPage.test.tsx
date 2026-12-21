@@ -52,11 +52,11 @@ describe('AdminPage 접근', () => {
 });
 
 describe('AdminPage 관리자', () => {
-  it('탭 7개(키보드 이동), 기본은 신고 탭(접수 상태)', async () => {
+  it('탭 8개(키보드 이동), 기본은 신고 탭(접수 상태)', async () => {
     const user = userEvent.setup();
     const { router } = renderAdmin(DEV_ACCOUNT_IDS.admin);
     const tablist = await screen.findByRole('tablist', { name: '관리 항목' });
-    // 마이그레이션 10: 후기·게임 탭 추가
+    // 마이그레이션 10: 후기·게임 탭, 마이그레이션 13: 의견 탭 추가
     expect(within(tablist).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       '신고',
       '모임',
@@ -65,6 +65,7 @@ describe('AdminPage 관리자', () => {
       '공간',
       '게임',
       '카테고리',
+      '의견',
     ]);
     expect(within(tablist).getByRole('tab', { name: '신고' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByTestId('admin-report-list')).toHaveTextContent('[예시] 칩만 쓰는 비금전 홀덤 친목 모임');

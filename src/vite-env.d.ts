@@ -7,7 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_SITE_URL?: string;
   /** 카카오맵 JavaScript 키(공개용, 등록한 도메인에서만 동작). REST API 키·Admin 키 금지 */
   readonly VITE_KAKAO_MAP_JS_KEY?: string;
-  /** 의견 보내기 주소(선택, https만 — 베타 테스트 설문·폼 등) */
+  /** 테스터끼리 이야기하는 외부 공간 주소(선택, https만 — 의견 보내기 대화상자 아래 링크) */
   readonly VITE_FEEDBACK_URL?: string;
 }
 

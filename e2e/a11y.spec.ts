@@ -86,7 +86,7 @@ for (const width of [390, 1280] as const) {
       await expectNoSeriousAxeViolations(page, '404');
     });
 
-    test('로그인: 신청 대화상자·모임 만들기(오류 상태 포함)·프로필·내 모임·참가자 관리·후기 대화상자(오류 상태 포함)', async ({ page }) => {
+    test('로그인: 신청 대화상자·모임 만들기(오류 상태 포함)·프로필·의견 보내기 대화상자(오류 상태 포함)·내 모임·참가자 관리·후기 대화상자(오류 상태 포함)', async ({ page }) => {
       await go(page, '/login');
       await loginAs(page, '예시사용자B');
       await go(page, '/meetings/seed-meeting-05');
@@ -100,6 +100,15 @@ for (const width of [390, 1280] as const) {
       await expectNoSeriousAxeViolations(page, '모임 만들기(오류)');
       await go(page, '/profile');
       await expectNoSeriousAxeViolations(page, '프로필');
+      await page.getByTestId('profile-feedback-button').click();
+      const feedback = page.getByRole('dialog', { name: '의견 보내기' });
+      await expect(feedback).toBeVisible();
+      await expectNoSeriousAxeViolations(page, '의견 보내기 대화상자');
+      await feedback.getByRole('button', { name: '보내기' }).click();
+      await expect(feedback.getByRole('radio', { name: '버그·불편' })).toHaveAttribute('aria-invalid', 'true');
+      await expectNoSeriousAxeViolations(page, '의견 보내기 대화상자(오류)');
+      await page.keyboard.press('Escape');
+      await expect(feedback).toBeHidden();
       await logout(page);
       await loginAs(page, '예시사용자A');
       await go(page, '/my/meetings');
@@ -122,10 +131,10 @@ for (const width of [390, 1280] as const) {
       await expectNoSeriousAxeViolations(page, '후기 대화상자(오류)');
     });
 
-    test('관리자: 탭 7개·공간 등록 폼·게임 등록 폼', async ({ page }) => {
+    test('관리자: 탭 8개·공간 등록 폼·게임 등록 폼·의견 처리 완료 확인 대화상자', async ({ page }) => {
       await go(page, '/login');
       await loginAs(page, '예시관리계정');
-      for (const tab of ['', '?tab=meetings', '?tab=reviews', '?tab=users', '?tab=venues', '?tab=games', '?tab=categories']) {
+      for (const tab of ['', '?tab=meetings', '?tab=reviews', '?tab=users', '?tab=venues', '?tab=games', '?tab=categories', '?tab=feedback']) {
         await go(page, `/admin${tab}`);
         await expect(page.getByRole('tabpanel').getByRole('list').first()).toBeVisible();
         await expectNoSeriousAxeViolations(page, `관리자${tab || ' 신고'}`);
@@ -138,6 +147,13 @@ for (const width of [390, 1280] as const) {
       await page.getByRole('button', { name: '새 게임 등록' }).click();
       await expect(page.getByTestId('game-editor')).toBeVisible();
       await expectNoSeriousAxeViolations(page, '게임 등록 폼');
+      await go(page, '/admin?tab=feedback');
+      await page.getByRole('group', { name: '의견 상태' }).getByRole('button', { name: '전체' }).click();
+      await expect(page.getByTestId('admin-feedback-item')).toHaveCount(2);
+      await expectNoSeriousAxeViolations(page, '관리자 의견(전체)');
+      await page.getByTestId('admin-feedback-item').first().getByRole('button', { name: '처리 완료' }).click();
+      await expect(page.getByRole('dialog', { name: '이 의견을 처리 완료로 바꿀까요?' })).toBeVisible();
+      await expectNoSeriousAxeViolations(page, '의견 처리 완료 확인 대화상자');
     });
   });
 }
@@ -381,12 +397,12 @@ test.describe('키보드', () => {
     await expect(tab('모임')).toHaveAttribute('aria-selected', 'true');
     await expect(page).toHaveURL(/\/admin\?tab=meetings$/);
     await page.keyboard.press('End');
-    await expect(tab('카테고리')).toBeFocused();
-    await expect(tab('카테고리')).toHaveAttribute('aria-selected', 'true');
+    await expect(tab('의견')).toBeFocused();
+    await expect(tab('의견')).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('ArrowRight');
     await expect(tab('신고')).toBeFocused(); // 끝에서 처음으로
     await page.keyboard.press('ArrowLeft');
-    await expect(tab('카테고리')).toBeFocused(); // 처음에서 끝으로
+    await expect(tab('의견')).toBeFocused(); // 처음에서 끝으로
     await page.keyboard.press('Home');
     await expect(tab('신고')).toBeFocused();
     // 선택된 탭만 Tab 정지점

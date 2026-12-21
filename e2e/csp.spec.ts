@@ -168,7 +168,7 @@ test.describe('mock 빌드(--mode e2e)', () => {
     expectClean(watch);
   });
 
-  test('로그인: 신청 대화상자·모임 만들기(검증·생성)·내 모임·참가자 관리·프로필 저장 @mock', async ({ page }) => {
+  test('로그인: 신청 대화상자·모임 만들기(검증·생성)·내 모임·참가자 관리·프로필 저장·의견 보내기 @mock', async ({ page }) => {
     const watch = await watchCsp(page);
     await visit(page, '/login');
     await loginAs(page, '예시사용자B');
@@ -197,6 +197,16 @@ test.describe('mock 빌드(--mode e2e)', () => {
     await page.getByRole('button', { name: '저장하기' }).click();
     await expect(page.getByRole('status').filter({ hasText: '내 정보를 저장했어요.' })).toBeVisible();
 
+    // 의견 보내기 대화상자: 빈 제출(검증 오류) → 종류·내용 입력 후 보내기
+    await page.getByTestId('profile-feedback-button').click();
+    const feedback = page.getByRole('dialog', { name: '의견 보내기' });
+    await feedback.getByRole('button', { name: '보내기' }).click();
+    await expect(feedback.getByText('의견 종류를 골라 주세요.')).toBeVisible();
+    await feedback.getByRole('radio', { name: '바라는 기능' }).check();
+    await feedback.getByLabel('내용 (필수)').fill('CSP 확인용 의견');
+    await feedback.getByRole('button', { name: '보내기' }).click();
+    await expect(page.getByRole('status').filter({ hasText: '의견을 보냈어요. 고마워요!' })).toBeVisible();
+
     await logout(page);
     await loginAs(page, '예시사용자A');
     await visit(page, '/meetings/seed-meeting-13/participants');
@@ -204,13 +214,13 @@ test.describe('mock 빌드(--mode e2e)', () => {
     expectClean(watch);
   });
 
-  test('관리자: 탭 7개(마우스·화살표 키)·공간 등록 폼 검증 @mock', async ({ page }) => {
+  test('관리자: 탭 8개(마우스·화살표 키)·공간 등록 폼 검증 @mock', async ({ page }) => {
     const watch = await watchCsp(page);
     await visit(page, '/login');
     await loginAs(page, '예시관리계정');
     await visit(page, '/admin');
     await expect(page.getByTestId('admin-report').first()).toBeVisible();
-    for (const tab of ['모임', '후기', '사용자', '공간', '게임', '카테고리', '신고']) {
+    for (const tab of ['모임', '후기', '사용자', '공간', '게임', '카테고리', '의견', '신고']) {
       await page.getByRole('tab', { name: tab }).click();
       await expect(page.getByRole('tabpanel').getByRole('list').first()).toBeVisible();
     }

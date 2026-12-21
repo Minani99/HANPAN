@@ -25,6 +25,7 @@ const PUBLIC_TABLES = [
   'admin_roles',
   'audit_logs',
   'categories',
+  'feedback',
   'games',
   'meeting_participants',
   'meeting_reviews',
@@ -37,7 +38,7 @@ const PUBLIC_TABLES = [
 ];
 
 describe('마이그레이션 파일', () => {
-  it('YYYYMMDDHHMMSS_name.sql 12개가 정해진 순서로 있다', () => {
+  it('YYYYMMDDHHMMSS_name.sql 13개가 정해진 순서로 있다', () => {
     expect(migrationFiles().map((file) => basename(file))).toEqual([
       '20261124000100_schema.sql',
       '20261124000200_access_control.sql',
@@ -51,6 +52,7 @@ describe('마이그레이션 파일', () => {
       '20261130000100_meeting_reviews.sql',
       '20261202000100_venue_contact_map.sql',
       '20261203000100_regions_v2.sql',
+      '20261208000100_feedback.sql',
     ]);
   });
 
@@ -112,7 +114,7 @@ describe('기준 데이터', () => {
     expect(counts).toEqual({ r: 10, c: 6 });
   });
 
-  it('마이그레이션만 적용하면 사용자·모임·공간·게임·신고·로그가 0행이다(seed 미유입)', async () => {
+  it('마이그레이션만 적용하면 사용자·모임·공간·게임·신고·의견·로그가 0행이다(seed 미유입)', async () => {
     const counts = await db.asOwner((q) =>
       q.one(
         `select (select count(*)::int from auth.users) as users,
@@ -123,6 +125,7 @@ describe('기준 데이터', () => {
                 (select count(*)::int from public.games) as games,
                 (select count(*)::int from public.meeting_reviews) as reviews,
                 (select count(*)::int from public.reports) as reports,
+                (select count(*)::int from public.feedback) as feedback,
                 (select count(*)::int from public.admin_roles) as admins,
                 (select count(*)::int from public.audit_logs) as logs`,
       ),
@@ -246,6 +249,7 @@ describe('RLS·권한 매트릭스', () => {
     ];
     const authOnly = [
       'admin_list_categories',
+      'admin_list_feedback',
       'admin_list_games',
       'admin_list_meetings',
       'admin_list_report_items',
@@ -256,6 +260,7 @@ describe('RLS·권한 매트릭스', () => {
       'admin_set_meeting_hidden',
       'admin_set_review_hidden',
       'admin_set_user_status',
+      'admin_update_feedback',
       'admin_update_report',
       'apply_to_meeting',
       'cancel_meeting',
@@ -273,6 +278,7 @@ describe('RLS·권한 매트릭스', () => {
       'mark_attendance',
       'request_account_deletion',
       'set_meeting_recruiting',
+      'submit_feedback',
       'submit_report',
       'submit_review_report',
       'update_meeting',
@@ -318,6 +324,8 @@ describe('RLS·권한 매트릭스', () => {
     expect(definers).toEqual(
       expect.arrayContaining(['get_game', 'list_public_games', 'list_game_reviews', 'get_host_praise', 'upsert_meeting_review', 'admin_list_reviews']),
     );
+    // 의견(마이그레이션 13): 테이블에 직접 권한이 없으므로 RPC는 모두 definer
+    expect(definers).toEqual(expect.arrayContaining(['submit_feedback', 'admin_list_feedback', 'admin_update_feedback']));
   });
 
   it('스토리지 버킷 등 public 외 스키마에 마이그레이션이 객체를 만들지 않는다', async () => {

@@ -171,11 +171,13 @@ test.describe('모바일 상세 하단 CTA 바', () => {
     expect(overlaps(peopleBox, await box(bar))).toBe(false);
     expect(overlaps(peopleBox, await box(page.getByTestId('detail-title')))).toBe(false);
 
-    // 맨 아래까지 스크롤하면 마지막 콘텐츠(푸터 링크)가 CTA 바 위에 보인다
+    // 맨 아래까지 스크롤하면 마지막 콘텐츠(푸터 링크 줄 — 끝은 "의견 보내기" 버튼)가 CTA 바 위에 보인다
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const lastLink = await box(page.getByRole('link', { name: '운영정책' }));
     const barAtBottom = await box(bar);
     expect(lastLink.y + lastLink.height).toBeLessThanOrEqual(barAtBottom.y);
+    const feedbackButton = await box(page.getByRole('contentinfo').getByRole('button', { name: '의견 보내기' }));
+    expect(feedbackButton.y + feedbackButton.height).toBeLessThanOrEqual(barAtBottom.y);
     const share = await box(page.getByRole('button', { name: '공유하기' }));
     expect(share.y + share.height).toBeLessThanOrEqual(barAtBottom.y);
   });

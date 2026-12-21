@@ -21,7 +21,7 @@ export interface PublicEnv {
    */
   kakaoMapJsKey: string | null;
   /**
-   * 의견 보내기 주소(베타 테스트 설문·폼 등). https만(src/lib/feedbackUrl.ts). 없거나 형식이 틀리면 null → 링크 없음
+   * 테스터끼리 이야기하는 외부 공간 주소(의견 보내기 대화상자 아래 링크). https만(src/lib/feedbackUrl.ts). 없거나 형식이 틀리면 null → 링크 없음
    * (형식이 틀리면 운영 빌드는 멈춘다 — vite.config.ts).
    */
   feedbackUrl: string | null;

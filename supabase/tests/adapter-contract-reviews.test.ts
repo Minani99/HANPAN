@@ -275,6 +275,7 @@ function buildMock(): Side {
       createdAt: at(-24 * 60),
     })),
     reviews: [],
+    feedback: [],
     seq: 1,
   };
   return {

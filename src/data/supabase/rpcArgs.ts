@@ -12,6 +12,8 @@ import type {
   AdminMeetingQuery,
   AdminReportQuery,
   AdminReviewQuery,
+  FeedbackInput,
+  FeedbackStatusFilter,
   GameFilters,
   GameInput,
   MeetingFilters,
@@ -184,6 +186,26 @@ export function toReviewPayload(input: ReviewInput): Record<string, unknown> {
 export function toAdminReviewArgs(query: AdminReviewQuery, page: PageRequest): Record<string, unknown> {
   const { limit, offset } = normalizePageRequest(page);
   return { p_hidden_only: query.hiddenOnly === true, p_limit: limit, p_offset: offset };
+}
+
+/* ------------------------------------------------------------------ */
+/* 의견 보내기 (마이그레이션 13)                                          */
+/* ------------------------------------------------------------------ */
+
+/** submit_feedback 인자. 경로·버전 검증과 '?'·'#' 뒤 자르기는 서버가 다시 한다 */
+export function toSubmitFeedbackArgs(input: FeedbackInput): Record<string, unknown> {
+  return {
+    p_category: input.category,
+    p_body: input.body,
+    p_page_path: input.pagePath,
+    p_app_version: input.appVersion,
+  };
+}
+
+/** admin_list_feedback 인자(limit 1~50 보정). 상태 값 검증은 서버가 한다(VALIDATION_FAILED/status) */
+export function toAdminFeedbackArgs(status: FeedbackStatusFilter, page: PageRequest): Record<string, unknown> {
+  const { limit, offset } = normalizePageRequest(page);
+  return { p_status: status, p_limit: limit, p_offset: offset };
 }
 
 /** games insert/update 행(snake_case 컬럼, 전체 필드). id·created_at은 보내지 않는다(트리거가 유지) */

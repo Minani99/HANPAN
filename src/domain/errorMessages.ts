@@ -42,6 +42,7 @@ export const RATE_LIMIT_MESSAGES: Readonly<Record<string, string>> = {
   create_24h: '24시간 동안 모임은 5개까지 만들 수 있어요.',
   open_meetings: '진행 예정인 모임은 10개까지 열 수 있어요.',
   report_24h: '신고는 하루 10건까지 할 수 있어요.',
+  feedback_24h: '의견은 하루 10건까지 보낼 수 있어요.',
 };
 
 /** 오류 → 사용자 문구. 알 수 없는 오류는 UNKNOWN 문구 */

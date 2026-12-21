@@ -1,7 +1,7 @@
 # DB 스키마 명세 (Supabase Postgres)
 
-상태: 대전 권역 4개 추가 (2026-12-03 — 마이그레이션 12: regions에 `wolpyeong_galma`·`doan`·`yongjeon_gayang`·`songchon_jungni` 행 추가(멱등, 기존 행 미변경), 권역별 포함 동네·권역 추가 배포 순서, §0·§3). 이전: 공간 연락처·지도 반영 (2026-12-02 — 마이그레이션 11: venues `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개, `_venues_before_write`·`venue_to_json` 교체, §2.3·§9.17·§9.18·§17). 이전: 모임 후기·평점 반영 (2026-11-30 — 마이그레이션 10: `meeting_reviews`·게임 확장·후기 RPC·모임의 게임 연결 검증, §2.1·§2.6·§9.19~§9.22). 이전: Phase 5 반영 (2026-11-25 — `is_admin()`에 계정 상태 반영(마이그레이션 9). Phase 4: 공간 조회 RPC·탐색 목록 공간 필터, 관리자 조회 RPC·관리자 테이블 쓰기 감사 트리거, 닉네임 예약어 '운영진'). Phase 3: 닉네임 예약어 완화 마이그레이션, Supabase 어댑터 매핑. 이 문서와 `supabase/migrations/*.sql`이 일치해야 한다. 스키마를 바꿀 때는 이 문서를 먼저 고친다.
-검증: `npm run test:db`(PGlite) — 결과와 한계는 [TEST_PLAN §5](./TEST_PLAN.md#5-db-테스트-목록-pglite), 어댑터 → SQL 계약은 [TEST_PLAN §6](./TEST_PLAN.md#6-어댑터-계약-테스트-pglite). 실제 Supabase(개발 프로젝트)에서는 RLS 활성·일부 권한만 재확인했다(2026-11-26 마이그레이션 1~9, [DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용)). 개발 프로젝트에는 마이그레이션 12까지 적용돼 있다. 10은 운영자 전달(2026-12-02 기준 — 이 문서에서 직접 확인한 기록은 아님). 11은 2026-12-02 적용(운영자 확인 — 확인 SQL 결과값은 기록 없음, 관리자 공간 저장과 공간 상세 지도가 동작, [DEPLOYMENT §3.2.2](./DEPLOYMENT.md#322-마이그레이션-11-적용--push-순서-공간-연락처지도-2026-12-02)). 12는 2026-12-03 적용(확인 SQL: regions 10행, 정렬 순서 = 프론트 `REGIONS`, 모두 `is_active = true` — [DEPLOYMENT §3.2.3](./DEPLOYMENT.md#323-마이그레이션-12-적용--push-순서-대전-권역-추가-2026-12-03)).
+상태: 앱 안 의견 보내기 (2026-12-22 — 마이그레이션 13: 테이블 `feedback`(RLS 켬·권한 없음 — RPC만)과 `submit_feedback`·`admin_list_feedback`·`admin_update_feedback`, §0·§2.7·§7·§8·§9.23·§9.24·§10~§13·§16·§17. 개발 프로젝트에는 아직 적용 전 — [DEPLOYMENT §3.2.4](./DEPLOYMENT.md#324-마이그레이션-13-적용--push-순서-의견-보내기-2026-12-22)). 이전: 대전 권역 4개 추가 (2026-12-03 — 마이그레이션 12: regions에 `wolpyeong_galma`·`doan`·`yongjeon_gayang`·`songchon_jungni` 행 추가(멱등, 기존 행 미변경), 권역별 포함 동네·권역 추가 배포 순서, §0·§3). 이전: 공간 연락처·지도 반영 (2026-12-02 — 마이그레이션 11: venues `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개, `_venues_before_write`·`venue_to_json` 교체, §2.3·§9.17·§9.18·§17). 이전: 모임 후기·평점 반영 (2026-11-30 — 마이그레이션 10: `meeting_reviews`·게임 확장·후기 RPC·모임의 게임 연결 검증, §2.1·§2.6·§9.19~§9.22). 이전: Phase 5 반영 (2026-11-25 — `is_admin()`에 계정 상태 반영(마이그레이션 9). Phase 4: 공간 조회 RPC·탐색 목록 공간 필터, 관리자 조회 RPC·관리자 테이블 쓰기 감사 트리거, 닉네임 예약어 '운영진'). Phase 3: 닉네임 예약어 완화 마이그레이션, Supabase 어댑터 매핑. 이 문서와 `supabase/migrations/*.sql`이 일치해야 한다. 스키마를 바꿀 때는 이 문서를 먼저 고친다.
+검증: `npm run test:db`(PGlite) — 결과와 한계는 [TEST_PLAN §5](./TEST_PLAN.md#5-db-테스트-목록-pglite), 어댑터 → SQL 계약은 [TEST_PLAN §6](./TEST_PLAN.md#6-어댑터-계약-테스트-pglite). 실제 Supabase(개발 프로젝트)에서는 RLS 활성·일부 권한만 재확인했다(2026-11-26 마이그레이션 1~9, [DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용)). 개발 프로젝트에는 마이그레이션 12까지 적용돼 있다. 10은 운영자 전달(2026-12-02 기준 — 이 문서에서 직접 확인한 기록은 아님). 11은 2026-12-02 적용(운영자 확인 — 확인 SQL 결과값은 기록 없음, 관리자 공간 저장과 공간 상세 지도가 동작, [DEPLOYMENT §3.2.2](./DEPLOYMENT.md#322-마이그레이션-11-적용--push-순서-공간-연락처지도-2026-12-02)). 12는 2026-12-03 적용(확인 SQL: regions 10행, 정렬 순서 = 프론트 `REGIONS`, 모두 `is_active = true` — [DEPLOYMENT §3.2.3](./DEPLOYMENT.md#323-마이그레이션-12-적용--push-순서-대전-권역-추가-2026-12-03)). 13(의견 보내기, 2026-12-22)은 아직 적용 전 — 순서와 확인 SQL은 [DEPLOYMENT §3.2.4](./DEPLOYMENT.md#324-마이그레이션-13-적용--push-순서-의견-보내기-2026-12-22).
 관련 문서: [ARCHITECTURE](./ARCHITECTURE.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md) · [OPERATIONS](./OPERATIONS.md)
 
 ## 0. 공통 규칙
@@ -26,6 +26,7 @@
 | `20261130000100_meeting_reviews.sql` | 모임 후기·평점(§2.6, §9.19~§9.22): games에 `is_story`·`description` + 쓰기 보정 트리거 `_games_before_write`, 칭찬 태그 허용 목록 `_review_host_tags()`, 테이블 `meeting_reviews`(RLS·권한 없음 — RPC만), `reports.target_review_id`, `_meeting_input` 교체(게임 활성·카테고리 일치 §9.4), `admin_list_report_items` 교체(reviewId·reviewComment), 후기·게임 RPC 13개. enum은 추가하지 않는다(같은 트랜잭션에서 새 enum 값을 쓰면 실패). 교체한 두 함수는 원본 본문 + `-- (마이그레이션 10)` 표시 줄만 다르다(DB 테스트가 비교). 마이그레이션 1~9 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
 | `20261202000100_venue_contact_map.sql` | 공간 연락처·지도(§2.3, §9.17·§9.18): venues에 `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개(전화 형식·좌표 쌍·위도 범위·경도 범위·네이버/카카오 링크 접두사), `_venues_before_write` 교체(새 텍스트 컬럼도 공백 제거·빈 값 null), `venue_to_json` 교체(새 키 5개, 기존 키 유지). 교체한 두 함수는 원본 본문 + `-- (마이그레이션 11)` 표시 줄만 다르다(DB 테스트가 비교). 감사 트리거는 그대로(바뀐 필드 이름만). 마이그레이션 1~10 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
 | `20261203000100_regions_v2.sql` | 대전 권역 4개 추가(§3): `wolpyeong_galma` 월평·갈마 15, `doan` 도안 60, `yongjeon_gayang` 용전·가양 70, `songchon_jungni` 송촌·중리 80. `insert … on conflict (code) do nothing` 한 문장뿐 — 다시 실행해도 10행, 기존 6개 행과 운영자가 바꾼 이름·정렬값은 그대로(DB 테스트 `regions-v2.test.ts`). 마이그레이션 1~11 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
+| `20261208000100_feedback.sql` | 앱 안 의견 보내기(베타 테스트, §2.7·§9.23·§9.24): 테이블 `feedback`(check 제약 8개, 인덱스 2개, RLS 켬·정책 없음·`revoke all` — RPC만), RPC `submit_feedback`·`admin_list_feedback`·`admin_update_feedback`(EXECUTE는 authenticated만). 기존 테이블·함수는 바꾸지 않고 enum도 추가하지 않는다(종류·상태는 text + check). 마이그레이션 1~12 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
 
   정책이 `is_admin()`·`is_meeting_host()`를 참조하므로 이 두 함수는 ②에 둔다(처음 제안한 ②권한 ③함수 순서에서 조정).
 - 마이그레이션은 Supabase와 PGlite 테스트 하네스 양쪽에서 돈다. `auth` 스키마·`auth.users`를 만들지 않고(Supabase에 이미 있음, 테스트는 스텁), 확장(extension)을 쓰지 않는다. 스토리지 버킷도 만들지 않는다(§18).
@@ -272,6 +273,28 @@
 - 인덱스: `(game_id, created_at desc) where not is_hidden`(게임 페이지·집계), `(reviewer_id)`(내 후기), `(meeting_id) where not is_hidden and cardinality(host_tags) > 0`(모임장 칭찬 집계 — meetings `(host_id)`와 조인), `(created_at desc, id)`(관리자 목록). `(meeting_id, reviewer_id)` unique가 모임별 조회를 맡는다.
 - 칭찬 태그 허용 목록 `_review_host_tags()`(tag, label, sort_order — immutable): `punctual` 시간 약속을 잘 지켜요 / `clear_rules` 룰 설명이 친절해요 / `good_vibes` 분위기를 잘 이끌어요 / `clear_notice` 공지가 명확해요 / `newbie_friendly` 초보도 편하게 챙겨줘요 / `want_again` 또 같이 하고 싶어요. 프론트 `src/domain/reviews.ts`의 `HOST_PRAISE_TAGS`와 코드·문구·순서가 같다(`reviews.test.ts`가 비교). 태그를 추가할 때는 프론트 상수를 먼저 배포한다(어댑터는 모르는 태그를 버린다).
 
+### 2.7 의견 보내기 (마이그레이션 13)
+
+**feedback** — 베타 테스터가 앱 안 "의견 보내기" 대화상자로 보낸 의견. RLS 켬, **정책·grant 없음**(`revoke all … from anon, authenticated` 명시) — 직접 읽거나 쓸 수 없고 §9.23(보내기)·§9.24(관리자 조회·처리) RPC로만 다룬다. 보낸 사람도 자기 의견을 다시 읽는 경로가 없다.
+
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| `id` | uuid | PK |
+| `user_id` | uuid | not null, FK → `auth.users(id) on delete cascade`(계정을 지우면 의견도 지워진다) |
+| `category` | text | not null, `bug`(버그·불편)·`idea`(바라는 기능)·`other`(그 밖) |
+| `body` | text | not null, 1~1000자, 앞뒤 공백 없음(줄바꿈은 그대로) |
+| `page_path` | text | null. 대화상자를 연 화면의 **경로만**: 1~200자, `/`로 시작, `?`·`#`·공백·제어 문자 없음 |
+| `app_version` | text | null. 짧은 버전 값(예: `0.9.0 abc1234`): 1~40자, 영문·숫자·`.`·`-`·공백·`·`만, 앞뒤 공백 없음 |
+| `status` | text | not null default `new`. `new`(새 의견)·`read`(확인함)·`done`(처리 완료) |
+| `admin_note` | text | null, 1~200자. 관리자 메모(보낸 사람에게 보이지 않음) |
+| `created_at` | timestamptz | |
+| `handled_at` | timestamptz | null. 확인함·처리 완료로 바꾼 시각 |
+| `handled_by` | uuid | null, FK → `auth.users(id) on delete set null` |
+
+- check 제약 8개: `feedback_category_value`, `feedback_body_length`, `feedback_body_trimmed`, `feedback_page_path_format`, `feedback_app_version_format`, `feedback_status_value`, `feedback_admin_note_length`, `feedback_handled_consistency`(새 의견이면 처리 시각·처리자 모두 null, 확인함·처리 완료면 처리 시각 있음 — 처리자는 계정 삭제로 null이 될 수 있다).
+- 인덱스: `(status, created_at desc)`(관리자 목록), `(user_id, created_at)`(하루 10건 제한).
+- 연락처 칸은 두지 않는다(본문에 개인정보를 적지 말라고 대화상자에서 안내). 보관 기간(제안 1년)은 자동 삭제하지 않고 운영자가 정리한다([개인정보처리방침 초안](./policies/PRIVACY_DRAFT.md), §16).
+
 ## 3. 기준 데이터 (마이그레이션에 포함)
 
 **권역(regions)** — 마이그레이션 4(처음 6개)·마이그레이션 12(2026-12-03, 4개 추가). 포함 동네는 행정 경계가 아니라 운영자가 공간·모임의 권역을 고르는 기준이다. DB 컬럼이 아니라 프론트 상수 `REGION_AREAS`(`src/domain/regions.ts`)에 있고, 관리자 공간 폼의 권역 도움말로 보인다([OPERATIONS §4.1](./OPERATIONS.md#41-권역-고르는-기준-2026-12-03)).
@@ -371,6 +394,7 @@
 | reports | - | `select (id, reporter_id, target_type, target_meeting_id, target_user_id, reason, body, status, created_at, handled_at)` — `admin_note`, `handled_by`, `target_review_id`(마이그레이션 10) 제외. 관리자는 `admin_list_reports()`·`admin_list_report_items()`로 조회 |
 | audit_logs | - | select (RLS로 관리자만) |
 | meeting_reviews | - | - (RPC만 — 마이그레이션 10에서 `revoke all` 명시) |
+| feedback | - | - (RPC만 — 마이그레이션 13에서 `revoke all` 명시) |
 
 - regions 쓰기는 마이그레이션·SQL Editor로만 한다(관리자도 API로 불가).
 - 컬럼 단위 grant 때문에 `select *`는 profiles·reports에서 권한 오류(42501)가 난다. 프론트는 컬럼을 명시하거나 RPC를 쓴다.
@@ -380,7 +404,7 @@
 | 대상 | anon | authenticated |
 |---|---|---|
 | `is_admin()`, `is_meeting_host(uuid)` (정책 평가용), `list_public_meetings(...)`, `get_meeting(uuid)`, `meeting_to_json(meetings)`(목록·상세가 security invoker로 호출하는 순수 변환 함수), `list_public_venues(...)`, `get_venue(uuid)`, `venue_to_json(venues)`, (마이그레이션 10) `get_game(uuid)`, `list_public_games(text, text)`, `list_game_reviews(uuid, int, int)`, `get_host_praise(uuid)` | O | O |
-| `get_my_profile`, `get_my_participation`, `list_my_meetings`, `list_meeting_participants`, 모든 쓰기 RPC, `admin_*`(조회 RPC 포함), (마이그레이션 10) `get_my_meeting_review`, `list_my_review_meeting_ids`, `has_played_game` | X | O |
+| `get_my_profile`, `get_my_participation`, `list_my_meetings`, `list_meeting_participants`, 모든 쓰기 RPC, `admin_*`(조회 RPC 포함), (마이그레이션 10) `get_my_meeting_review`, `list_my_review_meeting_ids`, `has_played_game`, (마이그레이션 13) `submit_feedback`, `admin_list_feedback`, `admin_update_feedback` | X | O |
 | `_`로 시작하는 내부 함수(트리거 함수 `_venues_before_write`·`_audit_admin_table_change`·`_games_before_write`, 후기 보조 `_review_*`·`_game_json`·`_game_rating_summary` 포함), `handle_new_user()`, `set_updated_at()` | X | X |
 
 - 후기·게임 공개 RPC는 **security definer**다(후기 테이블에 anon/authenticated 권한이 없으므로). 대신 함수 안에서 숨긴 후기·숨긴 모임·비활성 게임을 명시적으로 거르고, 출력에 `reviewer_id`·사용자 id·숨김 정보를 넣지 않는다(작성자 닉네임만 — `reviews.test.ts`가 키 목록과 id 노출 여부를 검사).
@@ -399,6 +423,7 @@
 | reports | `reporter_id = (select auth.uid()) or is_admin()` | 정책 없음(RPC만) |
 | audit_logs | `is_admin()` | 정책 없음 |
 | meeting_reviews | 정책 없음(권한 없음 — RPC만) | 정책 없음(RPC만) |
+| feedback | 정책 없음(권한 없음 — RPC만) | 정책 없음(RPC만) |
 
 - 정책은 `to anon, authenticated`(또는 `to authenticated`)로 대상 역할을 명시한다.
 - 공개 화면에는 인원 수만 보인다. 참가자 닉네임 목록은 모임장(과 관리자)만 조회된다(`list_meeting_participants`).
@@ -572,6 +597,19 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 
 공개 화면에는 작성자 id가 없으므로 후기 id로 받는다([SECURITY §3.2](./SECURITY.md#32-후기평점-마이그레이션-10) 결정). 순서: `_require_actor(true, true)`(이용 제한 허용) → `p_review_id` null `VALIDATION_FAILED`(target_id) → reason null `VALIDATION_FAILED`(reason) → 본문 ≤1000·기타면 필수 `VALIDATION_FAILED`(body) → 후기 없음·숨김·숨긴 모임·한 줄 평 없음(공개되지 않은 후기) `NOT_FOUND` → 자기 후기 `CANNOT_REPORT_SELF` → 내부에서 `submit_report('user', 작성자, …)`를 그대로 호출(하루 10건 `RATE_LIMITED`/report_24h를 일반 신고와 함께 셈, 같은 작성자에 대한 미처리 신고가 있으면 `DUPLICATE_REPORT`) → 접수 행에 `target_review_id` 기록. 반환: report id.
 
+### 9.23 의견 보내기 `submit_feedback(p_category text, p_body text, p_page_path text default null, p_app_version text default null) returns uuid` (마이그레이션 13)
+
+베타 테스트용 앱 안 의견. 순서: `_require_actor(true, true)`(로그인·프로필·**탈퇴 요청 거부**·최초 설정 필요, **이용 제한 계정은 허용** — 신고와 같다) → category가 `bug`·`idea`·`other`가 아니면 `VALIDATION_FAILED`(category) → 본문 앞뒤 공백 제거 후 비었거나 1000자 초과 `VALIDATION_FAILED`(body) → 경로: 첫 `?` 또는 `#`부터 끝까지 지우고 앞뒤 공백 제거(빈 값 null) 뒤 200자 초과·`/`로 시작하지 않음·공백/제어 문자 `VALIDATION_FAILED`(page_path) → 버전: 앞뒤 공백 제거(빈 값 null) 뒤 40자 초과·허용 문자 밖 `VALIDATION_FAILED`(app_version) → 사용자 단위 advisory lock → 최근 24시간 10건 이상 `RATE_LIMITED`(feedback_24h) → insert. 반환: 의견 id. audit는 남기지 않는다(본문이 개인정보를 담을 수 있어 감사 로그에 복사하지 않음).
+
+- 프론트(`src/domain/feedback.ts`)는 같은 규칙으로 경로·버전을 미리 다듬고, 저장할 수 없는 값(너무 긴 경로 등)이면 null로 보낸다 — 경로·버전 때문에 의견 보내기가 실패하지 않게. 규칙이 같은지는 `supabase/tests/feedback.test.ts`가 비교한다.
+
+### 9.24 관리자 의견 RPC (마이그레이션 13, `is_admin()` 아니면 `NOT_ADMIN`)
+
+| 함수 | 동작 | audit |
+|---|---|---|
+| `admin_list_feedback(p_status text default 'new', p_limit int default 20, p_offset int default 0) returns jsonb` | `p_status`: `new`(null도 new)·`read`·`done`·`all`(전체), 그 밖 `VALIDATION_FAILED`(status). 최신순(`created_at desc, id`), limit 1~50. `{ items: AdminFeedbackItem[], total }`, `AdminFeedbackItem` = `{ id, category, body, pagePath\|null, appVersion\|null, status, adminNote\|null, createdAt, handledAt\|null, authorNickname\|null }` — 작성자는 **닉네임만**(이메일·사용자 id 없음, 탈퇴 요청 계정·프로필 없음은 null → 화면 "탈퇴한 사용자") | - |
+| `admin_update_feedback(p_id uuid, p_status text, p_note text default null) returns void` | 순서: `NOT_ADMIN` → status가 `new`·`read`·`done`이 아니면 `VALIDATION_FAILED`(status) → 메모 앞뒤 공백 제거(빈 값 null) 뒤 200자 초과 `VALIDATION_FAILED`(note) → 없음 `NOT_FOUND`(행 잠금). 메모는 **매번 덮어쓴다**. 확인함·처리 완료: `handled_at = now()`, `handled_by` = 처리한 관리자. 새 의견으로 되돌리면 둘 다 null | `admin.feedback_status`(from, to, note) |
+
 ## 10. 에러 코드
 
 | 코드 | 의미 | 주로 발생 | detail |
@@ -599,7 +637,7 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | `NICKNAME_TAKEN` | 닉네임 중복 | 프로필 | |
 | `CANNOT_REPORT_SELF` | 본인·본인 모임 신고 | 신고 | |
 | `DUPLICATE_REPORT` | 같은 대상 미처리 신고 존재 | 신고 | |
-| `RATE_LIMITED` | 횟수 제한 | 생성·신고 | `create_24h`, `open_meetings`, `report_24h` |
+| `RATE_LIMITED` | 횟수 제한 | 생성·신고·의견 보내기 | `create_24h`, `open_meetings`, `report_24h`, `feedback_24h`(마이그레이션 13) |
 | `REVIEW_NOT_ELIGIBLE` | 후기 자격 없음(마이그레이션 10) | 후기 작성·수정·삭제 | `not_participant`, `not_ended`, `window_closed`, `cancelled`, `absent`, `hidden` (삭제는 `window_closed`만) |
 
 - 위 코드는 모두 SQLSTATE `P0001` + `message = 코드`. supabase-js에서는 `error.code === 'P0001'`, `error.message`가 코드, `error.details`가 detail이다(PostgREST 응답 필드 이름 — 어댑터 구현 시 실제 응답으로 확인).
@@ -612,8 +650,9 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | 모임 생성 | 24시간 5개 | `meetings.created_at > now() - interval '24 hours'`(취소 포함) |
 | 진행 예정 주최 모임 | 동시에 10개 | `status in (open, closed) and start_at > now()` |
 | 신고 | 24시간 10건 | `reports.created_at` |
+| 의견 보내기(마이그레이션 13) | 24시간 10건 | `feedback.created_at` |
 
-- 같은 사용자의 동시 호출이 집계를 빠져나가지 않도록 생성·신고는 사용자 단위 `pg_advisory_xact_lock`으로 직렬화한다.
+- 같은 사용자의 동시 호출이 집계를 빠져나가지 않도록 생성·신고·의견 보내기는 사용자 단위 `pg_advisory_xact_lock`으로 직렬화한다.
 
 ## 12. 감사 로그 action
 
@@ -639,9 +678,10 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | `review.update` | review | meeting_id, fields(바뀐 필드 이름 배열) |
 | `review.delete` | review | meeting_id |
 | `admin.review_hidden` | review | hidden |
+| `admin.feedback_status` (마이그레이션 13) | feedback / 의견 id | from, to, note |
 
 - SQL Editor 수동 기록: `admin.role_grant`, `admin.role_revoke`([DEPLOYMENT §3.4](./DEPLOYMENT.md#34-최초-관리자-지정)).
-- `meta`에는 상태값·필드 이름·시각만 담고 신청 메시지·신고 본문·후기 한 줄 평·이메일·닉네임은 넣지 않는다. 예외: `admin.user_status`의 `note`는 관리자가 작성한 처리 메모다(이용자 입력 아님, ≤200). 숨김 사유·취소 사유는 meetings 컬럼에만 저장한다.
+- `meta`에는 상태값·필드 이름·시각만 담고 신청 메시지·신고 본문·후기 한 줄 평·이메일·닉네임은 넣지 않는다. 예외: `admin.user_status`·`admin.feedback_status`의 `note`는 관리자가 작성한 처리 메모다(이용자 입력 아님, ≤200 — 의견 본문은 넣지 않는다). 숨김 사유·취소 사유는 meetings 컬럼에만 저장한다.
 
 ## 13. 탈퇴·삭제와 FK 동작
 
@@ -656,6 +696,8 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | profiles → meeting_reviews.reviewer_id | cascade | 계정 삭제 시 그 사람의 후기 삭제(탈퇴 요청 단계에서는 남고 닉네임만 "탈퇴한 사용자") |
 | games → meeting_reviews.game_id | set null | 게임은 삭제 대신 비활성. 삭제되면 별점의 게임 연결만 끊기고 집계에서 빠진다 |
 | meeting_reviews → reports.target_review_id | set null | 후기를 지워도 신고 기록은 남는다(작성자 user 신고로) |
+| `auth.users` → feedback.user_id (마이그레이션 13) | cascade | 계정 삭제 시 그 사람의 의견도 삭제(탈퇴 요청 단계에서는 남고 관리자 목록에 "탈퇴한 사용자") |
+| `auth.users` → feedback.handled_by | set null | 처리한 관리자 계정을 지워도 의견과 처리 상태는 남는다 |
 
 ## 14. seed 정책
 
@@ -701,6 +743,7 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | 후기 작성자 신고 방식(공개 출력에 작성자 id가 없음) | 후기 id를 받는 `submit_review_report` + `reports.target_review_id`(마이그레이션 10). enum 추가 없이 기존 `user` 신고 규칙(중복·하루 10건)을 그대로 쓴다 |
 | 모임의 게임 연결 검증 | 활성 게임 + 게임 카테고리 = 모임 카테고리(`_meeting_input` 교체, 마이그레이션 10). 수정은 게임·카테고리 둘 다 그대로면 검사 안 함 |
 | 사람 평점 | 두지 않는다. 모임장은 긍정 칭찬 태그의 익명 집계만(§2.6) |
+| 베타 의견 창구 | 외부 폼 대신 앱 안 저장(`feedback` + RPC, 마이그레이션 13). 작성자 본인 조회 경로 없음, 관리자 목록은 닉네임만 |
 
 남은 항목:
 
@@ -709,6 +752,7 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | 확정 게스트를 모임장이 제외하는 기능 | MVP 제외. 필요 시 신고·관리자 처리 |
 | restricted 계정의 기존 주최 모임 | 자동 취소하지 않고 관리자가 숨김·취소 판단 |
 | 탈퇴 요청 없이 auth.users가 삭제된 미래 모임 | 신청만 막음(`host_missing`). 공개 목록에서 뺄지, 자동 취소할지 결정 필요 |
+| 의견(`feedback`) 보관 기간 | 제안 1년(개인정보처리방침 초안). 자동 삭제 작업은 없다 — 운영자가 SQL Editor로 정리하거나, 정식 출시 전에 정리 방법을 정한다 |
 | 실제 Supabase에서의 GRANT·RLS·트리거 재확인 | 개발 프로젝트 준비됨 — 1~9는 일부만 확인, 마이그레이션 10은 적용 후 [DEPLOYMENT §3.2.1](./DEPLOYMENT.md#321-새-마이그레이션-적용--push자동-배포-순서-마이그레이션-10-2026-11-30) 확인 SQL |
 
 ## 17. 프론트 어댑터용 RPC 시그니처 요약
@@ -782,6 +826,9 @@ MyProfile = {
 | `adminListGames()` | `admin_list_games()` | `Game[]` |
 | `adminSaveGame(id \| null, input)` | 테이블: `games.insert(row).select('id')` / `games.update(row).eq('id', id).select('id')`. row = `{ name, category_id, min_players, max_players, play_minutes, is_story, description, is_active }` | id |
 | `adminSetGameActive(id, isActive)` | 테이블: `games.update({ is_active }).eq('id', id).select('id')` | void |
+| `submitFeedback({ category, body, pagePath, appVersion })` (마이그레이션 13) | `submit_feedback({ p_category, p_body, p_page_path, p_app_version })` | 의견 id |
+| `adminListFeedback(status, page)` | `admin_list_feedback({ p_status, p_limit, p_offset })` — status `'all'`이면 전체 | `{ items: AdminFeedbackItem[], total }` |
+| `adminUpdateFeedback(id, status, note)` | `admin_update_feedback({ p_id, p_status, p_note })` — uuid가 아니면 요청 없이 `NOT_FOUND` | void |
 
 - 비로그인 상태에서 로그인 필요 RPC를 부르면 42501(권한 오류)이다. 어댑터는 세션이 없으면 `getMyProfile`·`getMyParticipation`을 호출하지 않고 null을, 그 밖의 로그인 필요 메서드는 호출 없이 `AUTH_REQUIRED`를 돌려준다.
 - uuid 형식이 아닌 id는 요청하지 않는다(조회 null, 쓰기 `NOT_FOUND`). PostgREST의 `22P02`(잘못된 uuid) 오류를 피하려는 것이다.

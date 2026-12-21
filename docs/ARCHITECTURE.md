@@ -1,6 +1,6 @@
 # 아키텍처
 
-상태: 베타·앱 출시 준비 반영 (2026-12-07 — 환경 변수 `VITE_FEEDBACK_URL`·빌드 전용 `TWA_*`와 `VITE_SITE_URL`의 링크 미리보기 용도 §11, 빌드가 만드는 링크 미리보기 주소·안드로이드 앱 연결 파일·앱 버전 값 §12). 이전: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript SDK 지연 로드 §4.2, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §11, 키가 있는 빌드만 CSP에 카카오 출처 §12, 결정 D11·D12). 이전: 모임 후기·평점 반영 (2026-11-30 — 게임 페이지 라우트, 후기·게임 어댑터 메서드 15개, mock 후기 규칙 모듈, 후기 대화상자. 실제 Pages 동작(SPA 폴백·헤더)은 2026-11-26 배포에서 확인). 이전: Phase 5 반영 (2026-11-25 — 보안 헤더 빌드 생성·SPA 폴백 방식·Zod jitless. Phase 3: Supabase 어댑터 구현)
+상태: 앱 안 의견 보내기 반영 (2026-12-22 — 폴더 구조 §3(`components/feedback/`, 관리자 의견 탭, mock `feedbackRules.ts`), `VITE_FEEDBACK_URL`의 바뀐 용도 §11, 마이그레이션 13). 이전: 베타·앱 출시 준비 반영 (2026-12-07 — 환경 변수 `VITE_FEEDBACK_URL`·빌드 전용 `TWA_*`와 `VITE_SITE_URL`의 링크 미리보기 용도 §11, 빌드가 만드는 링크 미리보기 주소·안드로이드 앱 연결 파일·앱 버전 값 §12). 이전: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript SDK 지연 로드 §4.2, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §11, 키가 있는 빌드만 CSP에 카카오 출처 §12, 결정 D11·D12). 이전: 모임 후기·평점 반영 (2026-11-30 — 게임 페이지 라우트, 후기·게임 어댑터 메서드 15개, mock 후기 규칙 모듈, 후기 대화상자. 실제 Pages 동작(SPA 폴백·헤더)은 2026-11-26 배포에서 확인). 이전: Phase 5 반영 (2026-11-25 — 보안 헤더 빌드 생성·SPA 폴백 방식·Zod jitless. Phase 3: Supabase 어댑터 구현)
 
 관련 문서: [PRD](./PRD.md) · [DB_SCHEMA](./DB_SCHEMA.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md) · [DEPLOYMENT](./DEPLOYMENT.md)
 
@@ -46,12 +46,14 @@ src/
     meeting/     목록 행, 날짜 스트립, 필터 바, 상세 CTA 패널, 참가자 행, 모임 폼(게임 선택 포함)
     venue/       공간 목록 행(VenueRow), 위치 지도(VenueMap — 카카오맵, 키·좌표가 있을 때만), 외부 지도 버튼(VenueMapLinks)
     review/      StarRating(별점 라디오 그룹·읽기 전용 별), ReviewDialog(게임 평가 + 모임장 칭찬, 신고·삭제 확인 전환)
-    admin/       관리자 탭(신고·모임·후기·사용자·공간·게임·카테고리)
+    admin/       관리자 탭(신고·모임·후기·사용자·공간·게임·카테고리·의견)
+    feedback/    FeedbackButton(푸터·마이 화면 — 로그인·최초 설정 확인 후 대화상자), FeedbackDialog(앱 안 의견 보내기)
   pages/         라우트 단위 페이지(게임 페이지 GamePage 포함)
   lib/           date(KST 포맷·범위 변환), filters(URL 쿼리 파싱·직렬화), env(환경 변수 검증),
                  externalUrl(https·지도 링크 허용 접두사), kakaoMapSdk(카카오맵 SDK 지연 로더·주소 검색 — npm 의존성 없음)
   domain/        categories, regions, meetingPhase(파생 상태), 검증 스키마(Zod)와 한도 상수,
-                 reviews(후기 규칙·칭찬 태그 허용 목록·마감 계산·폼 검증), games(게임 표시·관리자 폼 검증)
+                 reviews(후기 규칙·칭찬 태그 허용 목록·마감 계산·폼 검증), games(게임 표시·관리자 폼 검증),
+                 feedback(의견 종류·상태·한도, 보낸 화면 경로·앱 버전 정리 — 서버 submit_feedback과 같은 규칙)
   data/
     types.ts     도메인 타입(Meeting, Participant, Profile, Venue, Report ...)
     adapter.ts   DataAdapter 인터페이스, AppError
@@ -59,7 +61,8 @@ src/
     supabase/    Supabase 구현(동적 import): client(생성·최소 계약), keyGuard(service_role 거부),
                  adapter(RPC 매핑), auth(PKCE·콜백), rpcArgs(입력 → 인자), mapping(응답 검증·변환), errors(오류 분류)
     mock/        개발·E2E 전용 구현과 예시 데이터(동적 import). rules.ts(모임·신고·관리자), reviewRules.ts(게임·후기 —
-                 DB와 같은 판단 순서·오류 코드, adapter-contract-reviews.test.ts가 비교)
+                 DB와 같은 판단 순서·오류 코드, adapter-contract-reviews.test.ts가 비교), feedbackRules.ts(의견 보내기 —
+                 adapter-contract-feedback.test.ts가 비교)
     unconfigured.ts  설정 없는 프로덕션용 빈 구현
 supabase/
   migrations/    YYYYMMDDHHMMSS_<name>.sql
@@ -208,7 +211,7 @@ npm 패키지를 넣지 않고 런타임에 `<script>`로 불러온다(`src/lib/
 | `VITE_AUTH_KAKAO_ENABLED` | 선택 | 공개 | `true`일 때만 Kakao 버튼 노출 |
 | `VITE_SITE_URL` | 선택 | 공개 | 서비스 기준 URL. 공유 링크에 쓰고, 운영 빌드에서 https origin(경로 없이)이면 링크 미리보기 `og:image`·`og:url`의 절대 주소에도 쓴다(§12). OAuth `redirectTo`는 `window.location.origin` 기준(프리뷰 배포가 운영 주소로 돌아가지 않도록) |
 | `VITE_KAKAO_MAP_JS_KEY` | 선택 | 번들에 포함(공개 — 등록한 사이트 도메인에서만 동작) | 카카오맵 **JavaScript 키**. 있으면 공간 상세 지도·관리자 "주소로 좌표 찾기"를 켜고 CSP에 카카오 출처를 더한다(§4.2, [SECURITY §7.1](./SECURITY.md#71-카카오맵-sdk와-csp-2026-12-02)). REST API 키·Admin 키 금지 |
-| `VITE_FEEDBACK_URL` | 선택 | 번들에 포함(공개) | 의견 보내기 주소(베타 테스트 설문·폼, https만 — `src/lib/feedbackUrl.ts`). 있으면 마이 화면 "앱 정보"와 푸터에 외부 링크. 값이 있는데 https가 아니면 빌드 실패([SECURITY §6](./SECURITY.md#6-xss와-외부-링크)) |
+| `VITE_FEEDBACK_URL` | 선택 | 번들에 포함(공개) | 테스터끼리 이야기하는 외부 공간 주소(https만 — `src/lib/feedbackUrl.ts`). 있으면 앱 안 "의견 보내기" 대화상자 아래에 "다른 테스터와 이야기하기(외부)" 링크(2026-12-22부터 — 의견 자체는 앱 안에서 DB에 저장, 마이그레이션 13). 값이 있는데 https가 아니면 빌드 실패([SECURITY §6](./SECURITY.md#6-xss와-외부-링크)) |
 | `TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS` | 선택(함께) | **빌드 전용**(번들에 들어가지 않음) | 안드로이드 앱(TWA) 패키지 이름·서명 인증서 지문. 둘 다 있으면 빌드가 `/.well-known/assetlinks.json`을 만든다. 하나만 있거나 형식이 틀리면 빌드 실패([APP_RELEASE](./APP_RELEASE.md)) |
 
 - 형식은 루트의 `.env.example`을 따른다. 로컬 값은 `.env.local`(Git 제외)에 둔다.

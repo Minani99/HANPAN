@@ -127,5 +127,11 @@ export function createUnconfiguredAdapter(): DataAdapter {
     },
     adminSaveGame: unconfigured,
     adminSetGameActive: unconfigured,
+    // 의견 보내기: 쓰기는 SERVICE_UNCONFIGURED, 관리자 조회는 빈 결과
+    submitFeedback: unconfigured,
+    async adminListFeedback() {
+      return { items: [], total: 0 };
+    },
+    adminUpdateFeedback: unconfigured,
   };
 }

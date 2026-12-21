@@ -138,7 +138,7 @@ export default defineConfig(({ command, mode }) => {
     if (command === 'build') throw new Error(`${message} 빌드를 중단합니다.`);
     console.warn(message);
   }
-  // 의견 보내기 주소: 값이 있는데 https 주소가 아니면(javascript:·http: 등) 빌드를 멈춘다(개발 서버는 경고 — 앱은 링크를 숨김). 값은 출력하지 않는다.
+  // 테스터 대화 공간 주소(의견 보내기 대화상자 아래 링크): 값이 있는데 https 주소가 아니면(javascript:·http: 등) 빌드를 멈춘다(개발 서버는 경고 — 앱은 링크를 숨김). 값은 출력하지 않는다.
   if (parseFeedbackUrl(publicEnv.VITE_FEEDBACK_URL).status === 'invalid') {
     if (command === 'build') throw new Error(`${FEEDBACK_URL_INVALID_MESSAGE} 빌드를 중단합니다.`);
     console.warn(FEEDBACK_URL_INVALID_MESSAGE);

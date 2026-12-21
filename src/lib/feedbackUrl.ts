@@ -1,5 +1,6 @@
 /**
- * 의견 보내기 주소(VITE_FEEDBACK_URL — 베타 테스트 설문·폼 등, 선택). docs/BETA_TEST.md
+ * 테스터끼리 이야기하는 외부 공간 주소(VITE_FEEDBACK_URL — 단체 대화방·게시판 등, 선택). docs/BETA_TEST.md
+ * 있으면 앱 안 의견 보내기 대화상자 아래에 "다른 테스터와 이야기하기(외부)" 링크를 둔다(의견 자체는 앱 안에서 저장 — 마이그레이션 13).
  * - 비우면 링크를 보여 주지 않는다.
  * - 앞뒤 공백만 정리하고, https만·호스트 있음·사용자 정보(user:pass@) 없음·500자 이하(외부 링크 safeExternalUrl과 같은 규칙 —
  *   externalUrl.ts, docs/SECURITY.md §6). 가운데 공백·제어 문자도 거부한다(URL 파서가 조용히 지우거나 바꾸기 전에).
@@ -32,4 +33,4 @@ export function parseFeedbackUrl(raw: string | null | undefined): FeedbackUrlRes
 
 /** 빌드 실패·개발 서버 경고 문구(입력값은 넣지 않는다) */
 export const FEEDBACK_URL_INVALID_MESSAGE =
-  'VITE_FEEDBACK_URL 형식이 올바르지 않습니다(https:// 주소만, 공백·사용자 정보 없이 500자 이하). 비우면 의견 보내기 링크를 숨깁니다.';
+  'VITE_FEEDBACK_URL 형식이 올바르지 않습니다(https:// 주소만, 공백·사용자 정보 없이 500자 이하). 비우면 "다른 테스터와 이야기하기" 링크를 숨깁니다.';

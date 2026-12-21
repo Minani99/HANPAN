@@ -12,6 +12,7 @@
  * - 참가 행은 모임의 인원 수(confirmed/pending/waitlist, 모임장 포함)와 정확히 맞게 생성한다(seed.test.ts가 검사).
  * - 예시 게임(SEED_GAMES, v3): 일반 게임은 흔한 이름(코드네임·아발론·카탄 등), 스토리형 시나리오는 실제 상표명 대신
  *   '[예시] 저택의 마지막 밤' 같은 일반 이름을 쓴다. 일부 모임이 게임에 연결되고(gameId), 끝난 모임에 예시 후기가 있다.
+ * - 예시 의견(v5, 마이그레이션 13): 관리자 '의견' 탭 확인용 2건(예시 게스트가 보냄, 본문은 '[예시]'로 시작).
  */
 import { CATEGORIES } from '../../domain/categories';
 import type {
@@ -28,6 +29,7 @@ import { addDaysToDateKey, kstDateTimeToIso, toKstDateKey } from '../../lib/date
 import type {
   MockCategoryRecord,
   MockDb,
+  MockFeedbackRecord,
   MockGameRecord,
   MockMeetingRecord,
   MockParticipantRecord,
@@ -1173,6 +1175,42 @@ function createSeedReports(now: Date, meetings: readonly MockMeetingRecord[]): M
   return reports;
 }
 
+/**
+ * 관리자 '의견' 탭 확인용 예시 의견(마이그레이션 13). 예시 게스트가 보냈고 본문은 '[예시]'로 시작한다.
+ * 새 의견 1건 + 처리 완료 1건(관리자 메모 포함).
+ */
+function createSeedFeedback(now: Date): MockFeedbackRecord[] {
+  const at = (hoursAgo: number) => new Date(now.getTime() - hoursAgo * HOUR_MS).toISOString();
+  return [
+    {
+      id: 'seed-feedback-01',
+      userId: seedGuestId(3),
+      category: 'bug',
+      body: '[예시] 지역 선택 창을 닫으면 화면이 맨 위로 올라가요.\n휴대폰에서 두 번 겪었어요.',
+      pagePath: '/meetings',
+      appVersion: '0.9.0 local',
+      status: 'new',
+      adminNote: null,
+      createdAt: at(3),
+      handledAt: null,
+      handledBy: null,
+    },
+    {
+      id: 'seed-feedback-02',
+      userId: seedGuestId(4),
+      category: 'idea',
+      body: '[예시] 모임 시작 하루 전에 알림을 받으면 좋겠어요.',
+      pagePath: '/my/meetings',
+      appVersion: '0.9.0 local',
+      status: 'done',
+      adminNote: '[예시] 알림은 다음 단계에서 검토',
+      createdAt: at(30),
+      handledAt: at(20),
+      handledBy: DEV_ACCOUNT_IDS.admin,
+    },
+  ];
+}
+
 /* ------------------------------------------------------------------ */
 /* 예시 후기 (끝난 모임의 확정 참가자만 — 자격 규칙과 같다)                  */
 /* ------------------------------------------------------------------ */
@@ -1311,7 +1349,7 @@ function createSeedReviews(
 
 /**
  * 개발용 mock 저장소 초기 상태: 예시 모임 + 테스트 계정·예시 사용자 + 인원 수와 일치하는 참가 행
- * + 예시 공간·카테고리·신고. meetings를 넘기면 그 모임으로 만든다(테스트용). 같은 now면 항상 같은 결과.
+ * + 예시 공간·카테고리·신고·게임·후기·의견. meetings를 넘기면 그 모임으로 만든다(테스트용). 같은 now면 항상 같은 결과.
  */
 export function createSeedDb(now: Date, meetings: readonly MockMeetingRecord[] = createSeedMeetings(now)): MockDb {
   const specById = new Map(SPECS.map((spec) => [spec.id, spec]));
@@ -1332,6 +1370,8 @@ export function createSeedDb(now: Date, meetings: readonly MockMeetingRecord[] =
     categories: createSeedCategories(),
     games: createSeedGames(now),
     reviews: createSeedReviews(ownMeetings, participants),
+    // 작성자 프로필이 있는 의견만(테스트가 다른 모임을 넘긴 경우 대비)
+    feedback: createSeedFeedback(now).filter((item) => profiles.some((profile) => profile.id === item.userId)),
     seq: 1,
   };
 }

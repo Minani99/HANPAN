@@ -554,6 +554,47 @@ export interface GameInput {
   isActive: boolean;
 }
 
+/* ------------------------------------------------------------------ */
+/* 의견 보내기 (마이그레이션 13 — docs/DB_SCHEMA.md §2.7·§9.23·§9.24)      */
+/* ------------------------------------------------------------------ */
+
+/** 의견 종류: 버그·불편 / 바라는 기능 / 그 밖 */
+export type FeedbackCategory = 'bug' | 'idea' | 'other';
+
+/** 의견 처리 상태: 새 의견 / 확인함 / 처리 완료 */
+export type FeedbackStatus = 'new' | 'read' | 'done';
+
+/** 관리자 의견 목록 필터. 'all'이면 전체 */
+export type FeedbackStatusFilter = FeedbackStatus | 'all';
+
+/** 의견 보내기 입력(submit_feedback) */
+export interface FeedbackInput {
+  category: FeedbackCategory;
+  /** 앞뒤 공백 제거 후 1~1000자 */
+  body: string;
+  /** 대화상자를 연 화면의 경로('/'로 시작, 쿼리·해시 없음, 200자). 서버도 '?'·'#' 뒤를 잘라 낸다. 모르면 null */
+  pagePath: string | null;
+  /** 앱 버전·빌드(예: '0.9.0 abc1234', 40자). 모르면 null */
+  appVersion: string | null;
+}
+
+/** 관리자 의견 목록의 한 건. 작성자는 닉네임만(이메일·사용자 id 없음) */
+export interface AdminFeedbackItem {
+  id: string;
+  category: FeedbackCategory;
+  body: string;
+  pagePath: string | null;
+  appVersion: string | null;
+  status: FeedbackStatus;
+  /** 관리자 메모(작성자에게 보이지 않는다) */
+  adminNote: string | null;
+  createdAt: string;
+  /** 확인함·처리 완료로 바꾼 시각. 새 의견이면 null */
+  handledAt: string | null;
+  /** 탈퇴 요청·삭제된 작성자는 null(화면에는 '탈퇴한 사용자') */
+  authorNickname: string | null;
+}
+
 /** mock 전용: 로그인 화면의 개발용 테스트 계정 */
 export interface DevAccount {
   id: string;

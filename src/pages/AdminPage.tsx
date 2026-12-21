@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { AdminCategoriesTab } from '../components/admin/AdminCategoriesTab';
+import { AdminFeedbackTab } from '../components/admin/AdminFeedbackTab';
 import { AdminGamesTab } from '../components/admin/AdminGamesTab';
 import { AdminMeetingsTab } from '../components/admin/AdminMeetingsTab';
 import { AdminReportsTab } from '../components/admin/AdminReportsTab';
@@ -14,7 +15,7 @@ import { ButtonLink } from '../components/ui/Button';
 import { Tabs, tabId, tabPanelId, type TabItem } from '../components/ui/Tabs';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
-export type AdminTab = 'reports' | 'meetings' | 'reviews' | 'users' | 'venues' | 'games' | 'categories';
+export type AdminTab = 'reports' | 'meetings' | 'reviews' | 'users' | 'venues' | 'games' | 'categories' | 'feedback';
 
 const TABS: readonly TabItem<AdminTab>[] = [
   { value: 'reports', label: '신고' },
@@ -24,6 +25,7 @@ const TABS: readonly TabItem<AdminTab>[] = [
   { value: 'venues', label: '공간' },
   { value: 'games', label: '게임' },
   { value: 'categories', label: '카테고리' },
+  { value: 'feedback', label: '의견' },
 ];
 
 function isAdminTab(value: string | null): value is AdminTab {
@@ -84,6 +86,7 @@ export function AdminPage() {
         {tab === 'venues' ? <AdminVenuesTab /> : null}
         {tab === 'games' ? <AdminGamesTab /> : null}
         {tab === 'categories' ? <AdminCategoriesTab /> : null}
+        {tab === 'feedback' ? <AdminFeedbackTab /> : null}
       </div>
     </PageContainer>
   );

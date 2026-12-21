@@ -22,6 +22,9 @@ const CONTACT_MAP_FILE = '20261202000100_venue_contact_map.sql';
 /** 마이그레이션 11까지 적용한 프로젝트(2026-12-03 기준 — 마이그레이션 12를 붙여 넣는 단계) */
 const APPLIED_UNTIL_V11 = '20261202000100';
 const REGIONS_V2_FILE = '20261203000100_regions_v2.sql';
+/** 마이그레이션 12까지 적용한 프로젝트(2026-12-22 기준 — 마이그레이션 13을 붙여 넣는 단계) */
+const APPLIED_UNTIL_V12 = '20261203000100';
+const FEEDBACK_FILE = '20261208000100_feedback.sql';
 
 afterAll(() => {
   rmSync(tempDir, { recursive: true, force: true });
@@ -112,17 +115,19 @@ describe('db:bundle', () => {
     }
   }, 60_000);
 
-  it(`--after ${APPLIED_UNTIL_V10}: 마이그레이션 11·12 두 파일만 담고(begin … commit), 1~10을 적용한 DB에 한 트랜잭션으로 적용된다`, async () => {
+  it(`--after ${APPLIED_UNTIL_V10}: 마이그레이션 11·12·13 세 파일만 담고(begin … commit), 1~10을 적용한 DB에 한 트랜잭션으로 적용된다`, async () => {
     const output = join(tempDir, 'after-v10.sql');
     const run = runBundle(['--after', APPLIED_UNTIL_V10, output]);
     expect(run.status, run.stderr).toBe(0);
     const bundle = readFileSync(output, 'utf8');
     const names = migrationFiles().map((file) => basename(file));
     const newer = names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V10);
-    expect(newer).toEqual([CONTACT_MAP_FILE, REGIONS_V2_FILE]);
+    expect(newer).toEqual([CONTACT_MAP_FILE, REGIONS_V2_FILE, FEEDBACK_FILE]);
     expect(bundle).toContain(`-- ${CONTACT_MAP_FILE}`);
     expect(bundle).toContain(`-- ${REGIONS_V2_FILE}`);
+    expect(bundle).toContain(`-- ${FEEDBACK_FILE}`);
     expect(bundle.indexOf(`-- ${CONTACT_MAP_FILE}`)).toBeLessThan(bundle.indexOf(`-- ${REGIONS_V2_FILE}`));
+    expect(bundle.indexOf(`-- ${REGIONS_V2_FILE}`)).toBeLessThan(bundle.indexOf(`-- ${FEEDBACK_FILE}`));
     for (const name of names.filter((item) => !newer.includes(item))) expect(bundle).not.toContain(`-- ${name}\n`);
     expect(bundle).toMatch(/^begin;$/m);
     expect(bundle.trimEnd().endsWith('commit;')).toBe(true);
@@ -176,16 +181,17 @@ describe('db:bundle', () => {
     }
   }, 60_000);
 
-  it(`--after ${APPLIED_UNTIL_V11}: 마이그레이션 12 한 파일만 담고(begin … commit), 1~11을 적용한 DB(기존 데이터·운영자가 바꾼 권역 이름)에 적용된다`, async () => {
+  it(`--after ${APPLIED_UNTIL_V11}: 마이그레이션 12·13 두 파일만 담고(begin … commit), 1~11을 적용한 DB(기존 데이터·운영자가 바꾼 권역 이름)에 적용된다`, async () => {
     const output = join(tempDir, 'after-v11.sql');
     const run = runBundle(['--after', APPLIED_UNTIL_V11, output]);
     expect(run.status, run.stderr).toBe(0);
     const bundle = readFileSync(output, 'utf8');
     const names = migrationFiles().map((file) => basename(file));
-    expect(names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V11)).toEqual([REGIONS_V2_FILE]);
+    expect(names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V11)).toEqual([REGIONS_V2_FILE, FEEDBACK_FILE]);
     expect(bundle).toContain(`-- ${REGIONS_V2_FILE}`);
-    expect(bundle).toContain(`마이그레이션 ${names.length - 1}개를 이미 적용한 프로젝트`);
-    for (const name of names.filter((item) => item !== REGIONS_V2_FILE)) expect(bundle).not.toContain(`-- ${name}\n`);
+    expect(bundle).toContain(`-- ${FEEDBACK_FILE}`);
+    expect(bundle).toContain(`마이그레이션 ${names.length - 2}개를 이미 적용한 프로젝트`);
+    for (const name of names.filter((item) => item !== REGIONS_V2_FILE && item !== FEEDBACK_FILE)) expect(bundle).not.toContain(`-- ${name}\n`);
     expect(bundle).toMatch(/^begin;$/m);
     expect(bundle.trimEnd().endsWith('commit;')).toBe(true);
     expect(bundle).not.toContain('HANPAN_DEV_SEED_MARKER');
@@ -212,11 +218,64 @@ describe('db:bundle', () => {
       ]);
       expect(regions.rows[0]?.name).toBe('둔산·탄방·삼천');
       expect((await pg.query<{ region_code: string }>(`select region_code from public.venues`)).rows).toEqual([{ region_code: 'dunsan_tanbang' }]);
-      // 같은 묶음을 다시 실행해도 10행(멱등 — 실수로 두 번 붙여 넣어도 안전)
-      await pg.exec(bundle);
+      // 마이그레이션 12만 다시 실행해도 10행(멱등 — 실수로 두 번 붙여 넣어도 안전)
+      await pg.exec(readSql(migrationFiles().find((path) => basename(path) === REGIONS_V2_FILE)!));
       expect((await pg.query<{ n: number }>(`select count(*)::int as n from public.regions`)).rows[0]?.n).toBe(10);
     } finally {
       await pg.close();
+    }
+  }, 60_000);
+
+  it(`--after ${APPLIED_UNTIL_V12}: 마이그레이션 13 한 파일만 담고(begin … commit), 1~12를 적용한 DB(기존 사용자·신고 있음)에 적용된다`, async () => {
+    const output = join(tempDir, 'after-v12.sql');
+    const run = runBundle(['--after', APPLIED_UNTIL_V12, output]);
+    expect(run.status, run.stderr).toBe(0);
+    const bundle = readFileSync(output, 'utf8');
+    const names = migrationFiles().map((file) => basename(file));
+    expect(names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V12)).toEqual([FEEDBACK_FILE]);
+    expect(bundle).toContain(`-- ${FEEDBACK_FILE}`);
+    expect(bundle).toContain(`마이그레이션 ${names.length - 1}개를 이미 적용한 프로젝트`);
+    for (const name of names.filter((item) => item !== FEEDBACK_FILE)) expect(bundle).not.toContain(`-- ${name}\n`);
+    expect(bundle).toMatch(/^begin;$/m);
+    expect(bundle.trimEnd().endsWith('commit;')).toBe(true);
+    expect(bundle).not.toContain('HANPAN_DEV_SEED_MARKER');
+
+    const pg = await PGlite.create();
+    try {
+      await pg.exec(SUPABASE_STUB_SQL);
+      for (const file of migrationFiles().filter((path) => basename(path).slice(0, 14) <= APPLIED_UNTIL_V12)) await pg.exec(readSql(file));
+      expect((await pg.query<{ t: string | null }>(`select to_regclass('public.feedback')::text as t`)).rows[0]?.t).toBeNull();
+      await pg.exec(`insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000aa', 'before@example.test')`);
+      const before = await pg.query<{ n: number }>(`select count(*)::int as n from public.profiles`);
+      await pg.exec(bundle);
+      const result = await pg.query<{ feedback: boolean; rls: boolean; fns: number; profiles: number }>(
+        `select to_regclass('public.feedback') is not null as feedback,
+                (select relrowsecurity from pg_class where oid = 'public.feedback'::regclass) as rls,
+                (select count(*)::int from pg_proc where proname in ('submit_feedback', 'admin_list_feedback', 'admin_update_feedback')) as fns,
+                (select count(*)::int from public.profiles) as profiles`,
+      );
+      expect(result.rows[0]).toEqual({ feedback: true, rls: true, fns: 3, profiles: before.rows[0]?.n });
+    } finally {
+      await pg.close();
+    }
+  }, 60_000);
+
+  it('마이그레이션 13만 1~12 뒤에 명시적인 한 트랜잭션(begin … commit)으로 적용해도, 파일 그대로(트랜잭션 없이) 적용해도 성공한다', async () => {
+    for (const wrap of [true, false]) {
+      const pg = await PGlite.create();
+      try {
+        await pg.exec(SUPABASE_STUB_SQL);
+        const files = migrationFiles();
+        for (const file of files.filter((path) => basename(path).slice(0, 14) <= APPLIED_UNTIL_V12)) await pg.exec(readSql(file));
+        const sql = readSql(files.find((path) => basename(path) === FEEDBACK_FILE)!);
+        await pg.exec(wrap ? `begin;\n${sql}\ncommit;` : sql);
+        const constraints = await pg.query<{ n: number }>(
+          `select count(*)::int as n from pg_constraint where conrelid = 'public.feedback'::regclass and contype = 'c'`,
+        );
+        expect(constraints.rows[0]?.n, `wrap=${wrap}`).toBe(8);
+      } finally {
+        await pg.close();
+      }
     }
   }, 60_000);
 

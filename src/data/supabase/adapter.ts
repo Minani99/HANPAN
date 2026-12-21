@@ -22,6 +22,7 @@ import { toDataAdapterError, toTableWriteError } from './errors';
 import {
   isUuid,
   parseAdminCategories,
+  parseAdminFeedbackPage,
   parseAdminMeetingPage,
   parseAdminReportPage,
   parseAdminReviewPage,
@@ -43,6 +44,7 @@ import {
   parseCategories,
   parseCreatedMeetingId,
   parseDecision,
+  parseFeedbackId,
   parseMeetingOrNull,
   parseMeetingPage,
   parseMyMeetings,
@@ -53,6 +55,7 @@ import {
   toMyProfile,
 } from './mapping';
 import {
+  toAdminFeedbackArgs,
   toAdminMeetingArgs,
   toAdminReportArgs,
   toAdminReviewArgs,
@@ -64,6 +67,7 @@ import {
   toListVenuesArgs,
   toMeetingPayload,
   toProfilePayload,
+  toSubmitFeedbackArgs,
   toVenueRow,
 } from './rpcArgs';
 
@@ -396,6 +400,20 @@ export function createSupabaseAdapter({ client, kakaoAuthEnabled, browser }: Sup
     async adminSetGameActive(id, isActive) {
       if (!isUuid(id)) throw new DataAdapterError('NOT_FOUND', { detail: 'invalid_id' });
       await updateOne('games', id, { is_active: isActive });
+    },
+
+    /* ---- 의견 보내기 (마이그레이션 13) ---- */
+
+    async submitFeedback(input) {
+      return parseFeedbackId(await callAuthed('submit_feedback', toSubmitFeedbackArgs(input)));
+    },
+
+    async adminListFeedback(status, page) {
+      return parseAdminFeedbackPage(await callAuthed('admin_list_feedback', toAdminFeedbackArgs(status, page)));
+    },
+
+    async adminUpdateFeedback(id, status, note) {
+      await callAuthed('admin_update_feedback', { p_id: id, p_status: status, p_note: note }, [id]);
     },
   };
 }

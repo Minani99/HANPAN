@@ -1,6 +1,6 @@
 # 배포·설정 가이드 (Supabase + Cloudflare Pages)
 
-상태: 베타·앱 출시 준비 (2026-12-07 — §2에 `VITE_FEEDBACK_URL`(의견 보내기 링크)·`TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS`(안드로이드 앱 연결 파일, 빌드 전용)과 `VITE_SITE_URL`의 링크 미리보기 용도 추가. 값은 아직 넣지 않았다 — 절차는 [BETA_TEST](./BETA_TEST.md)·[APP_RELEASE](./APP_RELEASE.md)). 이전: 카카오 로그인 켬 (2026-12-04 — 개발 프로젝트·공유 사이트, 실제 설정 순서와 함정 §5, Pages `VITE_AUTH_KAKAO_ENABLED=true` §2·§7). 이전: 개발 프로젝트 적용 결과 반영 (2026-12-03 — 마이그레이션 11(2026-12-02)·12(2026-12-03) 적용 결과 §3.2.2·§3.2.3, 카카오맵 키 설정·고친 CSP 빌드 확인 §5.1, 관리자 화면으로 공간 12곳 입력 §8.1). 이전: 대전 권역 추가 (2026-12-03 — 마이그레이션 12 적용 → push 순서와 확인 SQL §3.2.3, 권역 추가는 DB 행 먼저·새 코드 사용은 프론트 배포 뒤). 이전: 공간 연락처·지도 추가 (2026-12-02 — 마이그레이션 11 적용 → push 순서와 확인 SQL §3.2.2, 카카오맵 JavaScript 키 설정 순서·실제 키 확인 체크리스트 §5.1, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §2·§7). 이전: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·운영 배포는 `BLOCKED:`(운영 프로젝트의 Kakao provider도 그때 따로 설정)
+상태: 앱 안 의견 보내기 (2026-12-22 — 마이그레이션 13 적용 → push 순서와 확인 SQL §3.2.4, `VITE_FEEDBACK_URL`은 이제 의견 보내기 대화상자 아래 "다른 테스터와 이야기하기(외부)" 링크 §2. 개발 프로젝트에는 아직 적용 전). 이전: 베타·앱 출시 준비 (2026-12-07 — §2에 `VITE_FEEDBACK_URL`(의견 보내기 링크)·`TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS`(안드로이드 앱 연결 파일, 빌드 전용)과 `VITE_SITE_URL`의 링크 미리보기 용도 추가. 값은 아직 넣지 않았다 — 절차는 [BETA_TEST](./BETA_TEST.md)·[APP_RELEASE](./APP_RELEASE.md)). 이전: 카카오 로그인 켬 (2026-12-04 — 개발 프로젝트·공유 사이트, 실제 설정 순서와 함정 §5, Pages `VITE_AUTH_KAKAO_ENABLED=true` §2·§7). 이전: 개발 프로젝트 적용 결과 반영 (2026-12-03 — 마이그레이션 11(2026-12-02)·12(2026-12-03) 적용 결과 §3.2.2·§3.2.3, 카카오맵 키 설정·고친 CSP 빌드 확인 §5.1, 관리자 화면으로 공간 12곳 입력 §8.1). 이전: 대전 권역 추가 (2026-12-03 — 마이그레이션 12 적용 → push 순서와 확인 SQL §3.2.3, 권역 추가는 DB 행 먼저·새 코드 사용은 프론트 배포 뒤). 이전: 공간 연락처·지도 추가 (2026-12-02 — 마이그레이션 11 적용 → push 순서와 확인 SQL §3.2.2, 카카오맵 JavaScript 키 설정 순서·실제 키 확인 체크리스트 §5.1, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §2·§7). 이전: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·운영 배포는 `BLOCKED:`(운영 프로젝트의 Kakao provider도 그때 따로 설정)
 
 > **현재 상태(2026-11-26, 2026-12-04 갱신):** **개발용** Supabase 프로젝트와 Google OAuth 클라이언트(게시 상태 "테스트 중")를 만들고, 로컬 개발 서버(`.env.local`)에서 로그인 왕복과 핵심 흐름 일부를 확인했다(§6.1). 같은 날 **개발용 Supabase에 연결된 공유·체험용 사이트**를 Cloudflare Pages에 배포했다(§7·§8). **운영 출시가 아니다**(§8.1). 2026-12-02~03에는 개발 프로젝트에 마이그레이션 11·12를 적용하고(§3.2.2·§3.2.3), Kakao Developers 앱의 카카오맵 JavaScript 키를 Pages에 넣어 공유 사이트에서 지도와 주소 검색을 확인했다(§5.1). 2026-12-04에는 개발 프로젝트에 Kakao provider를 켜고 공유 사이트에서 카카오 로그인에 성공했다(§5 — Supabase Auth 로그로 확인). 두 번째 계정이 필요한 흐름·동시 신청 경쟁은 아직 확인하지 않았다. **운영** Supabase 프로젝트와 운영 도메인은 아직 없다(`BLOCKED:`).
 > 아래 외부 콘솔 단계는 모두 **사용자가 직접** 수행한다. 실제 운영 배포는 사용자 승인 후에만 한다.
@@ -42,8 +42,8 @@
 | `VITE_AUTH_KAKAO_ENABLED` | 선택(기본 꺼짐) | 공개 | Kakao provider 설정을 끝낸 운영 프로젝트면 `true` | 개발용 프로젝트 설정에 맞춤 |
 | `VITE_SITE_URL` | 선택 | 공개 | 운영 주소(모임 공유 링크용. OAuth와 무관). **https origin(경로 없이)이면 링크 미리보기 `og:image`를 절대 주소로 만들고 `og:url`을 넣는다**(2026-12-07). 비우거나 http면 그림 주소가 상대 주소로 남아 메신저 미리보기에 그림이 안 나올 수 있다(빌드는 계속, 로그 한 줄) | 비움(현재 주소 사용) 또는 프리뷰 주소 |
 | `VITE_KAKAO_MAP_JS_KEY` | 선택(비우면 지도 없음 — 주소·외부 지도 링크만) | 공개(번들에 들어감 — 등록한 사이트 도메인에서만 동작, CSP에 카카오 출처가 추가됨) | Kakao Developers 앱의 **JavaScript 키**(§5.1). REST API 키·Admin 키는 절대 넣지 않는다 | 같은 키(미리 보기 주소를 플랫폼 Web 사이트 도메인에 등록해야 지도가 뜬다) 또는 비움 |
-| `VITE_FEEDBACK_URL` | 선택(비우면 링크 없음) | 공개(번들에 들어감) | 의견 보내기 주소(베타 테스트 설문·폼 등, **https만**). 있으면 마이 화면 "앱 정보"와 푸터에 "의견 보내기(외부)" 링크(새 창) — [BETA_TEST §2](./BETA_TEST.md#2-시작-전-체크-운영자) | 같은 값 또는 비움 |
-| `TWA_PACKAGE_NAME` | 선택(안드로이드 앱을 낼 때만) | 비밀 아님(스토어에 공개되는 값). **빌드 전용** — `VITE_`가 아니라 번들에 들어가지 않는다 | 안드로이드 앱 패키지 이름. `TWA_SHA256_FINGERPRINTS`와 **함께** 넣으면 빌드가 `/.well-known/assetlinks.json`을 만든다 — [APP_RELEASE §2.4](./APP_RELEASE.md#24-사이트에-연결-파일-올리기-설정만으로) | 비움(앱은 운영 도메인만 연다) |
+| `VITE_FEEDBACK_URL` | 선택(비우면 링크 없음) | 공개(번들에 들어감) | 테스터끼리 이야기하는 외부 공간 주소(단체 대화방·게시판 등, **https만**). 있으면 앱 안 "의견 보내기" 대화상자 아래에 "다른 테스터와 이야기하기(외부)" 링크(새 창). **의견 자체는 앱 안에서 DB에 저장되므로 이 값과 무관하다**(2026-12-22 — 마이그레이션 13, 이전의 마이·푸터 외부 링크는 앱 안 버튼으로 바뀜) — [BETA_TEST §2](./BETA_TEST.md#2-시작-전-체크-운영자) | 같은 값 또는 비움 |
+| `TWA_PACKAGE_NAME` | 선택(안드로이드 앱을 낼 때만) | 비밀 아님(스토어에 공개되는 값). **빌드 전용** — `VITE_`가 아니라 번들에 들어가지 않는다 | 안드로이드 앱 패키지 이름 `kr.hanpan.app`(2026-12-22 결정 — 스토어에 공개되는 값). `TWA_SHA256_FINGERPRINTS`와 **함께** 넣으면 빌드가 `/.well-known/assetlinks.json`을 만든다 — [APP_RELEASE §2.4](./APP_RELEASE.md#24-사이트에-연결-파일-올리기-설정만으로) | 비움(앱은 운영 도메인만 연다) |
 | `TWA_SHA256_FINGERPRINTS` | 선택(위와 함께) | 비밀 아님(연결 파일로 공개됨). 그래도 **저장소·문서에는 적지 않는다** | Play Console의 앱 서명 키 인증서 SHA-256 지문(`AA:BB:…` 32바이트). 직접 설치 시험용 업로드 키 지문은 쉼표로 더한다 | 비움 |
 | `NODE_VERSION` | 선택 | 비밀 아님 | 보통 비움(`.nvmrc`의 `24.18.0`을 씀). `.nvmrc`를 못 읽는 빌드 이미지면 `24.18.0` | 같음 |
 
@@ -92,7 +92,7 @@
 두 방법 중 하나로 통일한다. 섞어 쓰면 적용 이력이 어긋난다. **`supabase/seed.sql`(개발용 예시 데이터)은 운영 프로젝트에서 절대 실행하지 않는다.**
 
 **A. SQL Editor(도구 설치 불필요, 권장)**
-1. 빈 프로젝트에 처음 적용할 때: `npm run db:bundle` → `supabase/.bundle/all-migrations.sql`(Git 제외)을 열어 전체를 SQL Editor에 붙여 넣고 실행한다. 마이그레이션 파일(`supabase/migrations/*.sql`, 현재 12개)을 파일명 순서로 이어 붙인 것이며 seed는 들어 있지 않다(DB 테스트 `bundle.test.ts`가 빈 DB에 한 번에 적용되는지 확인).
+1. 빈 프로젝트에 처음 적용할 때: `npm run db:bundle` → `supabase/.bundle/all-migrations.sql`(Git 제외)을 열어 전체를 SQL Editor에 붙여 넣고 실행한다. 마이그레이션 파일(`supabase/migrations/*.sql`, 현재 13개)을 파일명 순서로 이어 붙인 것이며 seed는 들어 있지 않다(DB 테스트 `bundle.test.ts`가 빈 DB에 한 번에 적용되는지 확인).
    - **2026-11-26 개발 프로젝트**: 이 묶음(9개, seed 없음)을 SQL Editor에서 한 번에 실행해 성공했다. 아래 확인 SQL 결과도 모두 기대값이었다.
    - 실무 팁: Claude 데스크톱 앱의 내장 브라우저에서는 SQL Editor에 붙여 넣기가 되지 않았다. 일반 브라우저에서 대시보드를 열어 붙여 넣고 실행했다.
 2. 이미 적용한 프로젝트에 새 마이그레이션이 추가됐을 때: 묶음 전체를 다시 실행하지 말고(테이블 생성 등이 실패한다) **새 파일만** 파일명 순서대로 실행한다. 마지막으로 적용한 파일의 타임스탬프를 주면 그 뒤 파일만 묶어 준다(2026-11-30 추가):
@@ -123,7 +123,7 @@ from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'r';      -- 모든 행이 true여야 함
 select count(*) as tables, count(*) filter (where not c.relrowsecurity) as no_rls
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-where n.nspname = 'public' and c.relkind = 'r';      -- 11, 0
+where n.nspname = 'public' and c.relkind = 'r';      -- 13, 0 (마이그레이션 13까지. 1~9만이면 11, 10~12면 12)
 select count(*) from public.meetings;                 -- 운영 출시 전 0
 select code, sort_order from public.regions order by sort_order;   -- 10행(마이그레이션 12까지), etc_daejeon = 90
 select count(*) from public.categories;               -- 6
@@ -234,6 +234,41 @@ select count(*) from public.venues where region_code in ('wolpyeong_galma', 'doa
 ```
 
 **[결과] 개발 프로젝트(2026-12-03, 운영자 확인)**: 마이그레이션 11까지 적용된 상태에서 `npm run db:bundle -- --after 20261202000100` 묶음(`20261203000100_regions_v2.sql` 한 파일, begin/commit)을 SQL Editor에서 실행했다(2~3단계). 확인 SQL 첫 문장: regions **10행**, 정렬 순서가 프론트 상수 `REGIONS`와 같고 모두 `is_active = true`. 둘째 문장(새 권역 공간 수)은 기록 없음. 새 프론트(권역 10개)는 이 결과 기록과 함께 push한다(5단계). 배포가 끝나면 둔산·탄방에 들어가 있는 월평동 공간 1곳을 관리자 공간 탭에서 "월평·갈마"로 옮긴다(§8.1).
+
+### 3.2.4 마이그레이션 13 적용 → push 순서 (의견 보내기, 2026-12-22)
+
+마이그레이션 13(`20261208000100_feedback.sql`)은 새 테이블 `feedback`(RLS 켬·권한 없음)과 RPC 3개(`submit_feedback`·`admin_list_feedback`·`admin_update_feedback`)를 **추가만** 한다. 기존 테이블·함수·데이터는 바꾸지 않는다([DB_SCHEMA §2.7·§9.23·§9.24](./DB_SCHEMA.md#27-의견-보내기-마이그레이션-13)). 이 절을 쓸 때(2026-12-22) 개발 프로젝트에는 마이그레이션 12까지 적용돼 있고 **13은 아직 적용 전**이다.
+
+- **DB를 먼저** 올린다. 코드가 먼저 배포되면 푸터·마이 화면의 "의견 보내기"가 보내기 단계에서 실패하고(대화상자 안 공통 오류 문구 — 입력은 남는다), 관리자 "의견" 탭은 오류 화면이 된다. 다른 화면은 영향이 없다.
+- DB만 먼저 적용된 상태(구 프론트)에서는 아무 변화가 없다(구 프론트는 새 RPC를 부르지 않는다).
+- 이 파일은 `create table`을 하므로 **두 번 실행하면 실패**한다("already exists" — begin/commit 덕분에 두 번째 실행은 아무것도 바꾸지 않는다). 이미 적용했는지 모르면 먼저 확인 SQL 첫 문장만 실행해 본다.
+
+1. 로컬에서 `npm run verify` 통과 확인(커밋 전).
+2. 마이그레이션 12까지 적용한 프로젝트: `npm run db:bundle -- --after 20261203000100` → `supabase/.bundle/migrations-after-20261203000100.sql`(Git 제외)에 `20261208000100_feedback.sql` **한 파일만** 들어 있는지 맨 위 주석으로 확인(또는 마이그레이션 파일을 그대로 붙여 넣어도 된다 — 이때는 begin/commit 없이 실행). 마이그레이션 1~12 뒤에 한 트랜잭션으로 적용돼도, 파일만 실행해도 성공하는지 `bundle.test.ts`가 확인한다.
+3. **개발 프로젝트** SQL Editor에서 실행 → 아래 확인 SQL. 실패하면 아무것도 바뀌지 않는다 — 오류 메시지를 기록하고 멈춘다.
+4. 필요하면 `notify pgrst, 'reload schema';`(§3.2.1 4단계와 같은 이유 — 새 프론트 배포 뒤 의견 보내기가 계속 실패하거나 관리자 "의견" 탭이 "불러오지 못했어요"일 때).
+5. 적용 기록(파일명·날짜)을 남긴다.
+6. 커밋·**main push** → Pages 자동 배포 → 공유용 사이트에서: 테스트 계정(카카오 등)으로 로그인 → 아무 화면의 푸터 "의견 보내기" → 종류·내용을 넣고 보내기 → "의견을 보냈어요. 고마워요!" → 관리자 계정으로 마이 → 관리자 도구 → "의견" 탭(`/admin?tab=feedback`)에 그 의견이 보이는지(보낸 화면 경로·앱 버전 포함) → "확인함"을 눌러 "확인함" 목록으로 옮겨지는지. 비로그인으로 푸터 "의견 보내기"를 누르면 로그인 화면으로 가고, 로그인 뒤 보던 화면으로 돌아오는지.
+7. 운영 프로젝트(출시 후)도 같은 순서: 백업(`pg_dump`) → 새 파일 적용 → 확인 SQL → 코드 배포.
+
+확인 SQL(마이그레이션 13, 개발 프로젝트):
+```sql
+select to_regclass('public.feedback') is not null as feedback_table,                                    -- true
+       (select relrowsecurity from pg_class where oid = 'public.feedback'::regclass) as feedback_rls,  -- true
+       has_table_privilege('anon', 'public.feedback', 'SELECT') as anon_select,                        -- false
+       has_table_privilege('authenticated', 'public.feedback', 'SELECT') as auth_select,               -- false
+       has_table_privilege('authenticated', 'public.feedback', 'INSERT') as auth_insert;               -- false
+select count(*) as policies from pg_policy where polrelid = 'public.feedback'::regclass;              -- 0
+select count(*) as checks from pg_constraint where conrelid = 'public.feedback'::regclass and contype = 'c';  -- 8
+select p.proname, p.prosecdef as definer,
+       has_function_privilege('anon', p.oid, 'EXECUTE') as anon,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') as auth
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname in ('submit_feedback', 'admin_list_feedback', 'admin_update_feedback')
+order by 1;  -- 3행: admin_list_feedback·admin_update_feedback·submit_feedback, 모두 definer true · anon false · auth true
+select count(*) from public.feedback;                                                                   -- 0(새로 적용 직후)
+```
+추가 확인(publishable 키로 직접 — 키·주소는 문서에 적지 않는다): `GET /rest/v1/feedback?select=id`가 권한 오류(401/403, 42501)인지. 6단계 뒤 의견이 들어왔는지는 본문을 열지 않고 `select category, page_path, app_version, status, created_at from public.feedback order by created_at desc limit 5;`로 본다.
 
 ### 3.3 Auth URL 설정
 

@@ -1,7 +1,7 @@
 /**
  * mock 저장소의 레코드 형태 (개발 전용).
  * DB 테이블(meetings, meeting_participants, profiles + user_private + admin_roles, venues, reports, categories,
- * games, meeting_reviews)을
+ * games, meeting_reviews, feedback)을
  * 단순화해 흉내 낸다.
  * 이 파일은 mock 어댑터와 함께 동적 import 된다. 정적 import 금지.
  */
@@ -9,6 +9,8 @@ import type {
   AccountStatus,
   AttendanceStatus,
   CategoryId,
+  FeedbackCategory,
+  FeedbackStatus,
   HostPraiseTag,
   Meeting,
   ParticipantRole,
@@ -125,6 +127,21 @@ export interface MockReviewRecord {
   updatedAt: string;
 }
 
+/** feedback 테이블 흉내(마이그레이션 13). 관리자 목록에는 작성자 닉네임만 내보낸다 */
+export interface MockFeedbackRecord {
+  id: string;
+  userId: string;
+  category: FeedbackCategory;
+  body: string;
+  pagePath: string | null;
+  appVersion: string | null;
+  status: FeedbackStatus;
+  adminNote: string | null;
+  createdAt: string;
+  handledAt: string | null;
+  handledBy: string | null;
+}
+
 export interface MockDb {
   meetings: MockMeetingRecord[];
   participants: MockParticipantRecord[];
@@ -135,6 +152,8 @@ export interface MockDb {
   /** v3(마이그레이션 10): 게임·후기 */
   games: MockGameRecord[];
   reviews: MockReviewRecord[];
+  /** v5(마이그레이션 13): 앱 안 의견 */
+  feedback: MockFeedbackRecord[];
   /** 새 id 발급용 일련번호 */
   seq: number;
 }

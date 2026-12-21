@@ -1,5 +1,6 @@
 import type {
   AdminCategory,
+  AdminFeedbackItem,
   AdminMeeting,
   AdminMeetingQuery,
   AdminReport,
@@ -13,6 +14,9 @@ import type {
   DataMode,
   DevAccount,
   ErrorCode,
+  FeedbackInput,
+  FeedbackStatus,
+  FeedbackStatusFilter,
   Game,
   GameFilters,
   GameInput,
@@ -266,6 +270,26 @@ export interface DataAdapter {
 
   /** 관리자: 게임 활성/비활성(삭제 대신). audit은 트리거 */
   adminSetGameActive(id: string, isActive: boolean): Promise<void>;
+
+  /* ---------------------------------------------------------------- */
+  /* 의견 보내기 (마이그레이션 13 — docs/DB_SCHEMA.md §9.23·§9.24)        */
+  /* ---------------------------------------------------------------- */
+
+  /**
+   * 의견 보내기(submit_feedback, 로그인·최초 설정 필요 — 이용 제한 계정도 가능). 의견 id.
+   * 오류: 계정(AUTH_REQUIRED·PROFILE_INCOMPLETE·ACCOUNT_DELETION_REQUESTED) → VALIDATION_FAILED(detail = category|body|page_path|app_version)
+   * → RATE_LIMITED(feedback_24h — 최근 24시간 10건)
+   */
+  submitFeedback(input: FeedbackInput): Promise<string>;
+
+  /** 관리자: 의견 목록(admin_list_feedback). status 'all'이면 전체, 최신순. 작성자는 닉네임만 */
+  adminListFeedback(status: FeedbackStatusFilter, page: PageRequest): Promise<PageResult<AdminFeedbackItem>>;
+
+  /**
+   * 관리자: 의견 상태·메모 저장(admin_update_feedback). 메모는 매번 덮어쓴다(≤200자). 없으면 NOT_FOUND.
+   * 확인함·처리 완료면 처리 시각을 남기고, 새 의견으로 되돌리면 지운다. audit 기록(admin.feedback_status)
+   */
+  adminUpdateFeedback(id: string, status: FeedbackStatus, note: string | null): Promise<void>;
 }
 
 /** 게임 페이지 후기 한 번에 불러오는 개수 */
@@ -273,6 +297,9 @@ export const GAME_REVIEW_PAGE_SIZE = 10;
 
 /** 관리자 목록 한 번에 불러오는 개수 */
 export const ADMIN_PAGE_SIZE = 20;
+
+/** 관리자 의견 목록 '더 보기' 한 번에 불러오는 개수 */
+export const ADMIN_FEEDBACK_PAGE_SIZE = 20;
 
 /** 탐색 목록 한 번에 불러오는 개수 */
 export const MEETING_PAGE_SIZE = 20;
