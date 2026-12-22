@@ -100,11 +100,13 @@ test.describe('mock 빌드(--mode e2e)', () => {
     expect((await icon.boundingBox())?.width ?? 0).toBeGreaterThan(0);
     expectClean(watch);
 
-    // 해시가 붙은 /assets/* 파일은 오래 캐시한다.
+    // /assets/* 파일은 해시가 붙어 있어도 매번 재검증한다(배포 직후 SPA 폴백 HTML이 오래 캐시되지 않게 — 2026-12-22).
+    // 이름은 세대 접두어(g2-)로 시작한다(scripts/lib/asset-names.mjs)
     const scriptSrc = await page.locator('script[type="module"][src^="/assets/"]').first().getAttribute('src');
-    expect(scriptSrc).toBeTruthy();
+    expect(scriptSrc).toMatch(/^\/assets\/g\d+-index-[\w-]+\.js$/);
     const asset = await page.request.get(scriptSrc!);
-    expect(asset.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(asset.headers()['cache-control']).toBe('public, max-age=0, must-revalidate');
+    expect(asset.headers()['content-type']).toContain('javascript');
 
     // 막혀야 하는 것: 인라인 script, style 속성 문자열
     const result = await page.evaluate(() => {

@@ -183,6 +183,54 @@ export function buildCsp(supabaseOrigin, options = {}) {
     .join('; ');
 }
 
+/**
+ * /assets/*(Vite 해시 파일) 캐시: 쓸 때마다 서버에 재검증한다(ETag가 같으면 304 — 본문을 다시 받지 않는다).
+ * 예전에는 `public, max-age=31536000, immutable`이었다. 그런데 Cloudflare Pages는 없는 파일에 SPA 폴백(index.html, 200)을 주고
+ * 경로 규칙 헤더를 그 응답에도 붙인다. 배포가 엣지에 퍼지는 몇 초 동안 새 HTML이 아직 없는 자산을 부르면 그 HTML이 CSS·JS 주소로
+ * 1년 캐시돼 새로고침으로도 풀리지 않았다(2026-12-22 공유 사이트에서 확인 — docs/SECURITY.md §7.2). 재검증이면 잘못 받은 응답도
+ * 다음 요청에서 바로잡힌다. 다시 찾아올 때의 속도는 서비스 워커(public/sw.js)의 자산 캐시 우선이 맡는다.
+ * **immutable이나 0보다 큰 max-age를 다시 넣지 않는다**(check:dist·security-headers.test.ts가 막는다).
+ */
+export const ASSET_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
+
+/**
+ * 해시 없는 이름의 공개 파일(/icons/*, /og-image.png, 앞으로 더할 /screenshots/* 등) 캐시 상한: 1시간.
+ * 이 파일들도 아직 배포가 덜 퍼진 엣지에서는 SPA 폴백 HTML을 받을 수 있다(특히 새로 더한 파일). 잘못 받은 응답이 남는 시간을
+ * 1시간 이하로 묶는다. 내용을 바꿀 때 주소의 ?v=N을 올리는 규칙(아이콘·링크 미리보기)은 그대로다.
+ */
+export const PUBLIC_FILE_CACHE_CONTROL = 'public, max-age=3600';
+
+/** 해시 없는 공개 파일에 허용하는 최대 캐시 시간(초) — PUBLIC_FILE_CACHE_CONTROL과 같은 값 */
+export const MAX_PUBLIC_FILE_MAX_AGE = 3600;
+
+/**
+ * Cache-Control 값 점검: 문제가 있으면 이유(한국어 한 줄), 괜찮으면 null.
+ * - immutable 금지(어느 경로든 — SPA 폴백 HTML이 붙으면 풀 방법이 없다).
+ * - max-age·s-maxage가 maxAge(초)보다 크면 안 된다. /assets/*는 0(매번 재검증), 해시 없는 공개 파일은 MAX_PUBLIC_FILE_MAX_AGE.
+ * @param {string | undefined} value
+ * @param {{ maxAge: number }} limit
+ * @returns {string | null}
+ */
+export function cacheControlProblem(value, { maxAge }) {
+  if (typeof value !== 'string' || value.trim() === '') return 'Cache-Control이 없습니다';
+  const directives = value
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+  if (directives.includes('immutable')) return 'immutable이 있습니다(SPA 폴백 HTML이 붙으면 브라우저가 다시 확인하지 않는다)';
+  for (const directive of directives) {
+    const match = /^(max-age|s-maxage)\s*=\s*"?(\d+)"?$/.exec(directive);
+    if (match && Number(match[2]) > maxAge) return `${match[1]}=${match[2]}가 상한 ${maxAge}초보다 깁니다`;
+  }
+  if (maxAge === 0 && !directives.includes('must-revalidate') && !directives.includes('no-cache')) {
+    return 'max-age=0이면 must-revalidate(또는 no-cache)도 있어야 합니다';
+  }
+  if (!directives.some((directive) => /^(max-age|s-maxage)\s*=/.test(directive)) && !directives.includes('no-cache')) {
+    return 'max-age가 없습니다(브라우저가 캐시 시간을 추측한다)';
+  }
+  return null;
+}
+
 /** 안드로이드 앱(TWA) 연결 파일 경로(scripts/lib/twa.mjs ASSET_LINKS_PATH와 같은 파일) */
 export const ASSET_LINKS_URL_PATH = '/.well-known/assetlinks.json';
 
@@ -214,9 +262,10 @@ export function buildHeaderRules({ supabaseOrigin, kakaoMap = false, assetLinks 
       ],
     },
     {
-      // Vite가 내용 해시를 붙인 파일만 있는 폴더. 이름이 바뀌면 다른 파일이므로 오래 캐시해도 된다.
+      // Vite가 내용 해시를 붙인 파일만 있는 폴더. 해시가 있어도 오래 캐시하지 않는다 — 배포 직후 SPA 폴백 HTML이
+      // 이 주소로 캐시되는 일을 막으려고 매번 재검증한다(ASSET_CACHE_CONTROL 설명)
       path: '/assets/*',
-      headers: [['Cache-Control', 'public, max-age=31536000, immutable']],
+      headers: [['Cache-Control', ASSET_CACHE_CONTROL]],
     },
     {
       // 서비스 워커(public/sw.js): 매번 서버에 확인해 배포하면 바로 새 워커를 받게 한다(브라우저 기본 최대 24시간 지연 방지)
@@ -232,14 +281,15 @@ export function buildHeaderRules({ supabaseOrigin, kakaoMap = false, assetLinks 
       ],
     },
     {
-      // 홈 화면 아이콘(해시 없는 파일 이름): 일주일 캐시
+      // 홈 화면 아이콘(해시 없는 파일 이름): 1시간 캐시(PUBLIC_FILE_CACHE_CONTROL — 2026-12-22 일주일에서 줄임).
+      // 서비스 워커가 미리 받아 두므로 홈 화면 앱은 캐시 시간과 관계없이 빨리 뜬다
       path: '/icons/*',
-      headers: [['Cache-Control', 'public, max-age=604800']],
+      headers: [['Cache-Control', PUBLIC_FILE_CACHE_CONTROL]],
     },
     {
-      // 링크 미리보기 그림(index.html og:image — 해시 없는 이름, 바꾸면 주소의 ?v=N을 올린다): 아이콘과 같이 일주일 캐시
+      // 링크 미리보기 그림(index.html og:image — 해시 없는 이름, 바꾸면 주소의 ?v=N을 올린다): 아이콘과 같이 1시간 캐시
       path: '/og-image.png',
-      headers: [['Cache-Control', 'public, max-age=604800']],
+      headers: [['Cache-Control', PUBLIC_FILE_CACHE_CONTROL]],
     },
     ...(assetLinks
       ? [

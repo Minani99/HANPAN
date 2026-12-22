@@ -15,7 +15,7 @@
  *   - favicon.svg: 같은 도형을 32×32 좌표로. 사각형은 2단위(16px로 줄였을 때 1픽셀) 격자에 맞춰 16·32px에서 H가 뭉개지지 않게.
  * - PNG는 새 의존성 없이 이미 설치된 Playwright Chromium의 canvas로 그린다. 같은 입력이면 같은 파일이 나온다.
  * - 아이콘을 바꾸면 아이콘 주소의 ?v=N(manifest.webmanifest·index.html·public/sw.js PRECACHE_URLS)과 sw.js의 VERSION을 함께 올린다.
- *   /icons/*는 7일 캐시라 주소가 같으면 기기에 예전 아이콘이 남는다(README "PWA(홈 화면 설치)", check:dist 8번이 세 곳을 비교).
+ *   서비스 워커가 주소 단위로 미리 받아 두므로(/icons/*는 1시간 캐시) 주소가 같으면 기기에 예전 아이콘이 남는다(README "PWA(홈 화면 설치)", check:dist 8번이 세 곳을 비교).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';

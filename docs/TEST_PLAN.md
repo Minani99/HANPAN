@@ -1,6 +1,6 @@
 # 테스트 계획
 
-상태: 앱 안 의견 보내기 반영 (2026-12-22 — DB `feedback.test.ts`·`adapter-contract-feedback.test.ts` §5·§6, E2E `feedback.spec.ts`·axe 대화상자·관리자 의견 탭 §3·§7, 결과 §16). 이전: 색 대비 기록 정리 (2026-12-07 — §3 색 대비 행을 현재 30쌍·예외 1쌍으로, `418f95a` 반영). 이전: 장르 예시 사진 썸네일 반영 (2026-12-03 — 단위 `CategoryThumbnail.test.tsx`·목록/상세 썸네일 테스트, `check:dist` 장르 사진 파일 확인, 결과 §15). 이전: 실서버 확인 기록 추가 (2026-12-03 — 개발 프로젝트에 마이그레이션 11·12 적용, 공유 사이트에서 카카오맵 지도·주소 검색, 관리자 공간 저장, §4·§4.2). 이전: 대전 권역 추가 반영 (2026-12-03 — DB `regions-v2.test.ts`·`bundle.test.ts` `--after 20261202000100`·계약 테스트 새 권역, 단위 권역 상수·관리자 폼 권역 도움말, E2E 권역 칩 10개, 결과 §14). 이전: 공간 연락처·지도 반영 (2026-12-02 — DB `venue-contact-map.test.ts`·`bundle.test.ts` `--after 20261130000100`, 단위 SDK 로더·지도 컴포넌트(가짜 `window.kakao`), CSP 키 있음/없음, 빌드 변형 24개, 결과 §13). 이전: 모임 후기·평점 반영 (2026-11-30 — DB `reviews.test.ts`·`adapter-contract-reviews.test.ts`, E2E `reviews.spec.ts`, 결과 §12). 이전: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 배포 사이트 수동 확인 §4.2, GitHub Actions CI 첫 실행 결과 §11). 이전: 개발용 Supabase 첫 수동 확인 반영 (2026-11-26 — 실서버 수동 확인 기록 §4.2, `.env.local`이 단위 테스트에 주는 영향 §1). 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
+상태: 캐시 규칙 수정 반영 (2026-12-22 — `/assets/*` 캐시 헤더 기대값 §4.2 표, PWA 링크 미리보기 테스트를 HTML 원문 비교로, 결과 §17). 이전: 앱 안 의견 보내기 반영 (2026-12-22 — DB `feedback.test.ts`·`adapter-contract-feedback.test.ts` §5·§6, E2E `feedback.spec.ts`·axe 대화상자·관리자 의견 탭 §3·§7, 결과 §16). 이전: 색 대비 기록 정리 (2026-12-07 — §3 색 대비 행을 현재 30쌍·예외 1쌍으로, `418f95a` 반영). 이전: 장르 예시 사진 썸네일 반영 (2026-12-03 — 단위 `CategoryThumbnail.test.tsx`·목록/상세 썸네일 테스트, `check:dist` 장르 사진 파일 확인, 결과 §15). 이전: 실서버 확인 기록 추가 (2026-12-03 — 개발 프로젝트에 마이그레이션 11·12 적용, 공유 사이트에서 카카오맵 지도·주소 검색, 관리자 공간 저장, §4·§4.2). 이전: 대전 권역 추가 반영 (2026-12-03 — DB `regions-v2.test.ts`·`bundle.test.ts` `--after 20261202000100`·계약 테스트 새 권역, 단위 권역 상수·관리자 폼 권역 도움말, E2E 권역 칩 10개, 결과 §14). 이전: 공간 연락처·지도 반영 (2026-12-02 — DB `venue-contact-map.test.ts`·`bundle.test.ts` `--after 20261130000100`, 단위 SDK 로더·지도 컴포넌트(가짜 `window.kakao`), CSP 키 있음/없음, 빌드 변형 24개, 결과 §13). 이전: 모임 후기·평점 반영 (2026-11-30 — DB `reviews.test.ts`·`adapter-contract-reviews.test.ts`, E2E `reviews.spec.ts`, 결과 §12). 이전: Cloudflare Pages 첫 배포·CI 첫 실행 반영 (2026-11-26 — 배포 사이트 수동 확인 §4.2, GitHub Actions CI 첫 실행 결과 §11). 이전: 개발용 Supabase 첫 수동 확인 반영 (2026-11-26 — 실서버 수동 확인 기록 §4.2, `.env.local`이 단위 테스트에 주는 영향 §1). 출시 전 마무리 반영 (2026-11-25 — GitHub Actions CI, 시간대 견고성(`npm run test:tz`, `e2e/timezone.spec.ts`), 관리자 취소 판단 순서 계약 단언, 결과 §10). Phase 5: 접근성(axe·키보드·글자 200%)·CSP 스모크·빌드 변형·색 대비·소스 감사·산출물 점검·역할×동작 매트릭스 DB 테스트(결과 §9). Phase 4: 공간·신고·관리자·정책, Phase 3: 어댑터 계약 테스트
 
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [SECURITY](./SECURITY.md) · [UI_SPEC](./UI_SPEC.md) · [ARCHITECTURE](./ARCHITECTURE.md)
 
@@ -172,7 +172,7 @@
 | 첫 빌드 | Pages 빌드(`npm run build`, 출력 `dist`, `NODE_VERSION` 없음) | 통과. 빌드 로그의 Node 버전·`.nvmrc` 적용 여부는 미확인 |
 | 보안 헤더 | `curl -I <주소>/` | 200, 7종(CSP·X-Content-Type-Options·Referrer-Policy·Permissions-Policy·X-Frame-Options·COOP·HSTS) 설계대로. CSP connect-src = `'self'` + 개발 Supabase origin |
 | SPA 폴백 | `curl -I`로 `/meetings/<id>`·`/admin` 직접 요청 | 통과(200 `text/html`, `_redirects` 없음) |
-| 캐시 헤더 | `curl -I` | `/assets/*.js` `public, max-age=31536000, immutable`, HTML `public, max-age=0, must-revalidate`(Cloudflare 기본) |
+| 캐시 헤더 | `curl -I` | `/assets/*.js` `public, max-age=0, must-revalidate`(2026-12-22부터 — 그 전 1년 immutable, [SECURITY §7.2](./SECURITY.md#72-배포-직후-cssjs-자리에-html이-캐시된-사고와-캐시-규칙-2026-12-22)), 없는 `/assets/…` 주소(SPA 폴백 HTML)도 같은 값, HTML `public, max-age=0, must-revalidate`(Cloudflare 기본) |
 | 배포 번들 seed 흔적 | 배포 번들에서 `HANPAN_DEV_SEED_MARKER` 검색 | 0건 |
 | Redirect URLs에 없는 origin | 배포 주소 등록 **전** 배포 사이트에서 Google 로그인 | Site URL(`http://localhost:5173/?code=…`)로 돌아감 — "목록에 없으면 Site URL" 확인. code는 그 `/`에 쿼리로 남지만 PKCE라 다른 origin에서 교환 불가 |
 | Google 로그인 왕복(배포 사이트) | 배포 주소 `/auth/callback` 등록 **후** | 통과 |
@@ -429,10 +429,23 @@ CI 워크플로·시간대 테스트·mock 관리자 취소 순서 수정 뒤 �
 |---|---|
 | `npm run verify` | 통과 — typecheck·lint 0건, test **78개 파일 646개**(+29: 새 파일 `FeedbackDialog.test.tsx` 13·`AdminFeedbackTab.test.tsx` 8·`src/domain/feedback.test.ts` 5, `SiteFooter.test.tsx` 3 → 6), test:db **19개 파일 306개**(+14 — §5), build(+ `_headers`), check:seed, check:dist. 첫 실행은 1 failed / 645 passed — 이번 변경과 무관한 `AdminPage.test.tsx` "공간 탭: 키가 없으면 …" 테스트가 전체 실행 부하에서 5042ms로 5초 제한을 넘음(그 파일만 돌리면 11개 통과, 그 테스트 3238ms). 고치지 않고 다시 실행해 통과 |
 | `npx playwright test e2e/a11y.spec.ts e2e/explore.spec.ts e2e/meetings.spec.ts e2e/feedback.spec.ts --project=chromium` | **46개 통과**(a11y 17·explore 15·meetings 13·feedback 1) |
-| `npm run test:csp` | 8개 통과(csp-mock 5·pwa 3), 위반 0건 — 의견 대화상자 단계를 넣은 뒤 다시 실행 |
+| `npm run test:csp` | 8개 통과(CSP 5·PWA 3), 위반 0건 — 의견 대화상자 단계를 넣은 뒤 다시 실행 |
 | `npm run db:bundle -- --after 20261203000100` | `supabase/.bundle/migrations-after-20261203000100.sql`(Git 제외)에 `20261208000100_feedback.sql` 1개만, begin … commit |
 
 - 기존 테스트에서 바꾼 기대값(동작이 바뀐 곳만): `schema.test.ts`(마이그레이션 13개, 권한 매트릭스에 `feedback`·RPC 3개), `bundle.test.ts`(`--after` 10·11 테스트의 파일 수 +1), `adapter-contract-reviews.test.ts`(MockDb에 `feedback: []`), `AdminPage.test.tsx`(탭 8개), `SiteFooter.test.tsx`·`ProfilePage.test.tsx`(외부 링크 → 앱 안 버튼 — `VITE_FEEDBACK_URL`은 대화상자 안 링크로).
 - 임시 스크린샷·측정(저장소에 넣지 않음, e2e 모드 mock 개발 서버): 의견 대화상자 390px(폭 350)·1280px(폭 550) 보통·오류 상태, 관리자 의견 탭 390·1280px(새 의견·전체·처리 완료 확인 대화상자). 푸터 버튼·관리자 처리 버튼 높이 44px, 종류 라디오 줄·보내기 버튼 52px, 가로 넘침 0. 관리자 탭 줄은 768px 미만에서 "사용자"·"카테고리"가 두 줄로 접히는데, 의견 탭을 DOM에서 뺀 7개에서도 같아(탭마다 55×65px) 이번 변경 전부터 그랬다 — 가로 스크롤 폭만 50px 늘었다.
 - 다시 돌리지 않은 것: `npm run test:e2e` 전체(위 4개 파일만), `npm run test:tz`, `npm run check:builds`(빌드 설정 변경 없음 — `feedbackUrl.ts`는 주석과 오류 문구 끝부분만), `npm run screenshots`(푸터 끝 "의견 보내기"가 버튼이 되어 다음 촬영 때 관리자 탭 줄·마이 화면 앱 정보가 바뀐다).
 - 실서버에서 확인하지 않은 것: 마이그레이션 13의 개발 프로젝트 적용과 확인 SQL([DEPLOYMENT §3.2.4](./DEPLOYMENT.md#324-마이그레이션-13-적용--push-순서-의견-보내기-2026-12-22)), 적용 뒤 공유 사이트에서 보내기 → 관리자 탭 확인.
+
+## 17. 결과 (배포 직후 자산 캐시 수정, 2026-12-22 실제 실행)
+
+| 명령 | 결과 |
+|---|---|
+| `npm run verify` | 통과(두 번째 실행) — test **78개 파일 648개**(+2: `scripts/security-headers.test.ts` 캐시 규칙·자산 이름), test:db 19개 파일 306개, build, check:seed, check:dist(빌드 자산 59개 모두 `g2-`). 첫 실행은 무관한 시간 초과로 3 failed / 645 passed(`src/data/index.test.ts` 동적 import 5초 초과 + 그 여파 1건, `AdminPage.test.tsx` 공간 탭 5054ms) — 두 파일만 돌리면 14개 통과 |
+| `npm run test:csp` | **9개 통과**(CSP 5·PWA 4), 위반 0건 |
+| `npm run test:pwa` | 3번 연속 **4개 통과**(새: 서비스 워커의 HTML 응답 다시 받기, 링크 미리보기는 HTML 원문 비교) |
+| `npm run check:builds` | **38/38 통과** |
+
+- 검출력: 다시 받기를 뺀 `sw.js`로 새 PWA 테스트 실패(`text/html`), `check:dist`가 망가뜨린 `dist` 사본 5가지를 모두 실패로 잡음(대조군 통과).
+- 확인만 한 것(고치지 않음): 오래 열어 둔 탭이 없어진 lazy 청크를 부르면 라우트 오류 화면 + [새로고침]([SECURITY §7.2](./SECURITY.md#72-배포-직후-cssjs-자리에-html이-캐시된-사고와-캐시-규칙-2026-12-22)).
+- 다시 돌리지 않은 것: `npm run test:e2e`(개발 서버는 빌드 파일 이름 틀을 쓰지 않음), `npm run test:tz`, `npm run screenshots`.

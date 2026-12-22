@@ -1,9 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ASSET_FILE_NAMES, ASSET_NAME_PREFIX, hasAssetNamePrefix, isBuiltAssetOf } from './lib/asset-names.mjs';
 import {
+  ASSET_CACHE_CONTROL,
   ASSET_LINKS_URL_PATH,
   FONT_CDN_SOURCE,
+  MAX_PUBLIC_FILE_MAX_AGE,
+  PUBLIC_FILE_CACHE_CONTROL,
+  cacheControlProblem,
   HeadersConfigError,
   KAKAO_MAP_CONNECT_SOURCES,
   KAKAO_MAP_IMG_SOURCES,
@@ -161,12 +166,58 @@ describe('CSP와 _headers 생성', () => {
     expect(page['Strict-Transport-Security']).toBe('max-age=31536000');
     expect(page['Permissions-Policy']).toBe('camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     expect(page['Cache-Control']).toBeUndefined();
-    const asset = headersForPath(rules, '/assets/index-abc123.js');
-    expect(asset['Cache-Control']).toBe('public, max-age=31536000, immutable');
+    const asset = headersForPath(rules, `/assets/${ASSET_NAME_PREFIX}-index-abc123.js`);
+    // 배포 직후 SPA 폴백 HTML이 자산 주소로 오래 캐시되지 않게 매번 재검증(2026-12-22 — 예전 값은 1년·immutable)
+    expect(asset['Cache-Control']).toBe('public, max-age=0, must-revalidate');
     expect(asset['Content-Security-Policy']).toBeDefined();
   });
 
-  it('PWA 파일: sw.js는 no-cache, 매니페스트는 형식·짧은 캐시, 아이콘은 일주일, 오프라인 화면은 다른 페이지와 같은 보안 헤더', () => {
+  it('캐시 규칙 회귀 방지: 어느 경로에도 immutable이 없고, /assets/*는 매번 재검증, 해시 없는 공개 파일은 1시간 이하', () => {
+    for (const options of [{ supabaseOrigin: null }, { supabaseOrigin: null, assetLinks: true }]) {
+      const rules = buildHeaderRules(options);
+      for (const rule of rules) {
+        const cacheControl = rule.headers.find(([name]) => name === 'Cache-Control')?.[1];
+        if (cacheControl === undefined) continue;
+        const limit = rule.path === '/assets/*' ? 0 : MAX_PUBLIC_FILE_MAX_AGE;
+        expect(cacheControlProblem(cacheControl, { maxAge: limit }), rule.path).toBeNull();
+      }
+    }
+    expect(ASSET_CACHE_CONTROL).toBe('public, max-age=0, must-revalidate');
+    expect(PUBLIC_FILE_CACHE_CONTROL).toBe('public, max-age=3600');
+    expect(MAX_PUBLIC_FILE_MAX_AGE).toBe(3600);
+    // 점검 함수가 잡아야 하는 값
+    expect(cacheControlProblem('public, max-age=31536000, immutable', { maxAge: 0 })).toMatch(/immutable/);
+    expect(cacheControlProblem('public, max-age=0, immutable', { maxAge: 0 })).toMatch(/immutable/);
+    expect(cacheControlProblem('public, max-age=60, must-revalidate', { maxAge: 0 })).toMatch(/max-age=60/);
+    expect(cacheControlProblem('public, s-maxage=86400, max-age=0, must-revalidate', { maxAge: 0 })).toMatch(/s-maxage=86400/);
+    expect(cacheControlProblem('public, max-age=0', { maxAge: 0 })).toMatch(/must-revalidate/);
+    expect(cacheControlProblem('public, max-age=604800', { maxAge: MAX_PUBLIC_FILE_MAX_AGE })).toMatch(/604800/);
+    expect(cacheControlProblem('public', { maxAge: MAX_PUBLIC_FILE_MAX_AGE })).toMatch(/max-age가 없습니다/);
+    expect(cacheControlProblem(undefined, { maxAge: 0 })).toMatch(/없습니다/);
+    expect(cacheControlProblem('', { maxAge: 0 })).toMatch(/없습니다/);
+    // 통과해야 하는 값
+    expect(cacheControlProblem('public, max-age=3600', { maxAge: MAX_PUBLIC_FILE_MAX_AGE })).toBeNull();
+    expect(cacheControlProblem('no-cache', { maxAge: 0 })).toBeNull();
+    expect(cacheControlProblem('Public, Max-Age=0, Must-Revalidate', { maxAge: 0 })).toBeNull();
+  });
+
+  it('빌드 자산 이름: JS 진입점·청크·CSS·이미지 모두 같은 세대 접두어, /assets/ 경로는 그대로', () => {
+    expect(ASSET_NAME_PREFIX).toMatch(/^g\d+$/);
+    expect(ASSET_FILE_NAMES).toEqual({
+      entryFileNames: `assets/${ASSET_NAME_PREFIX}-[name]-[hash].js`,
+      chunkFileNames: `assets/${ASSET_NAME_PREFIX}-[name]-[hash].js`,
+      assetFileNames: `assets/${ASSET_NAME_PREFIX}-[name]-[hash][extname]`,
+    });
+    expect(hasAssetNamePrefix(`${ASSET_NAME_PREFIX}-index-AbC123.css`)).toBe(true);
+    expect(hasAssetNamePrefix('index-AbC123.css')).toBe(false);
+    expect(isBuiltAssetOf(`${ASSET_NAME_PREFIX}-party-DiQRIUKa.webp`, 'party', 'webp')).toBe(true);
+    expect(isBuiltAssetOf('party-DiQRIUKa.webp', 'party', 'webp')).toBe(false);
+    expect(isBuiltAssetOf(`${ASSET_NAME_PREFIX}-party-DiQRIUKa.png`, 'party', 'webp')).toBe(false);
+    expect(isBuiltAssetOf(`${ASSET_NAME_PREFIX}-party-.webp`, 'party', 'webp')).toBe(false);
+    expect(isBuiltAssetOf(`${ASSET_NAME_PREFIX}-holdem_social-CdAuIsT0.webp`, 'holdem', 'webp')).toBe(false);
+  });
+
+  it('PWA 파일: sw.js는 no-cache, 매니페스트는 형식·짧은 캐시, 아이콘은 1시간, 오프라인 화면은 다른 페이지와 같은 보안 헤더', () => {
     const rules = buildHeaderRules({ supabaseOrigin: null });
     const page = headersForPath(rules, '/meetings/abc');
     const sw = headersForPath(rules, '/sw.js');
@@ -175,15 +226,15 @@ describe('CSP와 _headers 생성', () => {
     const manifest = headersForPath(rules, '/manifest.webmanifest');
     expect(manifest['Content-Type']).toBe('application/manifest+json');
     expect(manifest['Cache-Control']).toBe('public, max-age=3600');
-    expect(headersForPath(rules, '/icons/icon-512.png')['Cache-Control']).toBe('public, max-age=604800');
-    // 매니페스트의 아이콘 주소는 ?v=N(갱신용)이 붙는다 — 경로 규칙은 경로만 보므로 같은 일주일 캐시를 받는다
+    expect(headersForPath(rules, '/icons/icon-512.png')['Cache-Control']).toBe('public, max-age=3600');
+    // 매니페스트의 아이콘 주소는 ?v=N(갱신용)이 붙는다 — 경로 규칙은 경로만 보므로 같은 1시간 캐시를 받는다
     const manifestPath = join(import.meta.dirname, '..', 'public', 'manifest.webmanifest');
     const { icons: manifestIcons } = JSON.parse(readFileSync(manifestPath, 'utf8')) as { icons: Array<{ src: string }> };
     expect(manifestIcons).toHaveLength(3);
     for (const { src } of manifestIcons) {
       const { pathname, search } = new URL(src, 'https://example.test');
       expect(search, src).toMatch(/^\?v=\d+$/);
-      expect(headersForPath(rules, pathname)['Cache-Control'], src).toBe('public, max-age=604800');
+      expect(headersForPath(rules, pathname)['Cache-Control'], src).toBe('public, max-age=3600');
     }
     // 오프라인 화면(public/offline.html — 서비스 워커가 미리 받아 둔다)
     expect(headersForPath(rules, '/offline.html')).toEqual(page);
@@ -195,11 +246,11 @@ describe('CSP와 _headers 생성', () => {
     expect(headersForPath(rules, '/sw.json')['Cache-Control']).toBeUndefined();
   });
 
-  it('링크 미리보기 그림(/og-image.png): 아이콘과 같은 일주일 캐시, 보안 헤더는 다른 파일과 같다', () => {
+  it('링크 미리보기 그림(/og-image.png): 아이콘과 같은 1시간 캐시, 보안 헤더는 다른 파일과 같다', () => {
     const rules = buildHeaderRules({ supabaseOrigin: null });
     const page = headersForPath(rules, '/meetings/abc');
     const og = headersForPath(rules, '/og-image.png');
-    expect(og['Cache-Control']).toBe('public, max-age=604800');
+    expect(og['Cache-Control']).toBe('public, max-age=3600');
     expect(og['Content-Security-Policy']).toBe(page['Content-Security-Policy']);
     // index.html의 og:image 주소는 ?v=N이 붙는다 — 경로 규칙은 경로만 본다
     const indexHtml = readFileSync(join(import.meta.dirname, '..', 'index.html'), 'utf8');

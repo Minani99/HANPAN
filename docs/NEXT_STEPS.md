@@ -102,7 +102,7 @@
 
 - [ ] 빌드 로그: 첫 빌드 성공(`NODE_VERSION` 없이). `미확인:` 로그의 Node 버전(`.nvmrc` 24.18.0 적용 여부). `_headers` 생성 줄·`_redirects` 경고 유무는 기록 없음
 - [x] SPA 딥링크: `/meetings/<id>`·`/admin` 직접 요청 200 `text/html`(`_redirects` 없이 폴백 동작). `/venues/<id>`, 새로고침 화면, 없는 경로 → 앱 404 화면은 기록 없음
-- [x] `curl -I`로 보안 헤더 7종·CSP connect-src(`'self'` + 개발 프로젝트 origin)·`/assets/*` 캐시 헤더(`public, max-age=31536000, immutable`), 배포 번들 seed 마커 0건
+- [x] `curl -I`로 보안 헤더 7종·CSP connect-src(`'self'` + 개발 프로젝트 origin)·`/assets/*` 캐시 헤더(`public, max-age=31536000, immutable` — 2026-12-22부터 `public, max-age=0, must-revalidate`, [SECURITY §7.2](./SECURITY.md#72-배포-직후-cssjs-자리에-html이-캐시된-사고와-캐시-규칙-2026-12-22)), 배포 번들 seed 마커 0건
 - [ ] 브라우저 콘솔: 홈·Google 로그인 왕복·내 모임에서 CSP 위반·오류 0건. 상세·모임 만들기·관리자 화면, SUIT 글꼴 로드는 기록 없음
 - [x] 배포 주소의 `/auth/callback` 복귀(Redirect URLs에 추가한 뒤 — 추가 전에는 Site URL로 돌아감)
 

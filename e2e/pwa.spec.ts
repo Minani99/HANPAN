@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 /**
  * 홈 화면 앱(PWA): `npm run test:pwa` (test:csp에도 포함 — playwright.csp.config.ts의 pwa 프로젝트).
@@ -6,14 +6,44 @@ import { expect, test, type Page } from '@playwright/test';
  */
 
 /** public/sw.js의 VERSION으로 만든 캐시 이름, 아이콘 주소의 버전(?v=N — manifest·index.html·sw.js가 같아야 한다) */
-const OFFLINE_CACHE = 'hanpan-v2-offline';
-const STATIC_CACHE = 'hanpan-v2-static';
+const OFFLINE_CACHE = 'hanpan-v3-offline';
+const STATIC_CACHE = 'hanpan-v3-static';
 const ICON_VERSION = '?v=2';
 
 /** PNG 헤더(IHDR)의 픽셀 크기 */
 function pngSize(bytes: Buffer): { width: number; height: number } {
   expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+/**
+ * 서버가 준 index.html 원문의 <head> 값. 브라우저 DOM이 아니라 원문을 읽는다 — 앱이 뜨면 화면 제목(document.title)이
+ * "모임 찾기 | HANPAN."처럼 바뀌어서, 페이지를 연 뒤 DOM과 비교하면 앱이 언제 뜨느냐에 따라 결과가 달라진다(CI에서 실패한 경쟁 상태).
+ * 원문은 about:blank 페이지의 DOMParser로 해석한다(스크립트는 실행되지 않는다).
+ */
+async function servedHead(page: Page, request: APIRequestContext) {
+  const response = await request.get('/');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('text/html');
+  const html = await response.text();
+  if (page.url() !== 'about:blank') await page.goto('about:blank');
+  return page.evaluate((source) => {
+    const doc = new DOMParser().parseFromString(source, 'text/html');
+    const content = (selector: string) => doc.querySelector(selector)?.getAttribute('content') ?? null;
+    return {
+      title: doc.title,
+      description: content('meta[name="description"]'),
+      ogType: content('meta[property="og:type"]'),
+      ogTitle: content('meta[property="og:title"]'),
+      ogDescription: content('meta[property="og:description"]'),
+      ogLocale: content('meta[property="og:locale"]'),
+      ogImage: content('meta[property="og:image"]'),
+      ogImageWidth: content('meta[property="og:image:width"]'),
+      ogImageHeight: content('meta[property="og:image:height"]'),
+      ogUrlCount: doc.querySelectorAll('meta[property="og:url"]').length,
+      twitterCard: content('meta[name="twitter:card"]'),
+    };
+  }, html);
 }
 
 /** CSP 위반 콘솔 메시지(매니페스트·워커가 default-src 'none'에 막히면 여기 잡힌다) */
@@ -27,6 +57,7 @@ function watchCspConsole(page: Page): string[] {
 
 test.describe('홈 화면 앱(PWA)', () => {
   test('매니페스트 링크·필수 값, 아이콘 4개가 200이고 실제 픽셀 크기가 맞다', async ({ page, request }) => {
+    const { description } = await servedHead(page, request);
     const violations = watchCspConsole(page);
     await page.goto('/');
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
@@ -46,7 +77,7 @@ test.describe('홈 화면 앱(PWA)', () => {
       dir: 'ltr',
       name: 'HANPAN. — 대전 보드게임 모임',
       short_name: 'HANPAN',
-      description: await page.locator('meta[name="description"]').getAttribute('content'),
+      description,
       background_color: '#ffffff',
       theme_color: '#ffffff',
       categories: ['social', 'entertainment'],
@@ -70,31 +101,33 @@ test.describe('홈 화면 앱(PWA)', () => {
     ] as const) {
       const icon = await request.get(src);
       expect(icon.status(), src).toBe(200);
-      // ?v=N은 주소에만 붙는다 — 경로 규칙(/icons/* 7일 캐시)은 그대로 적용된다
-      expect(icon.headers()['cache-control'], src).toBe('public, max-age=604800');
+      // ?v=N은 주소에만 붙는다 — 경로 규칙(/icons/* 1시간 캐시)은 그대로 적용된다
+      expect(icon.headers()['cache-control'], src).toBe('public, max-age=3600');
       expect(pngSize(await icon.body()), src).toEqual({ width: size, height: size });
     }
     expect(violations).toEqual([]);
   });
 
-  test('링크 미리보기(Open Graph): 메타 태그가 있고 그림이 1200×630 PNG·일주일 캐시(미리보기 빌드는 VITE_SITE_URL을 비워 상대 주소)', async ({ page, request }) => {
-    await page.goto('/');
-    const meta = async (selector: string) => page.locator(selector).getAttribute('content');
-    expect(await meta('meta[property="og:type"]')).toBe('website');
-    expect(await meta('meta[property="og:title"]')).toBe(await page.title());
-    expect(await meta('meta[property="og:description"]')).toBe(await meta('meta[name="description"]'));
-    expect(await meta('meta[property="og:locale"]')).toBe('ko_KR');
-    expect(await meta('meta[name="twitter:card"]')).toBe('summary_large_image');
-    expect(await meta('meta[property="og:image:width"]')).toBe('1200');
-    expect(await meta('meta[property="og:image:height"]')).toBe('630');
-    const ogImage = (await meta('meta[property="og:image"]')) ?? '';
+  test('링크 미리보기(Open Graph): 서버가 준 HTML 원문에 메타 태그가 있고 그림이 1200×630 PNG·1시간 캐시(미리보기 빌드는 VITE_SITE_URL을 비워 상대 주소)', async ({ page, request }) => {
+    // 미리보기 수집기(카카오톡 등)는 스크립트를 돌리지 않고 원문만 읽는다 — 같은 원문으로 확인한다(servedHead 설명)
+    const head = await servedHead(page, request);
+    expect(head.ogType).toBe('website');
+    expect(head.title).toBe('HANPAN. — 대전 보드게임 모임');
+    expect(head.ogTitle).toBe(head.title);
+    expect(head.ogDescription).toBe(head.description);
+    expect(head.description).toBeTruthy();
+    expect(head.ogLocale).toBe('ko_KR');
+    expect(head.twitterCard).toBe('summary_large_image');
+    expect(head.ogImageWidth).toBe('1200');
+    expect(head.ogImageHeight).toBe('630');
+    const ogImage = head.ogImage ?? '';
     expect(ogImage).toMatch(/^\/og-image\.png\?v=\d+$/);
-    await expect(page.locator('meta[property="og:url"]')).toHaveCount(0);
+    expect(head.ogUrlCount).toBe(0);
 
     const image = await request.get(ogImage);
     expect(image.status()).toBe(200);
     expect(image.headers()['content-type']).toContain('image/png');
-    expect(image.headers()['cache-control']).toBe('public, max-age=604800');
+    expect(image.headers()['cache-control']).toBe('public, max-age=3600');
     expect(pngSize(await image.body())).toEqual({ width: 1200, height: 630 });
     // 안드로이드 앱 연결 파일은 TWA_* env가 있는 빌드에만 있다 — 없는 빌드에서 그 주소는 SPA 폴백(HTML)이고 JSON 헤더가 붙지 않는다
     const assetLinks = await request.get('/.well-known/assetlinks.json');
@@ -166,5 +199,58 @@ test.describe('홈 화면 앱(PWA)', () => {
     await retry.click();
     await expect(page.getByTestId('meeting-row').first()).toBeVisible();
     expect(violations).toEqual([]);
+  });
+
+  test('/assets/*에 HTML(배포 직후 SPA 폴백)이 오면 서비스 워커가 HTTP 캐시를 건너뛰고 한 번만 다시 받는다', async ({ page, context }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('meeting-row').first()).toBeVisible();
+    await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state ?? null)).toBe('activated');
+    const cssPath = await page.evaluate(() => {
+      const link = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href^="/assets/"]');
+      return link ? new URL(link.href).pathname : null;
+    });
+    expect(cssPath).toMatch(/^\/assets\/g\d+-.+\.css$/);
+    const indexHtml = await (await page.request.get('/')).text();
+
+    // 서비스 워커가 보내는 요청도 context.route로 가로챈다(Chromium). 첫 응답만 Pages의 SPA 폴백처럼 HTML(200)로 바꾼다
+    const seen: Array<{ path: string }> = [];
+    let poisonFirst = true;
+    await context.route(/\/assets\//, async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname !== cssPath && !url.pathname.startsWith('/assets/missing-')) return route.continue();
+      seen.push({ path: url.pathname });
+      if (url.pathname === cssPath && poisonFirst) {
+        poisonFirst = false;
+        return route.fulfill({ status: 200, contentType: 'text/html', body: indexHtml });
+      }
+      return route.continue();
+    });
+
+    const result = await page.evaluate(
+      async ({ path, cacheName }) => {
+        // 이 CSS는 이미 워커 캐시에 있으므로 지워서 네트워크로 가게 한다
+        await (await caches.open(cacheName)).delete(path);
+        const fixed = await fetch(path);
+        const missing = await fetch('/assets/missing-0000.js');
+        const cache = await caches.open(cacheName);
+        return {
+          fixedType: fixed.headers.get('content-type') ?? '',
+          fixedKept: (await cache.match(path)) !== undefined,
+          missingStatus: missing.status,
+          missingType: missing.headers.get('content-type') ?? '',
+          missingKept: (await cache.match('/assets/missing-0000.js')) !== undefined,
+        };
+      },
+      { path: cssPath!, cacheName: STATIC_CACHE },
+    );
+    // 잘못 받은 HTML 대신 다시 받은 CSS를 돌려주고 워커 캐시에 담는다
+    expect(result.fixedType).toContain('text/css');
+    expect(result.fixedKept).toBe(true);
+    // 정말 없는 파일은 다시 받아도 HTML — 그대로 돌려주고 저장하지 않는다(재시도는 한 번뿐)
+    expect(result).toMatchObject({ missingStatus: 200, missingKept: false });
+    expect(result.missingType).toContain('text/html');
+    // 요청은 파일마다 정확히 두 번(처음 + 다시 받기 한 번) — 반복하지 않는다.
+    // 다시 받을 때의 cache: 'reload'(HTTP 캐시 건너뛰기)는 route가 보는 요청 헤더에 나타나지 않아 여기서는 확인하지 않는다(public/sw.js)
+    expect(seen.map(({ path }) => path)).toEqual([cssPath, cssPath, '/assets/missing-0000.js', '/assets/missing-0000.js']);
   });
 });

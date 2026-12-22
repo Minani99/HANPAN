@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { loadEnv, type Logger, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { ASSET_FILE_NAMES } from './scripts/lib/asset-names.mjs';
 import { applyOpenGraphOrigin, describeSiteOriginSkip, parseSiteOrigin, type SiteOriginResult } from './scripts/lib/open-graph.mjs';
 import { HEADERS_FILE_NAME, headersForPath, parseHeadersFile } from './scripts/lib/security-headers.mjs';
 import { ASSET_LINKS_PATH, TwaConfigError, parseTwaConfig, renderAssetLinks, type TwaConfig } from './scripts/lib/twa.mjs';
@@ -161,6 +162,13 @@ export default defineConfig(({ command, mode }) => {
       openGraphSiteUrl(parseSiteOrigin(publicEnv.VITE_SITE_URL)),
       androidAssetLinks(twa),
     ],
+    build: {
+      rolldownOptions: {
+        // 자산 이름에 세대 접두어(g2-)를 붙인다 — 배포 직후 HTML이 1년 캐시된 브라우저를 풀려고 모든 주소를 한 번 바꿨다
+        // (scripts/lib/asset-names.mjs, docs/SECURITY.md §7.2). /assets/ 경로는 그대로(sw.js·_headers·점검 스크립트가 의존)
+        output: { ...ASSET_FILE_NAMES },
+      },
+    },
     define: {
       // 이름만 넣는다(값은 넣지 않음). 런타임 가드가 SERVICE_ROLE 이름을 확인한다.
       __HANPAN_PUBLIC_ENV_NAMES__: JSON.stringify(publicEnvNames),

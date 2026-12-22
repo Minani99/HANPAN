@@ -1,6 +1,6 @@
 # 보안 설계
 
-상태: 앱 안 의견 보내기 (2026-12-22 — 마이그레이션 13: 권한 표 §3, 결정·잔여 위험 §3.3, 입력 검증 §5, `VITE_FEEDBACK_URL`의 바뀐 용도 §6, 하루 10건 제한 §10, 로그 §11). 이전: 베타·앱 출시 준비 (2026-12-07 — 의견 보내기 외부 링크와 `VITE_FEEDBACK_URL` 검사 §6, 안드로이드 앱 서명 키·지문 §4, `_headers`의 `/og-image.png`·`/.well-known/assetlinks.json` 규칙과 빌드 점검 §7, 공개 변수 목록 §14). 이전: 카카오맵 실서버 확인 반영 (2026-12-03 — 고친 CSP 빌드를 공유 사이트에 배포한 뒤 지도·마커·주소 검색 동작, CSP 위반·콘솔 오류 없음, §7.1·§13). 이전: 카카오맵 CSP 호스트 수정 (2026-12-02 — 실제 키로 받은 로더 설정대로 `kakaocdn.net` 호스트, §7.1). 이전: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript 키(공개·도메인 제한)와 서버 전용 키 이름 가드 §4, 지도 링크 허용 접두사·전화 링크 §6, 키가 있는 빌드에만 카카오 출처를 더하는 CSP와 SDK 점검 근거 §7.1, 마이그레이션 11). 이전: 모임 후기·평점 반영 (2026-11-30 — 후기 악용·개인정보·익명 집계·긍정 태그·작성자 id 결정 §3.2, 마이그레이션 10). 실제 Cloudflare Pages 응답 헤더 7종과 Redirect URL 허용 목록 밖 origin 동작을 2026-11-26 배포에서 확인한 결과를 §2·§7·§8·§13에 반영. 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 키 형식(publishable/secret) 확인, 실환경 확인 범위 §13). 이전: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase는 개발 프로젝트에서 일부만 재확인했고(§13), Cloudflare Pages는 개발 프로젝트에 연결된 공유용 배포에서 응답 헤더를 확인했다(§7).
+상태: 캐시 규칙 수정 (2026-12-22 — 배포 직후 `/assets/*`의 CSS·JS 자리에 SPA 폴백 HTML이 1년 캐시된 사고, `/assets/*`는 매번 재검증·해시 없는 파일은 1시간·자산 이름 세대 접두어 §7.2). 이전: 앱 안 의견 보내기 (2026-12-22 — 마이그레이션 13: 권한 표 §3, 결정·잔여 위험 §3.3, 입력 검증 §5, `VITE_FEEDBACK_URL`의 바뀐 용도 §6, 하루 10건 제한 §10, 로그 §11). 이전: 베타·앱 출시 준비 (2026-12-07 — 의견 보내기 외부 링크와 `VITE_FEEDBACK_URL` 검사 §6, 안드로이드 앱 서명 키·지문 §4, `_headers`의 `/og-image.png`·`/.well-known/assetlinks.json` 규칙과 빌드 점검 §7, 공개 변수 목록 §14). 이전: 카카오맵 실서버 확인 반영 (2026-12-03 — 고친 CSP 빌드를 공유 사이트에 배포한 뒤 지도·마커·주소 검색 동작, CSP 위반·콘솔 오류 없음, §7.1·§13). 이전: 카카오맵 CSP 호스트 수정 (2026-12-02 — 실제 키로 받은 로더 설정대로 `kakaocdn.net` 호스트, §7.1). 이전: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript 키(공개·도메인 제한)와 서버 전용 키 이름 가드 §4, 지도 링크 허용 접두사·전화 링크 §6, 키가 있는 빌드에만 카카오 출처를 더하는 CSP와 SDK 점검 근거 §7.1, 마이그레이션 11). 이전: 모임 후기·평점 반영 (2026-11-30 — 후기 악용·개인정보·익명 집계·긍정 태그·작성자 id 결정 §3.2, 마이그레이션 10). 실제 Cloudflare Pages 응답 헤더 7종과 Redirect URL 허용 목록 밖 origin 동작을 2026-11-26 배포에서 확인한 결과를 §2·§7·§8·§13에 반영. 이전: 개발용 Supabase 첫 연결 반영 (2026-11-26 — 키 형식(publishable/secret) 확인, 실환경 확인 범위 §13). 이전: Phase 5 반영 (2026-11-25 — 관리자 권한에 계정 상태 반영(마이그레이션 9), 보안 헤더 빌드 생성·CSP 스모크 테스트, 역할×동작 매트릭스 보강(DB 테스트), 코드·산출물 감사). DB 규칙은 PGlite 테스트, 어댑터는 계약 테스트로 확인했다. 실제 Supabase는 개발 프로젝트에서 일부만 재확인했고(§13), Cloudflare Pages는 개발 프로젝트에 연결된 공유용 배포에서 응답 헤더를 확인했다(§7).
 
 이 문서는 설계 의도와 점검 계획이다. 보안이 "검증 완료"되었다는 뜻이 아니다. 실제 점검 결과는 [TEST_PLAN](./TEST_PLAN.md)과 [CHANGELOG](./CHANGELOG.md)에 기록한다.
 관련 문서: [DB_SCHEMA](./DB_SCHEMA.md) · [ARCHITECTURE](./ARCHITECTURE.md) · [DEPLOYMENT](./DEPLOYMENT.md) · [OPERATIONS](./OPERATIONS.md)
@@ -212,16 +212,16 @@ Phase 5에서 확정(2026-11-25). `_headers`는 저장소에 두지 않고 **빌
   Cross-Origin-Opener-Policy: same-origin
   Strict-Transport-Security: max-age=31536000
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
 /sw.js
   Cache-Control: no-cache
 /manifest.webmanifest
   Content-Type: application/manifest+json
   Cache-Control: public, max-age=3600
 /icons/*
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=3600
 /og-image.png
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=3600
 ```
 
 `TWA_*` env로 `dist/.well-known/assetlinks.json`이 만들어진 빌드에는 다음 규칙이 더 붙는다:
@@ -249,11 +249,11 @@ Phase 5에서 확정(2026-11-25). `_headers`는 저장소에 두지 않고 **빌
 | `Permissions-Policy` | 카메라·마이크·위치·결제·USB 끔 | 쓰지 않는 권한. 공유(Web Share)·클립보드 쓰기는 기본값 유지 |
 | `Cross-Origin-Opener-Policy` | `same-origin` | 다른 출처 창과 `window` 참조를 끊는다. OAuth는 팝업이 아니라 **전체 페이지 이동**이라 충돌 없음(CSP 스모크에서 Google 버튼 → 가짜 공급자 주소로 이동 확인) |
 | `Strict-Transport-Security` | `max-age=31536000` | HTTPS만. `includeSubDomains`·`preload`는 운영 도메인이 정해진 뒤 결정(되돌리기 어렵다) |
-| `/assets/*` `Cache-Control` | 1년 `immutable` | Vite가 내용 해시를 붙인 파일만 있는 폴더. `index.html`은 Pages 기본 캐시(재검증)를 따른다 |
+| `/assets/*` `Cache-Control` | `public, max-age=0, must-revalidate`(2026-12-22부터 — 그 전 1년 `immutable`) | Vite가 내용 해시를 붙인 파일만 있는 폴더지만 **매번 재검증**한다(ETag가 같으면 304). 배포 직후 없는 파일에 오는 SPA 폴백 HTML이 이 주소로 오래 캐시되지 않게 — §7.2. 다시 찾아올 때의 속도는 서비스 워커의 자산 캐시 우선이 맡는다. `index.html`은 Pages 기본 캐시(재검증)를 따른다 |
 | `/sw.js` `Cache-Control` | `no-cache` | 서비스 워커 스크립트를 매번 서버에 확인해 배포하면 바로 새 워커를 받는다 |
 | `/manifest.webmanifest` | `Content-Type: application/manifest+json`, 1시간 캐시 | 매니페스트 형식을 알리고 이름·아이콘 변경이 곧 반영되게 짧게 캐시 |
-| `/icons/*` `Cache-Control` | 7일 | 홈 화면 아이콘(해시 없는 이름). `/offline.html`(오프라인 화면)은 별도 규칙 없이 `/*`의 보안 헤더를 그대로 받는다 |
-| `/og-image.png` `Cache-Control` | 7일 | 링크 미리보기 그림(해시 없는 이름 — 바꾸면 `index.html`의 `?v=N`을 올린다, 2026-12-07) |
+| `/icons/*` `Cache-Control` | 1시간(2026-12-22부터 — 그 전 7일) | 홈 화면 아이콘(해시 없는 이름). 해시 없는 공개 파일은 1시간 이하(§7.2 — 새 파일을 더할 때 폴백 HTML이 남는 시간을 묶는다). 서비스 워커가 미리 받아 두므로 홈 화면 앱은 빨리 뜬다. `/offline.html`(오프라인 화면)은 별도 규칙 없이 `/*`의 보안 헤더를 그대로 받는다 |
+| `/og-image.png` `Cache-Control` | 1시간(2026-12-22부터 — 그 전 7일) | 링크 미리보기 그림(해시 없는 이름 — 바꾸면 `index.html`의 `?v=N`을 올린다, 2026-12-07). 앞으로 더할 `/screenshots/*`(매니페스트 스크린샷)도 같은 기준 |
 | `/.well-known/assetlinks.json` | `Content-Type: application/json`, 1시간 캐시 | 안드로이드 앱(TWA) 연결 파일이 있는 빌드에만. 지문을 바꾸면 곧 반영되게 짧게 캐시(2026-12-07) |
 
 인라인 코드 점검과 결정(2026-11-25):
@@ -304,6 +304,20 @@ CSP 스모크 테스트 — `npm run test:csp`(`playwright.csp.config.ts`, `e2e/
 - **운영 주의**: 카카오가 리소스 호스트를 바꾸면(이번 `daumcdn.net` → `kakaocdn.net`처럼) CSP가 새 호스트를 막아 지도·주소 검색이 멈춘다. 지도·좌표 찾기가 갑자기 실패하면 공간 상세의 콘솔 CSP 위반("Refused to load …")에서 막힌 호스트를 보고, 로더(`sdk.js`)의 `RESOURCE_DOMAIN`·`URI_FUNC`로 확인한 뒤 상수·테스트·이 표를 함께 고쳐 다시 배포한다([DEPLOYMENT §5.1](./DEPLOYMENT.md#51-카카오맵지도-설정-선택-2026-12-02)).
 - 테스트: `npm run test:csp`는 키 없는 빌드 그대로(공간 상세에서 전화·외부 지도 링크만 보이고 카카오 요청 0건, 위반 0건). `npm run check:builds`의 `fake-kakao-map` 변형이 키 있는 빌드의 `_headers`(카카오 출처 — `daumcdn` 없음)와 `check:dist`를 확인한다. 실제 SDK가 이 정책 안에서 지도를 끝까지 그리는지는 실제 키·https 배포에서만 확인할 수 있다 — 2026-12-02 공유 사이트에서 지도·마커·주소 검색을 확인했다(DEPLOYMENT §5.1 체크리스트).
 - 개인정보: 지도를 불러오면 이용자 브라우저가 카카오 서버에 접속한다(IP 등). 개인정보처리방침 초안의 위탁·국외 이전 표에 Kakao(지도 표시)를 추가했다(법률 검토 전).
+
+### 7.2 배포 직후 CSS·JS 자리에 HTML이 캐시된 사고와 캐시 규칙 (2026-12-22)
+
+**무슨 일이 있었나**: 6cc7cbc 배포 직후 공유 사이트를 연 브라우저에서 `/assets/index-….css`가 **HTML로 응답**됐다(MIME 오류 — `X-Content-Type-Options: nosniff`라 브라우저가 CSS로 쓰지 않음, 스타일 전부 빠짐). 그 응답에 `/assets/*` 규칙 `Cache-Control: public, max-age=31536000, immutable`이 붙어 **브라우저 HTTP 캐시에 1년** 남았다. 몇 분 뒤 서버는 정상 CSS를 줬지만(`cache: 'no-store'` 요청은 text/css) 일반 요청은 계속 HTML이었고 새로고침으로도 풀리지 않았다.
+
+**원인**: Cloudflare Pages는 없는 파일에 SPA 폴백(index.html, 200 `text/html`)을 주고, `_headers`의 경로 규칙을 그 응답에도 붙인다(없는 파일 이름으로 `curl -I`해 확인). 배포가 엣지에 퍼지는 몇 초 동안 새 HTML과 아직 없는 자산이 섞이면 그 순간의 HTML이 자산 주소로 캐시된다. 서비스 워커(`public/sw.js`)는 HTML을 자산 캐시에 넣지 않았지만, 워커의 `fetch`도 오염된 HTTP 캐시를 그대로 받았다.
+
+**고친 것**:
+- `/assets/*` → `public, max-age=0, must-revalidate`(매번 재검증 — 잘못 받은 응답도 다음 요청에서 바로 바로잡힌다). **immutable·0보다 큰 max-age 금지**: `npm run check:dist`와 `scripts/security-headers.test.ts`가 막는다(어느 경로든 immutable 금지, 그 밖의 `Cache-Control`은 1시간 이하 — `cacheControlProblem`).
+- 해시 없는 공개 파일(`/icons/*`, `/og-image.png`, 앞으로 더할 `/screenshots/*`) → 1시간. 이미 있는 파일은 폴백을 받을 일이 거의 없지만 새 파일을 더할 때 같은 일이 생길 수 있어 잘못 받은 응답이 남는 시간을 1시간 이하로 묶는다. 내용을 바꿀 때 주소의 `?v=N`을 올리는 규칙은 그대로다.
+- **이미 오염된 브라우저를 풀려고 자산 주소를 한 번 모두 바꿨다**: 빌드 파일 이름에 세대 접두어(`assets/g2-[name]-[hash]` — `scripts/lib/asset-names.mjs`, `vite.config.ts`). 내용이 같아 해시가 그대로인 CSS·청크도 주소가 바뀐다. `check:dist`가 모든 자산 이름의 접두어를 확인한다. 오염된 주소를 또 버려야 할 때만 세대를 올린다(재검증 규칙에서는 저절로 풀리므로 보통은 올릴 일이 없다).
+- 서비스 워커: `/assets/*` 응답이 HTML이면 HTTP 캐시를 건너뛰고(`cache: 'reload'`) **한 번만** 다시 받는다. 정상 응답이면 그것을 쓰고 저장하며(HTTP 캐시의 잘못된 사본도 덮인다), 그래도 HTML이면 예전처럼 그 응답을 그대로 돌려주고 저장하지 않는다. `VERSION` `hanpan-v3`(예전 이름 자산 캐시를 지운다). `e2e/pwa.spec.ts`가 확인한다(재시도를 뺀 워커로 실패하는 것도 확인).
+
+**남은 동작(고치지 않음 — 확인만)**: 배포 전에 열어 둔 탭이 배포 뒤 없어진 화면 코드(lazy 청크)를 부르면 그 응답이 HTML이라 모듈을 못 읽고, 라우트 오류 화면 "화면을 불러오지 못했어요. / 잠시 후 다시 시도해 주세요. 문제가 계속되면 페이지를 새로고침해 주세요. / [새로고침]"이 본문에 나온다(헤더·하단 내비·푸터는 그대로, 주소는 바뀐 화면 주소). "새로고침"을 누르면 새 HTML이 새 청크를 불러 정상으로 돌아온다. 2026-12-22 mock 빌드 미리보기에서 그 청크 요청을 HTML(200)로 바꿔 390·1280px로 확인했다. 자동 새로고침(`vite:preloadError`)은 넣지 않았다.
 
 ## 8. 인증·세션·리디렉션
 

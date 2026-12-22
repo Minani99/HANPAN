@@ -28,6 +28,10 @@ export declare function parseSupabaseOrigin(raw: string | undefined | null): str
 export declare function parseKakaoMapKey(raw: string | undefined | null): boolean;
 export declare function cspDirectives(supabaseOrigin: string | null, options?: CspOptions): Array<[string, string[], string]>;
 export declare function buildCsp(supabaseOrigin: string | null, options?: CspOptions): string;
+export declare const ASSET_CACHE_CONTROL: 'public, max-age=0, must-revalidate';
+export declare const PUBLIC_FILE_CACHE_CONTROL: 'public, max-age=3600';
+export declare const MAX_PUBLIC_FILE_MAX_AGE: number;
+export declare function cacheControlProblem(value: string | undefined, limit: { maxAge: number }): string | null;
 export declare const ASSET_LINKS_URL_PATH: '/.well-known/assetlinks.json';
 export declare function buildHeaderRules(options: { supabaseOrigin: string | null; kakaoMap?: boolean; assetLinks?: boolean }): HeaderRule[];
 export declare function renderHeadersFile(rules: HeaderRule[], comments?: string[]): string;

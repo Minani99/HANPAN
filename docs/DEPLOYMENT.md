@@ -1,6 +1,6 @@
 # 배포·설정 가이드 (Supabase + Cloudflare Pages)
 
-상태: 앱 안 의견 보내기 (2026-12-22 — 마이그레이션 13 적용 → push 순서와 확인 SQL §3.2.4, `VITE_FEEDBACK_URL`은 이제 의견 보내기 대화상자 아래 "다른 테스터와 이야기하기(외부)" 링크 §2. 개발 프로젝트에는 아직 적용 전). 이전: 베타·앱 출시 준비 (2026-12-07 — §2에 `VITE_FEEDBACK_URL`(의견 보내기 링크)·`TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS`(안드로이드 앱 연결 파일, 빌드 전용)과 `VITE_SITE_URL`의 링크 미리보기 용도 추가. 값은 아직 넣지 않았다 — 절차는 [BETA_TEST](./BETA_TEST.md)·[APP_RELEASE](./APP_RELEASE.md)). 이전: 카카오 로그인 켬 (2026-12-04 — 개발 프로젝트·공유 사이트, 실제 설정 순서와 함정 §5, Pages `VITE_AUTH_KAKAO_ENABLED=true` §2·§7). 이전: 개발 프로젝트 적용 결과 반영 (2026-12-03 — 마이그레이션 11(2026-12-02)·12(2026-12-03) 적용 결과 §3.2.2·§3.2.3, 카카오맵 키 설정·고친 CSP 빌드 확인 §5.1, 관리자 화면으로 공간 12곳 입력 §8.1). 이전: 대전 권역 추가 (2026-12-03 — 마이그레이션 12 적용 → push 순서와 확인 SQL §3.2.3, 권역 추가는 DB 행 먼저·새 코드 사용은 프론트 배포 뒤). 이전: 공간 연락처·지도 추가 (2026-12-02 — 마이그레이션 11 적용 → push 순서와 확인 SQL §3.2.2, 카카오맵 JavaScript 키 설정 순서·실제 키 확인 체크리스트 §5.1, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §2·§7). 이전: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·운영 배포는 `BLOCKED:`(운영 프로젝트의 Kakao provider도 그때 따로 설정)
+상태: 배포 직후 주의 추가 (2026-12-22 — 자산이 HTML로 응답·캐시된 사고와 확인 방법 §7.2, `/assets/*` 캐시 헤더 기대값 §8·§9). 이전: 앱 안 의견 보내기 (2026-12-22 — 마이그레이션 13 적용 → push 순서와 확인 SQL §3.2.4, `VITE_FEEDBACK_URL`은 이제 의견 보내기 대화상자 아래 "다른 테스터와 이야기하기(외부)" 링크 §2. 개발 프로젝트에는 아직 적용 전). 이전: 베타·앱 출시 준비 (2026-12-07 — §2에 `VITE_FEEDBACK_URL`(의견 보내기 링크)·`TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS`(안드로이드 앱 연결 파일, 빌드 전용)과 `VITE_SITE_URL`의 링크 미리보기 용도 추가. 값은 아직 넣지 않았다 — 절차는 [BETA_TEST](./BETA_TEST.md)·[APP_RELEASE](./APP_RELEASE.md)). 이전: 카카오 로그인 켬 (2026-12-04 — 개발 프로젝트·공유 사이트, 실제 설정 순서와 함정 §5, Pages `VITE_AUTH_KAKAO_ENABLED=true` §2·§7). 이전: 개발 프로젝트 적용 결과 반영 (2026-12-03 — 마이그레이션 11(2026-12-02)·12(2026-12-03) 적용 결과 §3.2.2·§3.2.3, 카카오맵 키 설정·고친 CSP 빌드 확인 §5.1, 관리자 화면으로 공간 12곳 입력 §8.1). 이전: 대전 권역 추가 (2026-12-03 — 마이그레이션 12 적용 → push 순서와 확인 SQL §3.2.3, 권역 추가는 DB 행 먼저·새 코드 사용은 프론트 배포 뒤). 이전: 공간 연락처·지도 추가 (2026-12-02 — 마이그레이션 11 적용 → push 순서와 확인 SQL §3.2.2, 카카오맵 JavaScript 키 설정 순서·실제 키 확인 체크리스트 §5.1, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §2·§7). 이전: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·운영 배포는 `BLOCKED:`(운영 프로젝트의 Kakao provider도 그때 따로 설정)
 
 > **현재 상태(2026-11-26, 2026-12-04 갱신):** **개발용** Supabase 프로젝트와 Google OAuth 클라이언트(게시 상태 "테스트 중")를 만들고, 로컬 개발 서버(`.env.local`)에서 로그인 왕복과 핵심 흐름 일부를 확인했다(§6.1). 같은 날 **개발용 Supabase에 연결된 공유·체험용 사이트**를 Cloudflare Pages에 배포했다(§7·§8). **운영 출시가 아니다**(§8.1). 2026-12-02~03에는 개발 프로젝트에 마이그레이션 11·12를 적용하고(§3.2.2·§3.2.3), Kakao Developers 앱의 카카오맵 JavaScript 키를 Pages에 넣어 공유 사이트에서 지도와 주소 검색을 확인했다(§5.1). 2026-12-04에는 개발 프로젝트에 Kakao provider를 켜고 공유 사이트에서 카카오 로그인에 성공했다(§5 — Supabase Auth 로그로 확인). 두 번째 계정이 필요한 흐름·동시 신청 경쟁은 아직 확인하지 않았다. **운영** Supabase 프로젝트와 운영 도메인은 아직 없다(`BLOCKED:`).
 > 아래 외부 콘솔 단계는 모두 **사용자가 직접** 수행한다. 실제 운영 배포는 사용자 승인 후에만 한다.
@@ -562,6 +562,28 @@ Git 연동이라 push가 곧 배포다. 2026-11-26 설정 그대로일 때:
   - 환경 변수가 같으므로(§7 4단계) 미리 보기도 **개발 Supabase**를 쓴다. 같은 DB라 미리 보기에서 만든 데이터는 공유용 사이트에도 보인다.
   - 미리 보기 주소는 Redirect URLs에 없어서 로그인하면 Site URL(`http://localhost:5173`)로 돌아간다(§3.3에서 확인한 동작). 미리 보기에서 로그인이 필요하면 §3.3의 고정 별칭 방식(대안 1)을 따른다. 와일드카드는 넣지 않는다.
 
+### 7.2 배포 직후 주의 — 스타일·스크립트가 HTML로 올 때 (2026-12-22)
+
+**무슨 일이 생길 수 있나**: Pages는 없는 파일에 SPA 폴백(`index.html`, 200 `text/html`)을 주고 `_headers`의 경로 규칙을 그 응답에도 붙인다. 배포가 엣지에 퍼지는 몇 초 동안 새 HTML이 아직 없는 `/assets/…` 파일을 부르면 그 자리에 HTML이 온다 → 스타일이 통째로 빠지거나(CSS) 화면이 뜨지 않는다(JS). 2026-12-22 6cc7cbc 배포 직후 실제로 겪었고, 그때는 `/assets/*`가 1년 `immutable`이라 그 HTML이 브라우저에 1년 캐시돼 새로고침으로도 풀리지 않았다(원인·수정은 [SECURITY §7.2](./SECURITY.md#72-배포-직후-cssjs-자리에-html이-캐시된-사고와-캐시-규칙-2026-12-22)).
+
+**지금 규칙**: `/assets/*`는 `public, max-age=0, must-revalidate`(매번 재검증)라 잘못 받은 응답은 다음 요청에서 바로잡힌다. 해시 없는 공개 파일(`/icons/*`·`/og-image.png`)은 1시간. 자산 이름은 `assets/g2-…`(예전 주소를 캐시한 브라우저도 새 주소를 받는다). 서비스 워커는 자산 응답이 HTML이면 HTTP 캐시를 건너뛰고 한 번 다시 받는다.
+
+**배포 직후 확인**(값은 문서에 적지 않는다):
+```bash
+# 1) 지금 HTML이 부르는 CSS 이름
+curl -s "<주소>/" | grep -o '/assets/g2-[^"]*\.css'
+# 2) 그 CSS가 CSS로, 재검증 규칙으로 오는지 — content-type: text/css, cache-control: public, max-age=0, must-revalidate
+curl -sI "<주소>/assets/<1에서 나온 이름>.css" | grep -iE "^(content-type|cache-control)"
+# 3) 없는 자산 주소는 폴백 HTML이지만 오래 캐시되지 않는지 — content-type: text/html, cache-control: public, max-age=0, must-revalidate
+curl -sI "<주소>/assets/g2-no-such-file-0000.js" | grep -iE "^(content-type|cache-control)"
+```
+
+**이용자 화면이 깨졌다는 연락을 받으면**:
+1. 위 1·2로 서버가 지금 정상인지 본다(배포가 다 퍼지기 전이면 1~2분 뒤 다시).
+2. 서버가 정상이면 이용자에게 새로고침을 안내한다. 이 규칙이 들어간 뒤에는 새로고침으로 풀린다.
+3. 그래도 그대로면(이 수정 전 배포에서 캐시된 브라우저 등) 강력 새로고침(PC: Ctrl+Shift+R) 또는 브라우저의 이 사이트 데이터 삭제를 안내한다.
+- 배포 전에 열어 둔 탭에서 다른 화면으로 옮기면 "화면을 불러오지 못했어요."와 [새로고침]이 나올 수 있다(지난 배포의 화면 코드가 없어짐). 새로고침하면 새 화면 코드를 받는다 — 정상 동작이다([SECURITY §7.2](./SECURITY.md#72-배포-직후-cssjs-자리에-html이-캐시된-사고와-캐시-규칙-2026-12-22)).
+
 ## 8. 첫 프리뷰 배포 확인
 
 **2026-11-26 첫 배포에서 확인했다.** 확인한 배포는 Pages의 프로덕션 배포(main)지만, 환경 변수가 개발 프로젝트를 가리키므로(§7) 이 절의 "프리뷰"(개발 프로젝트에 연결된 배포) 확인에 해당한다. `<주소>` = `https://<프로젝트>.pages.dev`. 방법은 `curl -I`(응답 헤더)와 브라우저. 결과는 CHANGELOG와 [TEST_PLAN §4.2](./TEST_PLAN.md#42-실서버-수동-확인-기록-개발용-supabase)에도 남겼다. **[결과]**에 "기록 없음"이라고 적은 것은 아직 확인하지 않은 것이다.
@@ -577,7 +599,7 @@ Git 연동이라 push가 곧 배포다. 2026-11-26 설정 그대로일 때:
   ```bash
   curl -sI "<주소>/" | grep -iE "content-security-policy|x-frame-options|strict-transport|permissions-policy|referrer-policy|x-content-type|cross-origin-opener"
   curl -sI "<주소>/meetings/00000000-0000-4000-8000-000000000000" | grep -i content-security-policy
-  curl -sI "<주소>/assets/<빌드된 파일 이름>.js" | grep -i cache-control   # public, max-age=31536000, immutable
+  curl -sI "<주소>/assets/<빌드된 파일 이름>.js" | grep -i cache-control   # 2026-12-22부터 public, max-age=0, must-revalidate(그 전 1년 immutable — §7.2)
   ```
   CSP의 connect-src에 프리뷰용(개발) Supabase origin이 있는지.
   **[결과]** `/` 200. 보안 헤더 7종(CSP, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-Frame-Options, Cross-Origin-Opener-Policy, Strict-Transport-Security)이 설계([SECURITY §7](./SECURITY.md#7-보안-헤더와-csp))대로 붙었다. CSP connect-src = `'self'` + 개발 Supabase origin. `/assets/*.js`는 `Cache-Control: public, max-age=31536000, immutable`. HTML은 `public, max-age=0, must-revalidate`(Cloudflare 기본 — `_headers`에는 HTML 캐시 규칙이 없다). 딥링크 응답의 CSP는 따로 기록하지 않았다.
@@ -623,6 +645,7 @@ Git 연동이라 push가 곧 배포다. 2026-11-26 설정 그대로일 때:
 - [ ] 신고 1건 접수 → "신고가 접수됐어요" → 관리자 계정 `/admin` 신고 탭에 보임 → 처리 상태 저장. (테스트 모임·신고는 끝나고 관리자가 숨김·취소·기각 처리하고 운영 기록에 남긴다)
 - [ ] 일반 계정으로 `/admin` → "접근 권한이 없어요".
 - [ ] 헤더 확인: §8의 `curl -sI` 3개(운영 주소, connect-src에 운영 Supabase origin).
+- [ ] 스타일·스크립트가 HTML로 오지 않는지: §7.2의 `curl` 3개(CSS는 `text/css`, `/assets/*`는 `public, max-age=0, must-revalidate`). 화면이 깨져 보이면 1~2분 뒤 새로고침해 다시 본다.
 - [ ] 딥링크 새로고침: `/meetings/<id>`, `/venues/<id>`, `/admin`.
 - [ ] 로그아웃 후 보호 화면이 로그인을 요구한다.
 - 하나라도 실패하면 §10 롤백을 검토한다.

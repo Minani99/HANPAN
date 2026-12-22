@@ -13,7 +13,7 @@
  *   (워드마크는 앱과 같은 Arial 계열, 한글은 Malgun Gothic → Apple SD Gothic Neo → Noto Sans KR 순). 다른 OS에서 다시 만들면
  *   글자 모양이 조금 다를 수 있어 결과 PNG를 저장소에 넣는다. 원격 글꼴(SUIT)은 받지 않는다.
  * - 글자가 아이콘과 겹치거나 그림 밖으로 나가면 실패(exit 1).
- * - 그림을 바꾸면 index.html의 og:image 주소 ?v=N을 올린다(/og-image.png는 7일 캐시 — scripts/lib/security-headers.mjs).
+ * - 그림을 바꾸면 index.html의 og:image 주소 ?v=N을 올린다(/og-image.png는 1시간 캐시 — scripts/lib/security-headers.mjs).
  *   카카오톡 등은 미리보기를 따로 캐시하므로 바로 바뀌지 않을 수 있다.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
