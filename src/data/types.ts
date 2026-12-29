@@ -595,6 +595,49 @@ export interface AdminFeedbackItem {
   authorNickname: string | null;
 }
 
+/* ------------------------------------------------------------------ */
+/* 앱 안 알림 (마이그레이션 14 — docs/DB_SCHEMA.md §2.8·§9.25)             */
+/* ------------------------------------------------------------------ */
+
+export type NotificationKind =
+  /** 내가 연 모임에 새 신청(재신청 포함) */
+  | 'application_received'
+  /** 내가 연 모임의 신청을 신청자가 취소 */
+  | 'application_cancelled'
+  | 'application_approved'
+  | 'application_rejected'
+  /** 신청한 모임의 일정·장소 변경 */
+  | 'meeting_updated'
+  | 'meeting_cancelled';
+
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  /** meeting_updated에서 바뀐 것(일정/장소/둘 다). 다른 종류는 null */
+  detail: 'time' | 'place' | 'both' | null;
+  /** 볼 수 없는(숨김) 모임이면 null */
+  meetingId: string | null;
+  meetingTitle: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+/** 내 알림 한 페이지 + 읽지 않은 전체 개수 */
+export interface NotificationPage extends PageResult<AppNotification> {
+  unread: number;
+}
+
+/** 알림 설정. enabled를 끄면 나머지 값과 관계없이 새 알림이 생기지 않는다 */
+export interface NotificationSettings {
+  enabled: boolean;
+  /** 내가 연 모임의 신청·신청 취소 */
+  applications: boolean;
+  /** 내 신청의 승인·거절 */
+  decisions: boolean;
+  /** 신청한 모임의 일정·장소 변경, 취소 */
+  changes: boolean;
+}
+
 /** mock 전용: 로그인 화면의 개발용 테스트 계정 */
 export interface DevAccount {
   id: string;

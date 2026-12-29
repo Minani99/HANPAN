@@ -7,6 +7,7 @@ import { FeedbackButton } from '../components/feedback/FeedbackButton';
 import { PageContainer } from '../components/layout/PageContainer';
 import { PageErrorState, PageSkeleton } from '../components/layout/PageStates';
 import { PageTitle } from '../components/layout/PageTitle';
+import { NotificationSettingsForm } from '../components/notifications/NotificationSettingsForm';
 import { InstallAppSection } from '../components/pwa/InstallAppSection';
 import { Button, ButtonLink } from '../components/ui/Button';
 import { Checkbox } from '../components/ui/Checkbox';
@@ -44,7 +45,7 @@ export const DELETION_REQUESTED_PATH = '/account/deletion-requested';
 /**
  * 프로필 (`/profile`, 로그인 필요 — 최초 설정 전에도 열린다).
  * - 최초 설정(약관 동의 전): 닉네임 · 선호 권역 · 관심 장르 · 필수 동의 2개 → 저장 후 returnTo
- * - 일반: 내 정보 수정, 로그아웃, 탈퇴 요청, 앱 정보(버전·빌드, 의견 보내기)
+ * - 일반: 내 정보 수정, 알림 켜기/끄기, 로그아웃, 탈퇴 요청, 앱 정보(버전·빌드, 의견 보내기)
  * 실명·본인확인 배지는 없고, 이메일 등 비공개 정보는 보여주지 않는다.
  */
 export function ProfilePage() {
@@ -72,6 +73,7 @@ export function ProfilePage() {
         )}
         <ProfileForm key={`${profile.data.id}:${onboarding}`} profile={profile.data} onboarding={onboarding} onSaved={profile.refresh} />
         {!onboarding && profile.data.isAdmin ? <AdminToolsSection /> : null}
+        {onboarding ? null : <NotificationSection />}
         {/* 홈 화면에 앱 추가: 설치 창을 띄울 수 있거나 iOS 사파리일 때만 보인다(이미 앱이면 숨김) */}
         {onboarding ? null : <InstallAppSection />}
         {onboarding ? null : <AccountSection />}
@@ -307,6 +309,20 @@ function AdminToolsSection() {
       <ButtonLink to="/admin" variant="secondary" className="mt-4">
         관리자 도구 열기
       </ButtonLink>
+    </section>
+  );
+}
+
+/** 알림 켜기/끄기(앱 안 알림만 — 이메일·푸시 없음) */
+function NotificationSection() {
+  return (
+    <section aria-labelledby="notification-settings" className="mt-12 border-t border-border pt-7">
+      <h2 id="notification-settings" className="text-lg font-heavy text-ink">
+        알림
+      </h2>
+      <div className="mt-3">
+        <NotificationSettingsForm />
+      </div>
     </section>
   );
 }

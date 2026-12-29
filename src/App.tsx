@@ -43,6 +43,11 @@ async function loadMyMeetings() {
   return { Component: MyMeetingsPage };
 }
 
+async function loadNotifications() {
+  const { NotificationsPage } = await import('./pages/NotificationsPage');
+  return { Component: NotificationsPage };
+}
+
 async function loadLogin() {
   const { LoginPage } = await import('./pages/LoginPage');
   return { Component: LoginPage };
@@ -126,6 +131,7 @@ export const routes: RouteObject[] = [
             ],
           },
           { Component: RequireAuth, children: [{ path: 'my/meetings', lazy: loadMyMeetings }] },
+          { Component: RequireAuth, children: [{ path: 'notifications', lazy: loadNotifications }] },
           { Component: RequireSignedIn, children: [{ path: 'profile', lazy: loadProfile }] },
           { path: 'login', lazy: loadLogin },
           { path: 'auth/callback', lazy: loadAuthCallback },

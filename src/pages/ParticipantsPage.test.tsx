@@ -72,12 +72,12 @@ describe('ParticipantsPage', () => {
     expect(screen.getByText('자리가 나면 직접 승인해 주세요. 자동으로 확정되지 않아요.')).toBeInTheDocument();
   });
 
-  it('모임 취소: 자동 알림이 없음을 안내하고, 취소 후 상태를 보여준다', async () => {
+  it('모임 취소: 앱 안 알림이 간다고 안내하고, 취소 후 상태를 보여준다', async () => {
     const user = userEvent.setup();
     renderPage('seed-meeting-13', DEV_ACCOUNT_IDS.hostA);
     await user.click(await screen.findByRole('button', { name: '모임 취소하기' }));
     const dialog = screen.getByRole('dialog', { name: '모임을 취소할까요?' });
-    expect(dialog).toHaveTextContent('참가자에게 자동 알림(이메일·푸시)이 가지 않으니 별도로 알려 주세요.');
+    expect(dialog).toHaveTextContent('참가자에게 앱 안 알림이 가요. 알림을 꺼 둔 사람도 있으니 급하면 따로도 알려 주세요. 이메일·푸시는 보내지 않아요.');
     await user.type(within(dialog).getByLabelText('취소 사유 (선택)'), '인원 부족');
     await user.click(within(dialog).getByRole('button', { name: '모임 취소하기' }));
     expect(await screen.findByTestId('participants-cancelled')).toHaveTextContent('취소 사유: 인원 부족');

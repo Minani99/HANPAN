@@ -2,8 +2,8 @@
  * 개발 전용 mock 어댑터.
  * src/data/index.ts에서 `import.meta.env.DEV || MODE === 'e2e'`일 때만 동적 import 된다. 정적 import 금지.
  *
- * - 규칙은 ./rules.ts·./reviewRules.ts·./feedbackRules.ts(DB RPC 흉내), 초기 데이터는 ./seed.ts.
- * - 브라우저에서는 상태(모임·신청·프로필·로그인 계정·게임·후기·의견)를 localStorage `hanpan.mock.v5`에 저장해
+ * - 규칙은 ./rules.ts·./reviewRules.ts·./feedbackRules.ts·./notificationRules.ts(DB RPC 흉내), 초기 데이터는 ./seed.ts.
+ * - 브라우저에서는 상태(모임·신청·프로필·로그인 계정·게임·후기·의견·알림)를 localStorage `hanpan.mock.v6`에 저장해
  *   새로고침·라우트 이동 후에도 유지한다. 단위 테스트(MODE=test)에서는 메모리에만 둔다.
  * - 로그인은 실제 OAuth가 아니라 개발용 테스트 계정 선택이다(auth.listDevAccounts / signInAsDev).
  */
@@ -14,6 +14,7 @@ import { DataAdapterError, type AuthAdapter, type DataAdapter } from '../adapter
 import type { Category, DevAccount, ErrorCode, SessionUser } from '../types';
 import { queryMeetings } from './query';
 import * as feedbackRules from './feedbackRules';
+import * as notificationRules from './notificationRules';
 import { cloneJson, type MockDb, type MockMeetingRecord } from './records';
 import * as reviewRules from './reviewRules';
 import * as rules from './rules';
@@ -71,6 +72,11 @@ export type MockMethod =
   | 'submitFeedback'
   | 'adminListFeedback'
   | 'adminUpdateFeedback'
+  | 'listNotifications'
+  | 'countUnreadNotifications'
+  | 'markNotificationsRead'
+  | 'getNotificationSettings'
+  | 'updateNotificationSettings'
   | 'getSessionUser'
   | 'signInAsDev'
   | 'signOut'
@@ -137,8 +143,9 @@ function consumeFailure(method: MockMethod): void {
  * v3(후기·평점, 마이그레이션 10): 게임·후기·끝난 예시 모임 추가 — 이전(v2) 값은 읽지 않고 새로 만든다
  * v4(공간 연락처·지도, 마이그레이션 11): 공간에 대표 전화·좌표·지도 장소 링크 추가 — 이전(v3) 값은 읽지 않고 새로 만든다
  * v5(앱 안 의견 보내기, 마이그레이션 13): 의견(feedback) 추가 — 이전(v4) 값은 읽지 않고 새로 만든다
+ * v6(앱 안 알림, 마이그레이션 14): 알림·알림 설정 추가 — 이전(v5) 값은 읽지 않고 새로 만든다
  */
-export const MOCK_STORAGE_KEY = 'hanpan.mock.v5';
+export const MOCK_STORAGE_KEY = 'hanpan.mock.v6';
 
 /** 저장된 예시 데이터가 이보다 오래되면 새로 만든다(예시 일정이 모두 지난 상태를 피하려고) */
 const SEED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -146,7 +153,7 @@ const SEED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 type MockStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 interface PersistedState {
-  version: 5;
+  version: 6;
   seededAt: string;
   sessionUserId: string | null;
   db: MockDb;
@@ -156,7 +163,7 @@ function isPersistedState(value: unknown): value is PersistedState {
   if (typeof value !== 'object' || value === null) return false;
   const state = value as Partial<PersistedState>;
   return (
-    state.version === 5 &&
+    state.version === 6 &&
     typeof state.seededAt === 'string' &&
     (state.sessionUserId === null || typeof state.sessionUserId === 'string') &&
     typeof state.db === 'object' &&
@@ -170,6 +177,8 @@ function isPersistedState(value: unknown): value is PersistedState {
     Array.isArray(state.db.games) &&
     Array.isArray(state.db.reviews) &&
     Array.isArray(state.db.feedback) &&
+    Array.isArray(state.db.notifications) &&
+    typeof state.db.notificationSettings === 'object' &&
     typeof state.db.seq === 'number'
   );
 }
@@ -241,7 +250,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockDataAda
 
   function loadState(): PersistedState {
     const initial = (): PersistedState => ({
-      version: 5,
+      version: 6,
       seededAt: now().toISOString(),
       sessionUserId: options.sessionUserId ?? null,
       db: fresh(),
@@ -303,7 +312,7 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockDataAda
 
   async function resetDevData(): Promise<void> {
     await wait(delayMs);
-    state = { version: 5, seededAt: now().toISOString(), sessionUserId: null, db: fresh() };
+    state = { version: 6, seededAt: now().toISOString(), sessionUserId: null, db: fresh() };
     save();
     emit();
   }
@@ -575,6 +584,21 @@ export function createMockAdapter(options: MockAdapterOptions = {}): MockDataAda
     },
     adminUpdateFeedback(id, status, note) {
       return write('adminUpdateFeedback', (db, actorId, at) => feedbackRules.adminUpdateFeedback(db, actorId, id, status, note, at));
+    },
+    listNotifications(request) {
+      return read('listNotifications', (db, viewerId) => notificationRules.viewNotifications(db, viewerId, request, now()));
+    },
+    countUnreadNotifications() {
+      return read('countUnreadNotifications', (db, viewerId) => notificationRules.countUnread(db, viewerId, now()));
+    },
+    markNotificationsRead(id) {
+      return write('markNotificationsRead', (db, actorId, at) => notificationRules.markRead(db, actorId, id, at));
+    },
+    getNotificationSettings() {
+      return read('getNotificationSettings', (db, viewerId) => notificationRules.viewSettings(db, viewerId));
+    },
+    updateNotificationSettings(settings) {
+      return write('updateNotificationSettings', (db, actorId) => notificationRules.updateSettings(db, actorId, settings));
     },
   };
 }

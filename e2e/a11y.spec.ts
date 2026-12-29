@@ -111,6 +111,13 @@ for (const width of [390, 1280] as const) {
       await expect(feedback).toBeHidden();
       await logout(page);
       await loginAs(page, '예시사용자A');
+      await go(page, '/notifications');
+      await expect(page.getByTestId('notification-item').first()).toBeVisible();
+      await expectNoSeriousAxeViolations(page, '알림');
+      await page.getByRole('button', { name: '알림 설정' }).click();
+      const settings = page.getByRole('dialog', { name: '알림 설정' });
+      await settings.getByRole('switch', { name: '알림 받기' }).click();
+      await expectNoSeriousAxeViolations(page, '알림 설정(꺼짐)');
       await go(page, '/my/meetings');
       await expectNoSeriousAxeViolations(page, '내 모임');
       await go(page, '/my/meetings?role=hosted');

@@ -13,6 +13,7 @@ export { ErrorText, Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { Select, type SelectProps } from './Select';
 export { Skeleton } from './Skeleton';
 export { Spinner, type SpinnerProps } from './Spinner';
+export { Switch, type SwitchProps } from './Switch';
 export { Tabs, tabId, tabPanelId, type TabItem, type TabsProps } from './Tabs';
 export { TextField, type TextFieldProps } from './TextField';
 export { Textarea, type TextareaProps } from './Textarea';

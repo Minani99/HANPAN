@@ -29,6 +29,8 @@ import type {
   MyParticipation,
   MyProfile,
   MyReviewState,
+  NotificationPage,
+  NotificationSettings,
   OAuthProvider,
   PageRequest,
   PageResult,
@@ -290,6 +292,25 @@ export interface DataAdapter {
    * 확인함·처리 완료면 처리 시각을 남기고, 새 의견으로 되돌리면 지운다. audit 기록(admin.feedback_status)
    */
   adminUpdateFeedback(id: string, status: FeedbackStatus, note: string | null): Promise<void>;
+
+  /* ---------------------------------------------------------------- */
+  /* 앱 안 알림 (마이그레이션 14 — docs/DB_SCHEMA.md §9.25). 모두 로그인 필요     */
+  /* ---------------------------------------------------------------- */
+
+  /** 내 알림(list_my_notifications). 최신순, 최근 90일 */
+  listNotifications(page: PageRequest): Promise<NotificationPage>;
+
+  /** 읽지 않은 알림 수(count_my_unread_notifications) */
+  countUnreadNotifications(): Promise<number>;
+
+  /** 읽음 표시(mark_my_notifications_read). id가 null이면 전부. 없는 알림이면 조용히 넘어간다 */
+  markNotificationsRead(id: string | null): Promise<void>;
+
+  /** 내 알림 설정(get_my_notification_settings). 저장한 적이 없으면 모두 켬 */
+  getNotificationSettings(): Promise<NotificationSettings>;
+
+  /** 알림 설정 저장(update_my_notification_settings, 네 값 모두). 저장한 뒤 생기는 알림부터 적용된다 */
+  updateNotificationSettings(settings: NotificationSettings): Promise<void>;
 }
 
 /** 게임 페이지 후기 한 번에 불러오는 개수 */
@@ -300,6 +321,9 @@ export const ADMIN_PAGE_SIZE = 20;
 
 /** 관리자 의견 목록 '더 보기' 한 번에 불러오는 개수 */
 export const ADMIN_FEEDBACK_PAGE_SIZE = 20;
+
+/** 알림 목록 '더 보기' 한 번에 불러오는 개수 */
+export const NOTIFICATION_PAGE_SIZE = 20;
 
 /** 탐색 목록 한 번에 불러오는 개수 */
 export const MEETING_PAGE_SIZE = 20;

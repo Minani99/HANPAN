@@ -25,6 +25,9 @@ const REGIONS_V2_FILE = '20261203000100_regions_v2.sql';
 /** 마이그레이션 12까지 적용한 프로젝트(2026-12-22 기준 — 마이그레이션 13을 붙여 넣는 단계) */
 const APPLIED_UNTIL_V12 = '20261203000100';
 const FEEDBACK_FILE = '20261208000100_feedback.sql';
+/** 마이그레이션 13까지 적용한 프로젝트(2026-12-29 기준 — 마이그레이션 14를 붙여 넣는 단계) */
+const APPLIED_UNTIL_V13 = '20261208000100';
+const NOTIFICATIONS_FILE = '20261229000100_notifications.sql';
 
 afterAll(() => {
   rmSync(tempDir, { recursive: true, force: true });
@@ -115,14 +118,14 @@ describe('db:bundle', () => {
     }
   }, 60_000);
 
-  it(`--after ${APPLIED_UNTIL_V10}: 마이그레이션 11·12·13 세 파일만 담고(begin … commit), 1~10을 적용한 DB에 한 트랜잭션으로 적용된다`, async () => {
+  it(`--after ${APPLIED_UNTIL_V10}: 마이그레이션 11~14 네 파일만 담고(begin … commit), 1~10을 적용한 DB에 한 트랜잭션으로 적용된다`, async () => {
     const output = join(tempDir, 'after-v10.sql');
     const run = runBundle(['--after', APPLIED_UNTIL_V10, output]);
     expect(run.status, run.stderr).toBe(0);
     const bundle = readFileSync(output, 'utf8');
     const names = migrationFiles().map((file) => basename(file));
     const newer = names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V10);
-    expect(newer).toEqual([CONTACT_MAP_FILE, REGIONS_V2_FILE, FEEDBACK_FILE]);
+    expect(newer).toEqual([CONTACT_MAP_FILE, REGIONS_V2_FILE, FEEDBACK_FILE, NOTIFICATIONS_FILE]);
     expect(bundle).toContain(`-- ${CONTACT_MAP_FILE}`);
     expect(bundle).toContain(`-- ${REGIONS_V2_FILE}`);
     expect(bundle).toContain(`-- ${FEEDBACK_FILE}`);
@@ -181,17 +184,17 @@ describe('db:bundle', () => {
     }
   }, 60_000);
 
-  it(`--after ${APPLIED_UNTIL_V11}: 마이그레이션 12·13 두 파일만 담고(begin … commit), 1~11을 적용한 DB(기존 데이터·운영자가 바꾼 권역 이름)에 적용된다`, async () => {
+  it(`--after ${APPLIED_UNTIL_V11}: 마이그레이션 12~14 세 파일만 담고(begin … commit), 1~11을 적용한 DB(기존 데이터·운영자가 바꾼 권역 이름)에 적용된다`, async () => {
     const output = join(tempDir, 'after-v11.sql');
     const run = runBundle(['--after', APPLIED_UNTIL_V11, output]);
     expect(run.status, run.stderr).toBe(0);
     const bundle = readFileSync(output, 'utf8');
     const names = migrationFiles().map((file) => basename(file));
-    expect(names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V11)).toEqual([REGIONS_V2_FILE, FEEDBACK_FILE]);
+    expect(names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V11)).toEqual([REGIONS_V2_FILE, FEEDBACK_FILE, NOTIFICATIONS_FILE]);
     expect(bundle).toContain(`-- ${REGIONS_V2_FILE}`);
     expect(bundle).toContain(`-- ${FEEDBACK_FILE}`);
-    expect(bundle).toContain(`마이그레이션 ${names.length - 2}개를 이미 적용한 프로젝트`);
-    for (const name of names.filter((item) => item !== REGIONS_V2_FILE && item !== FEEDBACK_FILE)) expect(bundle).not.toContain(`-- ${name}\n`);
+    expect(bundle).toContain(`마이그레이션 ${names.length - 3}개를 이미 적용한 프로젝트`);
+    for (const name of names.filter((item) => ![REGIONS_V2_FILE, FEEDBACK_FILE, NOTIFICATIONS_FILE].includes(item))) expect(bundle).not.toContain(`-- ${name}\n`);
     expect(bundle).toMatch(/^begin;$/m);
     expect(bundle.trimEnd().endsWith('commit;')).toBe(true);
     expect(bundle).not.toContain('HANPAN_DEV_SEED_MARKER');
@@ -226,16 +229,16 @@ describe('db:bundle', () => {
     }
   }, 60_000);
 
-  it(`--after ${APPLIED_UNTIL_V12}: 마이그레이션 13 한 파일만 담고(begin … commit), 1~12를 적용한 DB(기존 사용자·신고 있음)에 적용된다`, async () => {
+  it(`--after ${APPLIED_UNTIL_V12}: 마이그레이션 13·14 두 파일만 담고(begin … commit), 1~12를 적용한 DB(기존 사용자·신고 있음)에 적용된다`, async () => {
     const output = join(tempDir, 'after-v12.sql');
     const run = runBundle(['--after', APPLIED_UNTIL_V12, output]);
     expect(run.status, run.stderr).toBe(0);
     const bundle = readFileSync(output, 'utf8');
     const names = migrationFiles().map((file) => basename(file));
-    expect(names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V12)).toEqual([FEEDBACK_FILE]);
+    expect(names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V12)).toEqual([FEEDBACK_FILE, NOTIFICATIONS_FILE]);
     expect(bundle).toContain(`-- ${FEEDBACK_FILE}`);
-    expect(bundle).toContain(`마이그레이션 ${names.length - 1}개를 이미 적용한 프로젝트`);
-    for (const name of names.filter((item) => item !== FEEDBACK_FILE)) expect(bundle).not.toContain(`-- ${name}\n`);
+    expect(bundle).toContain(`마이그레이션 ${names.length - 2}개를 이미 적용한 프로젝트`);
+    for (const name of names.filter((item) => item !== FEEDBACK_FILE && item !== NOTIFICATIONS_FILE)) expect(bundle).not.toContain(`-- ${name}\n`);
     expect(bundle).toMatch(/^begin;$/m);
     expect(bundle.trimEnd().endsWith('commit;')).toBe(true);
     expect(bundle).not.toContain('HANPAN_DEV_SEED_MARKER');
@@ -276,6 +279,39 @@ describe('db:bundle', () => {
       } finally {
         await pg.close();
       }
+    }
+  }, 60_000);
+
+  it(`--after ${APPLIED_UNTIL_V13}: 마이그레이션 14 한 파일만 담고(begin … commit), 진행 중인 모임·신청이 있는 DB에 적용되며 지난 일로 알림을 만들지 않는다`, async () => {
+    const output = join(tempDir, 'after-v13.sql');
+    const run = runBundle(['--after', APPLIED_UNTIL_V13, output]);
+    expect(run.status, run.stderr).toBe(0);
+    const bundle = readFileSync(output, 'utf8');
+    const names = migrationFiles().map((file) => basename(file));
+    expect(names.filter((name) => name.slice(0, 14) > APPLIED_UNTIL_V13)).toEqual([NOTIFICATIONS_FILE]);
+    expect(bundle).toContain(`-- ${NOTIFICATIONS_FILE}`);
+    expect(bundle).not.toContain(`-- ${FEEDBACK_FILE}\n`);
+    expect(bundle).toMatch(/^begin;$/m);
+    expect(bundle.trimEnd().endsWith('commit;')).toBe(true);
+
+    const host = '00000000-0000-4000-8000-0000000000aa';
+    const guest = '00000000-0000-4000-8000-0000000000bb';
+    const pg = await PGlite.create();
+    try {
+      await pg.exec(SUPABASE_STUB_SQL);
+      for (const file of migrationFiles().filter((path) => basename(path).slice(0, 14) <= APPLIED_UNTIL_V13)) await pg.exec(readSql(file));
+      await pg.exec(`insert into auth.users (id, email) values ('${host}', 'host@example.test'), ('${guest}', 'guest@example.test');
+        insert into public.meetings (host_id, category_id, title, start_at, end_at, duration_minutes, region_code, min_participants, max_participants, skill_level, approval_mode)
+        values ('${host}', 'party', '기존 모임', now() + interval '2 days', now() + interval '2 days 2 hours', 120, 'dunsan_tanbang', 2, 4, 'anyone', 'manual');
+        insert into public.meeting_participants (meeting_id, user_id, role, status) select id, '${guest}', 'guest', 'pending' from public.meetings;`);
+      await pg.exec(bundle);
+      const count = async () => (await pg.query<{ n: number }>(`select count(*)::int as n from public.notifications`)).rows[0]?.n;
+      expect(await count()).toBe(0);
+      // 적용 뒤 바뀐 것부터 알림이 생긴다
+      await pg.exec(`update public.meeting_participants set status = 'confirmed' where user_id = '${guest}'`);
+      expect(await count()).toBe(1);
+    } finally {
+      await pg.close();
     }
   }, 60_000);
 

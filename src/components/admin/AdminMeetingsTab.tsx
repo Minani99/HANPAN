@@ -222,7 +222,7 @@ export function AdminMeetingsTab() {
         ) : pending ? (
           <>
             <p>
-              참가자 신청은 모두 &lsquo;모임 취소&rsquo; 상태로 바뀌고 되돌릴 수 없어요. 참가자에게 자동 알림은 가지 않아요.
+              참가자 신청은 모두 &lsquo;모임 취소&rsquo; 상태로 바뀌고 되돌릴 수 없어요. 알림을 켜 둔 참가자에게는 앱 안 알림이 가요.
             </p>
             <Textarea
               label="취소 사유 (선택)"

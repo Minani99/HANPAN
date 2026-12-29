@@ -402,7 +402,7 @@ export function MeetingForm({
         <p className="-mt-2 text-sm text-muted">한국 시간 기준이에요. 지금부터 30분 뒤부터 90일 안까지 정할 수 있어요.</p>
         {startChanged ? (
           <Notice tone="warning" data-testid="start-changed-notice">
-            시작 시각을 바꿔도 참가자에게 자동 알림이 가지 않아요. 바뀐 일정은 참가자에게 따로 알려 주세요.
+            시작 시각을 바꾸면 참가자에게 앱 안 알림이 가요. 알림을 꺼 둔 사람도 있으니 급한 변경은 따로도 알려 주세요.
           </Notice>
         ) : null}
         <Select

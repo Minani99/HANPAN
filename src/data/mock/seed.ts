@@ -13,6 +13,7 @@
  * - 예시 게임(SEED_GAMES, v3): 일반 게임은 흔한 이름(코드네임·아발론·카탄 등), 스토리형 시나리오는 실제 상표명 대신
  *   '[예시] 저택의 마지막 밤' 같은 일반 이름을 쓴다. 일부 모임이 게임에 연결되고(gameId), 끝난 모임에 예시 후기가 있다.
  * - 예시 의견(v5, 마이그레이션 13): 관리자 '의견' 탭 확인용 2건(예시 게스트가 보냄, 본문은 '[예시]'로 시작).
+ * - 예시 알림(v6, 마이그레이션 14): 예시사용자A에게 3건(읽지 않음 2건).
  */
 import { CATEGORIES } from '../../domain/categories';
 import type {
@@ -32,6 +33,7 @@ import type {
   MockFeedbackRecord,
   MockGameRecord,
   MockMeetingRecord,
+  MockNotificationRecord,
   MockParticipantRecord,
   MockProfileRecord,
   MockReportRecord,
@@ -1211,6 +1213,18 @@ function createSeedFeedback(now: Date): MockFeedbackRecord[] {
   ];
 }
 
+/** 예시사용자A의 예시 알림(v6, 마이그레이션 14): 읽지 않음 2건, 읽음 1건. 모임이 있을 때만 */
+function createSeedNotifications(now: Date, meetings: readonly MockMeetingRecord[]): MockNotificationRecord[] {
+  const at = (hoursAgo: number) => new Date(now.getTime() - hoursAgo * 60 * 60 * 1000).toISOString();
+  const common = { userId: DEV_ACCOUNT_IDS.hostA, actorId: null };
+  const items: MockNotificationRecord[] = [
+    { ...common, id: 'seed-notification-01', kind: 'meeting_updated', detail: 'time', meetingId: 'seed-meeting-03', readAt: null, createdAt: at(2) },
+    { ...common, id: 'seed-notification-02', kind: 'meeting_cancelled', detail: null, meetingId: 'seed-meeting-10', readAt: null, createdAt: at(20) },
+    { ...common, id: 'seed-notification-03', kind: 'application_approved', detail: null, meetingId: 'seed-meeting-02', readAt: at(24), createdAt: at(26) },
+  ];
+  return items.filter((item) => meetings.some((meeting) => meeting.id === item.meetingId));
+}
+
 /* ------------------------------------------------------------------ */
 /* 예시 후기 (끝난 모임의 확정 참가자만 — 자격 규칙과 같다)                  */
 /* ------------------------------------------------------------------ */
@@ -1372,6 +1386,8 @@ export function createSeedDb(now: Date, meetings: readonly MockMeetingRecord[] =
     reviews: createSeedReviews(ownMeetings, participants),
     // 작성자 프로필이 있는 의견만(테스트가 다른 모임을 넘긴 경우 대비)
     feedback: createSeedFeedback(now).filter((item) => profiles.some((profile) => profile.id === item.userId)),
+    notifications: createSeedNotifications(now, ownMeetings),
+    notificationSettings: {},
     seq: 1,
   };
 }

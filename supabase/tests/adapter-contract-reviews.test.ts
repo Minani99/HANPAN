@@ -276,6 +276,8 @@ function buildMock(): Side {
     })),
     reviews: [],
     feedback: [],
+    notifications: [],
+    notificationSettings: {},
     seq: 1,
   };
   return {

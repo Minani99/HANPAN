@@ -9,7 +9,7 @@
  * - 응답은 mapping.ts의 Zod 스키마로 검증한다. 오류는 errors.ts가 DataAdapterError로 바꾼다.
  */
 import { normalizeQuery } from '../../lib/filters';
-import { DataAdapterError, isDataAdapterError, type DataAdapter } from '../adapter';
+import { DataAdapterError, isDataAdapterError, normalizePageRequest, type DataAdapter } from '../adapter';
 import { createSupabaseAuthAdapter, type BrowserLike } from './auth';
 import {
   callRpc,
@@ -48,10 +48,13 @@ import {
   parseMeetingOrNull,
   parseMeetingPage,
   parseMyMeetings,
+  parseNotificationPage,
+  parseNotificationSettings,
   parseParticipants,
   parseParticipationOrNull,
   parseProfileOrNull,
   parseRegions,
+  parseUnreadCount,
   toMyProfile,
 } from './mapping';
 import {
@@ -414,6 +417,34 @@ export function createSupabaseAdapter({ client, kakaoAuthEnabled, browser }: Sup
 
     async adminUpdateFeedback(id, status, note) {
       await callAuthed('admin_update_feedback', { p_id: id, p_status: status, p_note: note }, [id]);
+    },
+
+    /* ---- 앱 안 알림 (마이그레이션 14) ---- */
+
+    async listNotifications(page) {
+      const { limit, offset } = normalizePageRequest(page);
+      return parseNotificationPage(await callAuthed('list_my_notifications', { p_limit: limit, p_offset: offset }));
+    },
+
+    async countUnreadNotifications() {
+      return parseUnreadCount(await callAuthed('count_my_unread_notifications'));
+    },
+
+    async markNotificationsRead(id) {
+      await callAuthed('mark_my_notifications_read', { p_id: id }, id === null ? [] : [id]);
+    },
+
+    async getNotificationSettings() {
+      return parseNotificationSettings(await callAuthed('get_my_notification_settings'));
+    },
+
+    async updateNotificationSettings(settings) {
+      await callAuthed('update_my_notification_settings', {
+        p_enabled: settings.enabled,
+        p_applications: settings.applications,
+        p_decisions: settings.decisions,
+        p_changes: settings.changes,
+      });
     },
   };
 }
