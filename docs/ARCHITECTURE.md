@@ -1,6 +1,6 @@
 # 아키텍처
 
-상태: 앱 안 의견 보내기 반영 (2026-12-22 — 폴더 구조 §3(`components/feedback/`, 관리자 의견 탭, mock `feedbackRules.ts`), `VITE_FEEDBACK_URL`의 바뀐 용도 §11, 마이그레이션 13). 이전: 베타·앱 출시 준비 반영 (2026-12-07 — 환경 변수 `VITE_FEEDBACK_URL`·빌드 전용 `TWA_*`와 `VITE_SITE_URL`의 링크 미리보기 용도 §11, 빌드가 만드는 링크 미리보기 주소·안드로이드 앱 연결 파일·앱 버전 값 §12). 이전: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript SDK 지연 로드 §4.2, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §11, 키가 있는 빌드만 CSP에 카카오 출처 §12, 결정 D11·D12). 이전: 모임 후기·평점 반영 (2026-11-30 — 게임 페이지 라우트, 후기·게임 어댑터 메서드 15개, mock 후기 규칙 모듈, 후기 대화상자. 실제 Pages 동작(SPA 폴백·헤더)은 2026-11-26 배포에서 확인). 이전: Phase 5 반영 (2026-11-25 — 보안 헤더 빌드 생성·SPA 폴백 방식·Zod jitless. Phase 3: Supabase 어댑터 구현)
+상태: 앱 안 알림 반영 (2026-12-29 — 라우트 `/notifications`, `components/notifications/`, 마이그레이션 14). 이전: 앱 안 의견 보내기 반영 (2026-12-22 — 폴더 구조 §3(`components/feedback/`, 관리자 의견 탭, mock `feedbackRules.ts`), `VITE_FEEDBACK_URL`의 바뀐 용도 §11, 마이그레이션 13). 이전: 베타·앱 출시 준비 반영 (2026-12-07 — 환경 변수 `VITE_FEEDBACK_URL`·빌드 전용 `TWA_*`와 `VITE_SITE_URL`의 링크 미리보기 용도 §11, 빌드가 만드는 링크 미리보기 주소·안드로이드 앱 연결 파일·앱 버전 값 §12). 이전: 공간 연락처·지도 반영 (2026-12-02 — 카카오맵 JavaScript SDK 지연 로드 §4.2, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §11, 키가 있는 빌드만 CSP에 카카오 출처 §12, 결정 D11·D12). 이전: 모임 후기·평점 반영 (2026-11-30 — 게임 페이지 라우트, 후기·게임 어댑터 메서드 15개, mock 후기 규칙 모듈, 후기 대화상자. 실제 Pages 동작(SPA 폴백·헤더)은 2026-11-26 배포에서 확인). 이전: Phase 5 반영 (2026-11-25 — 보안 헤더 빌드 생성·SPA 폴백 방식·Zod jitless. Phase 3: Supabase 어댑터 구현)
 
 관련 문서: [PRD](./PRD.md) · [DB_SCHEMA](./DB_SCHEMA.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md) · [DEPLOYMENT](./DEPLOYMENT.md)
 
@@ -48,6 +48,7 @@ src/
     review/      StarRating(별점 라디오 그룹·읽기 전용 별), ReviewDialog(게임 평가 + 모임장 칭찬, 신고·삭제 확인 전환)
     admin/       관리자 탭(신고·모임·후기·사용자·공간·게임·카테고리·의견)
     feedback/    FeedbackButton(푸터·마이 화면 — 로그인·최초 설정 확인 후 대화상자), FeedbackDialog(앱 안 의견 보내기)
+    notifications/ UnreadNotifications(읽지 않은 수 — 60초마다), NotificationBell(헤더 종), NotificationSettingsForm(켜기/끄기)
   pages/         라우트 단위 페이지(게임 페이지 GamePage 포함)
   lib/           date(KST 포맷·범위 변환), filters(URL 쿼리 파싱·직렬화), env(환경 변수 검증),
                  externalUrl(https·지도 링크 허용 접두사), kakaoMapSdk(카카오맵 SDK 지연 로더·주소 검색 — npm 의존성 없음)
@@ -134,6 +135,7 @@ npm 패키지를 넣지 않고 런타임에 `<script>`로 불러온다(`src/lib/
 | `/meetings/:id/edit` | 모임 수정 | 필요 | 모임장 아니면 권한 없음 화면 |
 | `/meetings/:id/participants` | 참가자 관리 | 필요 | 모임장 전용 |
 | `/my/meetings` | 내 모임 | 필요 | `?role=hosted\|applied&tab=...` |
+| `/notifications` | 알림 | 필요 | 앱 안 알림 목록·설정(마이그레이션 14) |
 | `/login` | 로그인 | - | 로그인 상태면 `returnTo` 또는 `/`로 |
 | `/auth/callback` | OAuth 콜백 처리 | - | |
 | `/profile` | 프로필·온보딩·탈퇴 요청 | 필요 | |
@@ -239,8 +241,8 @@ npm 패키지를 넣지 않고 런타임에 `<script>`로 불러온다(`src/lib/
 | D1 | 별도 서버 없이 Supabase RLS + RPC | 1인 운영, 무료 플랜, 규칙을 DB 한 곳에 모음 |
 | D2 | 쓰기는 security definer RPC만 | 정원·중복·권한 검사를 트랜잭션 안에서 강제 |
 | D3 | 모집 상태 3종만 저장, 나머지는 파생 | 시간 경과에 따른 배치 작업 불필요 |
-| D4 | 대기자 자동 승격 없음 | 알림이 없어 자동 확정 사실을 전달할 수 없음 |
-| D5 | 알림 테이블 미생성 | 미구현 기능을 데이터 모델에 미리 두지 않음 |
+| D4 | 대기자 자동 승격 없음 | 앱 안 알림만 있어 앱을 열지 않으면 자동 확정 사실을 모름 |
+| D5 | 앱 안 알림만(2026-12-29, 마이그레이션 14). 처음에는 테이블을 만들지 않았음 | 발송 비용·수신 동의 없이 넣을 수 있는 범위. 트리거로 만들어 경로별 누락을 막음 |
 | D6 | DB 테스트는 PGlite | 현재 환경에 Supabase CLI·Docker 없음. 동시성은 별도 스크립트(BLOCKED) |
 | D7 | 상세는 모달이 아닌 페이지 | 공유 링크·새로고침·뒤로가기 지원 |
 | D8 | 후기 테이블은 RPC로만(공개 조회도 definer + 명시 필터) | 작성자 id·숨김 정보를 응답에서 빼고 숨김 집계 규칙을 한 곳에 둠([SECURITY §3.2](./SECURITY.md#32-후기평점-마이그레이션-10)) |
@@ -257,5 +259,5 @@ npm 패키지를 넣지 않고 런타임에 `<script>`로 불러온다(`src/lib/
 | 어댑터 ↔ PostgREST 계층(HTTP·인자 직렬화·오류 응답 필드) 불일치 | PGlite 계약 테스트로 SQL 함수와의 계약만 확인. PostgREST 계층은 개발 프로젝트에서 정상 응답만 일부 확인(2026-11-26), 오류 응답 필드는 미확인 |
 | PGlite로는 진짜 동시 신청 경쟁을 재현할 수 없음 | 행 잠금·제약 검증 + `scripts/race-test.ts`를 실제 개발용 DB에서 실행 — 개발 프로젝트 준비됨, 미실행 |
 | CSP의 Supabase 주소가 환경별로 다름 | (결정, Phase 5) `_headers`를 빌드 때 env로 생성([SECURITY §7](./SECURITY.md#7-보안-헤더와-csp)). 실제 Pages가 생성된 헤더(7종, connect-src = 개발 Supabase origin)를 그대로 붙이는 것을 2026-11-26 배포에서 확인 |
-| 알림·채팅이 없어 일정 변경·취소 전달이 어려움 | 수정·취소 화면에 사실 그대로 안내. 정책 결정은 [PRD §10](./PRD.md#10-미결-사항) |
+| 채팅과 이메일·푸시가 없어 앱을 열지 않는 참가자에게 일정 변경·취소 전달이 어려움 | 수정·취소 화면에 사실 그대로 안내. 정책 결정은 [PRD §10](./PRD.md#10-미결-사항) |
 | 의존성 메이저 버전이 최신이라 API가 문서와 다를 수 있음 | 설치된 버전의 공식 문서·타입 정의로 확인 |

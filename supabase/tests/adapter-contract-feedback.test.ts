@@ -103,6 +103,8 @@ function buildMock(): Side {
     games: [],
     reviews: [],
     feedback: [],
+    notifications: [],
+    notificationSettings: {},
     seq: 1,
   };
   return {

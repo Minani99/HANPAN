@@ -1,7 +1,7 @@
 /**
  * mock 저장소의 레코드 형태 (개발 전용).
  * DB 테이블(meetings, meeting_participants, profiles + user_private + admin_roles, venues, reports, categories,
- * games, meeting_reviews, feedback)을
+ * games, meeting_reviews, feedback, notifications, notification_settings)을
  * 단순화해 흉내 낸다.
  * 이 파일은 mock 어댑터와 함께 동적 import 된다. 정적 import 금지.
  */
@@ -13,6 +13,8 @@ import type {
   FeedbackStatus,
   HostPraiseTag,
   Meeting,
+  AppNotification,
+  NotificationSettings,
   ParticipantRole,
   ParticipantStatus,
   RegionCode,
@@ -142,6 +144,13 @@ export interface MockFeedbackRecord {
   handledBy: string | null;
 }
 
+/** notifications 테이블 흉내(마이그레이션 14). actorId는 같은 알림을 합치는 데만 쓰고 내보내지 않는다 */
+export interface MockNotificationRecord extends Pick<AppNotification, 'id' | 'kind' | 'detail' | 'readAt' | 'createdAt'> {
+  userId: string;
+  meetingId: string;
+  actorId: string | null;
+}
+
 export interface MockDb {
   meetings: MockMeetingRecord[];
   participants: MockParticipantRecord[];
@@ -154,6 +163,9 @@ export interface MockDb {
   reviews: MockReviewRecord[];
   /** v5(마이그레이션 13): 앱 안 의견 */
   feedback: MockFeedbackRecord[];
+  /** v6(마이그레이션 14): 앱 안 알림과 사용자별 설정(없으면 모두 켬) */
+  notifications: MockNotificationRecord[];
+  notificationSettings: Record<string, NotificationSettings>;
   /** 새 id 발급용 일련번호 */
   seq: number;
 }

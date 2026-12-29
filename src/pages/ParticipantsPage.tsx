@@ -338,7 +338,7 @@ function ParticipantsView({ meeting, participants, now, refresh }: ParticipantsV
               모임 취소
             </h2>
             <p className="mt-2 text-md leading-relaxed text-text text-wrap-ko">
-              취소하면 되돌릴 수 없어요. 참가자에게 자동 알림이 가지 않으니 별도로 알려 주세요.
+              취소하면 되돌릴 수 없어요. 참가자에게 앱 안 알림이 가요. 알림을 꺼 둔 사람도 있으니 급하면 따로도 알려 주세요.
             </p>
             <Button variant="danger" className="mt-4" onClick={() => setCancelOpen(true)} aria-haspopup="dialog">
               모임 취소하기
@@ -362,7 +362,7 @@ function ParticipantsView({ meeting, participants, now, refresh }: ParticipantsV
         tone="danger"
         onConfirm={() => (rejectTarget ? reject(rejectTarget) : undefined)}
       >
-        <p>거절하면 이 모임에 다시 신청할 수 없어요. 신청한 사람에게 자동 알림은 가지 않아요.</p>
+        <p>거절하면 이 모임에 다시 신청할 수 없어요. 신청한 사람에게 앱 안 알림이 가요.</p>
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -380,7 +380,7 @@ function ParticipantsView({ meeting, participants, now, refresh }: ParticipantsV
           참가자 신청은 모두 &lsquo;모임 취소&rsquo; 상태로 바뀌고, 참가자는 내 모임에서 확인할 수 있어요.
         </p>
         <p className="mt-2 font-semibold text-ink">
-          참가자에게 자동 알림(이메일·푸시)이 가지 않으니 별도로 알려 주세요.
+          참가자에게 앱 안 알림이 가요. 알림을 꺼 둔 사람도 있으니 급하면 따로도 알려 주세요. 이메일·푸시는 보내지 않아요.
         </p>
         <Textarea
           label="취소 사유 (선택)"

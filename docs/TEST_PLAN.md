@@ -228,6 +228,8 @@
 | `adapter-contract.test.ts` | 29 | §6 |
 | `feedback.test.ts` | 11 | 마이그레이션 13(2026-12-22, 앱 안 의견 보내기): RLS·직접 select/insert/update/delete 42501(anon·authenticated), anon RPC 실행 거부 / check 제약(종류·상태·본문 길이·앞뒤 공백·경로·버전·처리 상태 일관성 23514) / 저장(본문 trim, 경로는 쿼리·해시를 잘라 경로만 — OAuth code가 남지 않음) / 검증 `VALIDATION_FAILED`(빈 본문·1001자·종류·경로·버전, 1000자 허용) / 하루 10건(11번째 `RATE_LIMITED` `feedback_24h`, 사람별, 24시간 지난 것 제외) / 이용 제한 허용·최초 설정 전 `PROFILE_INCOMPLETE`·탈퇴 요청 거부 / 경로·버전 판단이 프론트 `src/domain/feedback.ts`와 같은지 / 일반·이용 제한·탈퇴 요청 관리자 `NOT_ADMIN` / `admin_list_feedback` 필터·최신순·페이지·total·키(이메일·사용자 id 없음)·탈퇴 요청 작성자 닉네임 null / `admin_update_feedback` 상태·메모·처리 시각·처리자·되돌리기·audit·`NOT_FOUND` / 계정 삭제 cascade·처리자 삭제 시 null |
 | `adapter-contract-feedback.test.ts` | 1 | §6 — 의견 메서드 3개를 실제 SQL과 mock에서 같은 시나리오로 실행해 기록이 같은지 |
+| `notifications.test.ts` | 10 | 마이그레이션 14, 앱 안 알림: 테이블 직접 접근 42501·anon RPC 거부, 종류별 생성과 받는 사람, 끈 종류는 만들지 않음, 합치기, 남의 알림 읽음 처리 불가, 숨김 모임, 90일 |
+| `adapter-contract-notifications.test.ts` | 1 | §6 — 알림·설정을 실제 SQL과 mock에서 같은 시나리오로 비교 |
 | `account-status.test.ts` | 14 | Phase 5 역할×동작 매트릭스 보강([SECURITY §3.1](./SECURITY.md#31-역할--동작-매트릭스와-근거-테스트-phase-5)): 이용 제한·탈퇴 요청 계정도 공개 목록·상세·내 프로필·내 모임 조회 가능, 이용 제한 모임장의 참가자 목록 조회, 이용 제한 모임장 출석 체크 `ACCOUNT_RESTRICTED`·시작 전 취소 허용, 이용 제한 → 탈퇴 요청 가능, 이용 제한·탈퇴 요청의 관리자 기능 `NOT_ADMIN`, 탈퇴 요청 후 시작 전 주최 모임 자동 취소·진행 중 모임 유지·모임장 RPC 5종(수정·마감·취소·승인·출석) `ACCOUNT_DELETION_REQUESTED`, 관리자 행(일반 규칙으로 생성·신청·신고, 남의 모임 수정·마감·승인·출석 `NOT_HOST`, 관리자 취소 허용), **관리자 계정의 상태(마이그레이션 9)**: 이용 제한·탈퇴 요청 상태 관리자는 관리자 조회·쓰기 RPC `NOT_ADMIN`, 관리자 취소 불가, venues·categories update 0행, 숨김 모임·비공개 공간·신고·감사 로그 조회 0행, `get_my_profile().isAdmin` false, admin_roles 행은 남음 / active로 되돌리면 바로 복구 / 관리자가 아닌 active 계정과 같은 결과(대조) / 관리자는 자기 계정을 이용 제한할 수 없음 |
 
 ### 5.1 PGlite 검증 결과와 한계
@@ -449,3 +451,15 @@ CI 워크플로·시간대 테스트·mock 관리자 취소 순서 수정 뒤 �
 - 검출력: 다시 받기를 뺀 `sw.js`로 새 PWA 테스트 실패(`text/html`), `check:dist`가 망가뜨린 `dist` 사본 5가지를 모두 실패로 잡음(대조군 통과).
 - 확인만 한 것(고치지 않음): 오래 열어 둔 탭이 없어진 lazy 청크를 부르면 라우트 오류 화면 + [새로고침]([SECURITY §7.2](./SECURITY.md#72-배포-직후-cssjs-자리에-html이-캐시된-사고와-캐시-규칙-2026-12-22)).
 - 다시 돌리지 않은 것: `npm run test:e2e`(개발 서버는 빌드 파일 이름 틀을 쓰지 않음), `npm run test:tz`, `npm run screenshots`.
+
+## 18. 결과 (앱 안 알림, 2026-12-29 실제 실행)
+
+| 명령 | 결과 |
+|---|---|
+| `npm run test` | 79개 파일 654개 통과 |
+| `npm run test:db` | 21개 파일 318개 통과 |
+| `npm run test:e2e`(모든 프로젝트) | 121개 통과(새 `e2e/notifications.spec.ts` 4개) |
+| `npm run test:csp` / `test:tz` / `check:builds` | 9개 통과 / 통과 / 38/38 통과 |
+| `npm run build`, `check:seed`, `check:dist` | 통과 |
+
+- 실제 Supabase에는 적용하지 않았다. 적용 뒤 계정 2개로 확인할 것은 [DEPLOYMENT §3.2.5](./DEPLOYMENT.md#325-마이그레이션-14-적용--main-병합-순서-앱-안-알림-2026-12-29) 4단계.

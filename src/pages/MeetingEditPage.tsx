@@ -87,7 +87,7 @@ export function MeetingEditPage() {
         cancelTo={meetingPath(meeting.id)}
         intro={
           <Notice tone="info" className="mb-6" data-testid="edit-notice">
-            일정이나 장소를 바꿔도 참가자에게 자동 알림이 가지 않아요. 참가자는 모임 상세에서 바뀐 내용을 확인해요.
+            일정이나 장소를 바꾸면 참가자에게 앱 안 알림이 가요. 알림을 꺼 둔 사람은 모임 상세에서 바뀐 내용을 확인해요.
           </Notice>
         }
       />

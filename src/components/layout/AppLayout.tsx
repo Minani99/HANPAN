@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import { Outlet, ScrollRestoration } from 'react-router';
+import { UnreadNotificationsProvider } from '../notifications/UnreadNotifications';
 import { AccountStatusBanner } from './AccountStatusBanner';
 import { DevDataBanner } from './DevDataBanner';
 import { useHasMobileCtaBar } from './mobileBottomBar';
@@ -25,23 +26,25 @@ function focusMainContent(event: MouseEvent<HTMLAnchorElement>) {
 export function AppLayout() {
   const hasCtaBar = useHasMobileCtaBar();
   return (
-    <div className="flex min-h-dvh flex-col pb-(--bottom-nav-offset) md:pb-0">
-      <a
-        href={`#${MAIN_CONTENT_ID}`}
-        onClick={focusMainContent}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-70 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-3 focus:text-md focus:font-bold focus:text-white"
-      >
-        본문 바로가기
-      </a>
-      <DevDataBanner />
-      <AccountStatusBanner />
-      <SiteHeader />
-      <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 focus-visible:outline-none">
-        <Outlet />
-      </main>
-      <SiteFooter />
-      {hasCtaBar ? null : <MobileBottomNav />}
-      <ScrollRestoration />
-    </div>
+    <UnreadNotificationsProvider>
+      <div className="flex min-h-dvh flex-col pb-(--bottom-nav-offset) md:pb-0">
+        <a
+          href={`#${MAIN_CONTENT_ID}`}
+          onClick={focusMainContent}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-70 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-3 focus:text-md focus:font-bold focus:text-white"
+        >
+          본문 바로가기
+        </a>
+        <DevDataBanner />
+        <AccountStatusBanner />
+        <SiteHeader />
+        <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 focus-visible:outline-none">
+          <Outlet />
+        </main>
+        <SiteFooter />
+        {hasCtaBar ? null : <MobileBottomNav />}
+        <ScrollRestoration />
+      </div>
+    </UnreadNotificationsProvider>
   );
 }

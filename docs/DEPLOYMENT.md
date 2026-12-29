@@ -1,6 +1,6 @@
 # 배포·설정 가이드 (Supabase + Cloudflare Pages)
 
-상태: 배포 직후 주의 추가 (2026-12-22 — 자산이 HTML로 응답·캐시된 사고와 확인 방법 §7.2, `/assets/*` 캐시 헤더 기대값 §8·§9). 이전: 앱 안 의견 보내기 (2026-12-22 — 마이그레이션 13 적용 → push 순서와 확인 SQL §3.2.4, `VITE_FEEDBACK_URL`은 이제 의견 보내기 대화상자 아래 "다른 테스터와 이야기하기(외부)" 링크 §2. 개발 프로젝트에는 아직 적용 전). 이전: 베타·앱 출시 준비 (2026-12-07 — §2에 `VITE_FEEDBACK_URL`(의견 보내기 링크)·`TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS`(안드로이드 앱 연결 파일, 빌드 전용)과 `VITE_SITE_URL`의 링크 미리보기 용도 추가. 값은 아직 넣지 않았다 — 절차는 [BETA_TEST](./BETA_TEST.md)·[APP_RELEASE](./APP_RELEASE.md)). 이전: 카카오 로그인 켬 (2026-12-04 — 개발 프로젝트·공유 사이트, 실제 설정 순서와 함정 §5, Pages `VITE_AUTH_KAKAO_ENABLED=true` §2·§7). 이전: 개발 프로젝트 적용 결과 반영 (2026-12-03 — 마이그레이션 11(2026-12-02)·12(2026-12-03) 적용 결과 §3.2.2·§3.2.3, 카카오맵 키 설정·고친 CSP 빌드 확인 §5.1, 관리자 화면으로 공간 12곳 입력 §8.1). 이전: 대전 권역 추가 (2026-12-03 — 마이그레이션 12 적용 → push 순서와 확인 SQL §3.2.3, 권역 추가는 DB 행 먼저·새 코드 사용은 프론트 배포 뒤). 이전: 공간 연락처·지도 추가 (2026-12-02 — 마이그레이션 11 적용 → push 순서와 확인 SQL §3.2.2, 카카오맵 JavaScript 키 설정 순서·실제 키 확인 체크리스트 §5.1, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §2·§7). 이전: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·운영 배포는 `BLOCKED:`(운영 프로젝트의 Kakao provider도 그때 따로 설정)
+상태: 마이그레이션 14 적용 순서 추가 (2026-12-29 — §3.2.5, **적용 전**). 이전: 배포 직후 주의 추가 (2026-12-22 — 자산이 HTML로 응답·캐시된 사고와 확인 방법 §7.2, `/assets/*` 캐시 헤더 기대값 §8·§9). 이전: 앱 안 의견 보내기 (2026-12-22 — 마이그레이션 13 적용 → push 순서와 확인 SQL §3.2.4, `VITE_FEEDBACK_URL`은 이제 의견 보내기 대화상자 아래 "다른 테스터와 이야기하기(외부)" 링크 §2. 개발 프로젝트에는 아직 적용 전). 이전: 베타·앱 출시 준비 (2026-12-07 — §2에 `VITE_FEEDBACK_URL`(의견 보내기 링크)·`TWA_PACKAGE_NAME`·`TWA_SHA256_FINGERPRINTS`(안드로이드 앱 연결 파일, 빌드 전용)과 `VITE_SITE_URL`의 링크 미리보기 용도 추가. 값은 아직 넣지 않았다 — 절차는 [BETA_TEST](./BETA_TEST.md)·[APP_RELEASE](./APP_RELEASE.md)). 이전: 카카오 로그인 켬 (2026-12-04 — 개발 프로젝트·공유 사이트, 실제 설정 순서와 함정 §5, Pages `VITE_AUTH_KAKAO_ENABLED=true` §2·§7). 이전: 개발 프로젝트 적용 결과 반영 (2026-12-03 — 마이그레이션 11(2026-12-02)·12(2026-12-03) 적용 결과 §3.2.2·§3.2.3, 카카오맵 키 설정·고친 CSP 빌드 확인 §5.1, 관리자 화면으로 공간 12곳 입력 §8.1). 이전: 대전 권역 추가 (2026-12-03 — 마이그레이션 12 적용 → push 순서와 확인 SQL §3.2.3, 권역 추가는 DB 행 먼저·새 코드 사용은 프론트 배포 뒤). 이전: 공간 연락처·지도 추가 (2026-12-02 — 마이그레이션 11 적용 → push 순서와 확인 SQL §3.2.2, 카카오맵 JavaScript 키 설정 순서·실제 키 확인 체크리스트 §5.1, 환경 변수 `VITE_KAKAO_MAP_JS_KEY` §2·§7). 이전: 모임 후기·평점 마이그레이션 적용 절차 추가 (2026-11-30 — `db:bundle --after`, 마이그레이션 10 적용 → push 순서와 확인 SQL, §3.2·§3.2.1). 이전: Cloudflare Pages 첫 배포 반영 (2026-11-26 — 개발용 Supabase에 연결된 공유용 사이트를 Pages에 배포(운영 출시 아님): 실제 연결 순서·빌드 설정·환경 변수(§7), 자동 배포 주의(§7.1), 배포 직후 확인 결과(§8), 공유용 사이트 메모(§8.1), Redirect URL 동작 확인(§3.3)). 이전: 개발 프로젝트 첫 연결 반영(2026-11-26 — 개발용 Supabase 프로젝트 생성, 마이그레이션 1~9 적용, Auth URL, Google OAuth(테스트 상태), 최초 관리자 지정, 로컬 개발 서버에서 핵심 흐름 일부 확인(§6.1)), Phase 5 정리(2026-11-25 — 보안 헤더 빌드 생성, SPA 폴백 방식 변경(`_redirects` 삭제), `.nvmrc`, 빌드 검증, 스모크·롤백 절차). 운영 Supabase·운영 배포는 `BLOCKED:`(운영 프로젝트의 Kakao provider도 그때 따로 설정)
 
 > **현재 상태(2026-11-26, 2026-12-04 갱신):** **개발용** Supabase 프로젝트와 Google OAuth 클라이언트(게시 상태 "테스트 중")를 만들고, 로컬 개발 서버(`.env.local`)에서 로그인 왕복과 핵심 흐름 일부를 확인했다(§6.1). 같은 날 **개발용 Supabase에 연결된 공유·체험용 사이트**를 Cloudflare Pages에 배포했다(§7·§8). **운영 출시가 아니다**(§8.1). 2026-12-02~03에는 개발 프로젝트에 마이그레이션 11·12를 적용하고(§3.2.2·§3.2.3), Kakao Developers 앱의 카카오맵 JavaScript 키를 Pages에 넣어 공유 사이트에서 지도와 주소 검색을 확인했다(§5.1). 2026-12-04에는 개발 프로젝트에 Kakao provider를 켜고 공유 사이트에서 카카오 로그인에 성공했다(§5 — Supabase Auth 로그로 확인). 두 번째 계정이 필요한 흐름·동시 신청 경쟁은 아직 확인하지 않았다. **운영** Supabase 프로젝트와 운영 도메인은 아직 없다(`BLOCKED:`).
 > 아래 외부 콘솔 단계는 모두 **사용자가 직접** 수행한다. 실제 운영 배포는 사용자 승인 후에만 한다.
@@ -123,7 +123,7 @@ from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'r';      -- 모든 행이 true여야 함
 select count(*) as tables, count(*) filter (where not c.relrowsecurity) as no_rls
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-where n.nspname = 'public' and c.relkind = 'r';      -- 13, 0 (마이그레이션 13까지. 1~9만이면 11, 10~12면 12)
+where n.nspname = 'public' and c.relkind = 'r';      -- 15, 0 (마이그레이션 14까지. 1~9만이면 11, 10~12면 12, 13이면 13)
 select count(*) from public.meetings;                 -- 운영 출시 전 0
 select code, sort_order from public.regions order by sort_order;   -- 10행(마이그레이션 12까지), etc_daejeon = 90
 select count(*) from public.categories;               -- 6
@@ -269,6 +269,37 @@ order by 1;  -- 3행: admin_list_feedback·admin_update_feedback·submit_feedbac
 select count(*) from public.feedback;                                                                   -- 0(새로 적용 직후)
 ```
 추가 확인(publishable 키로 직접 — 키·주소는 문서에 적지 않는다): `GET /rest/v1/feedback?select=id`가 권한 오류(401/403, 42501)인지. 6단계 뒤 의견이 들어왔는지는 본문을 열지 않고 `select category, page_path, app_version, status, created_at from public.feedback order by created_at desc limit 5;`로 본다.
+
+### 3.2.5 마이그레이션 14 적용 → main 병합 순서 (앱 안 알림, 2026-12-29)
+
+마이그레이션 14(`20261229000100_notifications.sql`)는 테이블 2개, 트리거 2개, 본인 RPC 5개를 **추가만** 한다([DB_SCHEMA §2.8·§9.25](./DB_SCHEMA.md#28-앱-안-알림-마이그레이션-14)). 이 절을 쓸 때 개발 프로젝트에는 13까지 적용돼 있고 **14는 적용 전**이다.
+
+- **DB를 먼저** 올린다. 코드가 먼저 배포되면 알림 화면과 알림 설정이 오류로 보이고 헤더 종에 숫자가 나오지 않는다. 다른 화면은 영향이 없다.
+- DB만 먼저 적용된 상태(구 프론트)에서는 화면 변화가 없다. 그동안의 신청·변경 알림은 쌓여 새 화면이 배포되면 보인다.
+- 적용 전에 있던 신청·변경의 알림은 만들어지지 않는다.
+- `create table`을 하므로 **두 번 실행하면 실패**한다("already exists", 바뀌는 것은 없다).
+
+1. `npm run db:bundle -- --after 20261208000100` → `supabase/.bundle/migrations-after-20261208000100.sql`에 `20261229000100_notifications.sql` **한 파일만** 있는지 확인.
+2. **개발 프로젝트** SQL Editor에서 실행 → 아래 확인 SQL. 실패하면 메시지를 기록하고 멈춘다.
+3. `notify pgrst, 'reload schema';` 실행(새 RPC를 API가 바로 알도록).
+4. main에 병합 → Pages 자동 배포 → 공유 사이트에서 계정 2개로: 한 계정이 신청 → 모임장 계정의 헤더 종에 숫자 → 알림을 누르면 참가자 관리로 이동 → 마이 화면에서 "알림 받기"를 끄고 다시 신청·취소해도 새 알림이 없는지.
+5. 운영 프로젝트(출시 후)도 같은 순서: 백업 → 적용 → 확인 SQL → 코드 배포.
+
+확인 SQL(마이그레이션 14):
+```sql
+select c.relname, c.relrowsecurity as rls,                                      -- 2행, 모두 true
+       has_table_privilege('anon', c.oid, 'SELECT') as anon_select,             -- false
+       has_table_privilege('authenticated', c.oid, 'SELECT') as auth_select,    -- false
+       (select count(*) from pg_policy where polrelid = c.oid) as policies      -- 0
+from pg_class c where c.oid in ('public.notifications'::regclass, 'public.notification_settings'::regclass);
+select tgname from pg_trigger where tgname in ('meeting_participants_notify', 'meetings_notify') order by 1;  -- 2행
+select p.proname, p.prosecdef as definer,
+       has_function_privilege('anon', p.oid, 'EXECUTE') as anon,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') as auth
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname like '%notif%'
+order by 1;  -- 8행, 모두 definer true · anon false. auth는 _로 시작하는 3개만 false, 나머지 5개 true
+```
 
 ### 3.3 Auth URL 설정
 
@@ -624,7 +655,7 @@ curl -sI "<주소>/assets/g2-no-such-file-0000.js" | grep -iE "^(content-type|ca
 - [ ] 체험자의 Google 이메일을 테스트 사용자에 추가한다(Google 인증 플랫폼 → 대상 → 테스트 사용자 — §4 3단계). 이메일은 문서·저장소에 적지 않는다.
 - [x] 공간 정보를 넣어 둔다 — 2026-12-02~03 보드게임 카페 12곳(아래 "운영 데이터"). 공간은 관리자 도구 공간 탭으로 등록한다([OPERATIONS §4](./OPERATIONS.md#4-공간-정보-등록-기준)).
 - [ ] 실제 모임을 넣어 둔다.
-- [ ] 알림 기능이 없다고 안내한다(일정 변경·취소는 모임장이 따로 알려야 한다).
+- [ ] 알림은 앱 안에서만 보이고 이메일·푸시는 없다고 안내한다(급한 일정 변경·취소는 모임장이 따로 알려야 한다).
 - [ ] 개인정보처리방침이 법률 검토 전 **초안**이라는 점을 알린다(`/policies/privacy` — 초안 배너).
 
 **운영 데이터(2026-12-02~03)**

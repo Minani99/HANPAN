@@ -1,6 +1,6 @@
 # DB 스키마 명세 (Supabase Postgres)
 
-상태: 앱 안 의견 보내기 (2026-12-22 — 마이그레이션 13: 테이블 `feedback`(RLS 켬·권한 없음 — RPC만)과 `submit_feedback`·`admin_list_feedback`·`admin_update_feedback`, §0·§2.7·§7·§8·§9.23·§9.24·§10~§13·§16·§17. 개발 프로젝트에는 아직 적용 전 — [DEPLOYMENT §3.2.4](./DEPLOYMENT.md#324-마이그레이션-13-적용--push-순서-의견-보내기-2026-12-22)). 이전: 대전 권역 4개 추가 (2026-12-03 — 마이그레이션 12: regions에 `wolpyeong_galma`·`doan`·`yongjeon_gayang`·`songchon_jungni` 행 추가(멱등, 기존 행 미변경), 권역별 포함 동네·권역 추가 배포 순서, §0·§3). 이전: 공간 연락처·지도 반영 (2026-12-02 — 마이그레이션 11: venues `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개, `_venues_before_write`·`venue_to_json` 교체, §2.3·§9.17·§9.18·§17). 이전: 모임 후기·평점 반영 (2026-11-30 — 마이그레이션 10: `meeting_reviews`·게임 확장·후기 RPC·모임의 게임 연결 검증, §2.1·§2.6·§9.19~§9.22). 이전: Phase 5 반영 (2026-11-25 — `is_admin()`에 계정 상태 반영(마이그레이션 9). Phase 4: 공간 조회 RPC·탐색 목록 공간 필터, 관리자 조회 RPC·관리자 테이블 쓰기 감사 트리거, 닉네임 예약어 '운영진'). Phase 3: 닉네임 예약어 완화 마이그레이션, Supabase 어댑터 매핑. 이 문서와 `supabase/migrations/*.sql`이 일치해야 한다. 스키마를 바꿀 때는 이 문서를 먼저 고친다.
+상태: 앱 안 알림 (2026-12-29 — 마이그레이션 14: 테이블 `notifications`·`notification_settings`, 트리거 2개, 본인 RPC 5개, §0·§2.8·§7·§8·§9.25·§13·§17. **개발 프로젝트 적용 전**). 이전: 앱 안 의견 보내기 (2026-12-22 — 마이그레이션 13: 테이블 `feedback`(RLS 켬·권한 없음 — RPC만)과 `submit_feedback`·`admin_list_feedback`·`admin_update_feedback`, §0·§2.7·§7·§8·§9.23·§9.24·§10~§13·§16·§17. 개발 프로젝트에는 아직 적용 전 — [DEPLOYMENT §3.2.4](./DEPLOYMENT.md#324-마이그레이션-13-적용--push-순서-의견-보내기-2026-12-22)). 이전: 대전 권역 4개 추가 (2026-12-03 — 마이그레이션 12: regions에 `wolpyeong_galma`·`doan`·`yongjeon_gayang`·`songchon_jungni` 행 추가(멱등, 기존 행 미변경), 권역별 포함 동네·권역 추가 배포 순서, §0·§3). 이전: 공간 연락처·지도 반영 (2026-12-02 — 마이그레이션 11: venues `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개, `_venues_before_write`·`venue_to_json` 교체, §2.3·§9.17·§9.18·§17). 이전: 모임 후기·평점 반영 (2026-11-30 — 마이그레이션 10: `meeting_reviews`·게임 확장·후기 RPC·모임의 게임 연결 검증, §2.1·§2.6·§9.19~§9.22). 이전: Phase 5 반영 (2026-11-25 — `is_admin()`에 계정 상태 반영(마이그레이션 9). Phase 4: 공간 조회 RPC·탐색 목록 공간 필터, 관리자 조회 RPC·관리자 테이블 쓰기 감사 트리거, 닉네임 예약어 '운영진'). Phase 3: 닉네임 예약어 완화 마이그레이션, Supabase 어댑터 매핑. 이 문서와 `supabase/migrations/*.sql`이 일치해야 한다. 스키마를 바꿀 때는 이 문서를 먼저 고친다.
 검증: `npm run test:db`(PGlite) — 결과와 한계는 [TEST_PLAN §5](./TEST_PLAN.md#5-db-테스트-목록-pglite), 어댑터 → SQL 계약은 [TEST_PLAN §6](./TEST_PLAN.md#6-어댑터-계약-테스트-pglite). 실제 Supabase(개발 프로젝트)에서는 RLS 활성·일부 권한만 재확인했다(2026-11-26 마이그레이션 1~9, [DEPLOYMENT §3.2](./DEPLOYMENT.md#32-마이그레이션-적용)). 개발 프로젝트에는 마이그레이션 12까지 적용돼 있다. 10은 운영자 전달(2026-12-02 기준 — 이 문서에서 직접 확인한 기록은 아님). 11은 2026-12-02 적용(운영자 확인 — 확인 SQL 결과값은 기록 없음, 관리자 공간 저장과 공간 상세 지도가 동작, [DEPLOYMENT §3.2.2](./DEPLOYMENT.md#322-마이그레이션-11-적용--push-순서-공간-연락처지도-2026-12-02)). 12는 2026-12-03 적용(확인 SQL: regions 10행, 정렬 순서 = 프론트 `REGIONS`, 모두 `is_active = true` — [DEPLOYMENT §3.2.3](./DEPLOYMENT.md#323-마이그레이션-12-적용--push-순서-대전-권역-추가-2026-12-03)). 13(의견 보내기, 2026-12-22)은 아직 적용 전 — 순서와 확인 SQL은 [DEPLOYMENT §3.2.4](./DEPLOYMENT.md#324-마이그레이션-13-적용--push-순서-의견-보내기-2026-12-22).
 관련 문서: [ARCHITECTURE](./ARCHITECTURE.md) · [SECURITY](./SECURITY.md) · [TEST_PLAN](./TEST_PLAN.md) · [OPERATIONS](./OPERATIONS.md)
 
@@ -27,6 +27,7 @@
 | `20261202000100_venue_contact_map.sql` | 공간 연락처·지도(§2.3, §9.17·§9.18): venues에 `phone`·`latitude`·`longitude`·`naver_place_url`·`kakao_place_url` + check 제약 6개(전화 형식·좌표 쌍·위도 범위·경도 범위·네이버/카카오 링크 접두사), `_venues_before_write` 교체(새 텍스트 컬럼도 공백 제거·빈 값 null), `venue_to_json` 교체(새 키 5개, 기존 키 유지). 교체한 두 함수는 원본 본문 + `-- (마이그레이션 11)` 표시 줄만 다르다(DB 테스트가 비교). 감사 트리거는 그대로(바뀐 필드 이름만). 마이그레이션 1~10 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
 | `20261203000100_regions_v2.sql` | 대전 권역 4개 추가(§3): `wolpyeong_galma` 월평·갈마 15, `doan` 도안 60, `yongjeon_gayang` 용전·가양 70, `songchon_jungni` 송촌·중리 80. `insert … on conflict (code) do nothing` 한 문장뿐 — 다시 실행해도 10행, 기존 6개 행과 운영자가 바꾼 이름·정렬값은 그대로(DB 테스트 `regions-v2.test.ts`). 마이그레이션 1~11 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
 | `20261208000100_feedback.sql` | 앱 안 의견 보내기(베타 테스트, §2.7·§9.23·§9.24): 테이블 `feedback`(check 제약 8개, 인덱스 2개, RLS 켬·정책 없음·`revoke all` — RPC만), RPC `submit_feedback`·`admin_list_feedback`·`admin_update_feedback`(EXECUTE는 authenticated만). 기존 테이블·함수는 바꾸지 않고 enum도 추가하지 않는다(종류·상태는 text + check). 마이그레이션 1~12 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
+| `20261229000100_notifications.sql` | 앱 안 알림과 켜기/끄기(§2.8·§9.25): 테이블 `notifications`·`notification_settings`(RLS 켬·정책 없음·`revoke all` — RPC만), 트리거 `meeting_participants_notify`·`meetings_notify`, 본인 RPC 5개(EXECUTE는 authenticated만). 기존 테이블 구조·함수는 바꾸지 않는다. 마이그레이션 1~13 뒤에 이 파일만 실행해도, 한 트랜잭션으로 실행해도 성공한다(`bundle.test.ts`) |
 
   정책이 `is_admin()`·`is_meeting_host()`를 참조하므로 이 두 함수는 ②에 둔다(처음 제안한 ②권한 ③함수 순서에서 조정).
 - 마이그레이션은 Supabase와 PGlite 테스트 하네스 양쪽에서 돈다. `auth` 스키마·`auth.users`를 만들지 않고(Supabase에 이미 있음, 테스트는 스텁), 확장(extension)을 쓰지 않는다. 스토리지 버킷도 만들지 않는다(§18).
@@ -243,7 +244,7 @@
 
 인덱스: `(created_at)`, `(target_type, target_id)`.
 
-알림 테이블은 만들지 않는다(알림 미구현).
+알림은 §2.8(마이그레이션 14).
 
 - **reports.target_review_id**(마이그레이션 10): uuid null, FK → meeting_reviews `on delete set null`. 후기 신고(§9.22 `submit_review_report`)면 그 후기. 대상은 기존대로 `target_type = 'user'` + `target_user_id` = 작성자(enum을 늘리지 않았다). 신고자에게 컬럼 grant 없음. 인덱스 `(target_review_id) where target_review_id is not null`.
 
@@ -294,6 +295,48 @@
 - check 제약 8개: `feedback_category_value`, `feedback_body_length`, `feedback_body_trimmed`, `feedback_page_path_format`, `feedback_app_version_format`, `feedback_status_value`, `feedback_admin_note_length`, `feedback_handled_consistency`(새 의견이면 처리 시각·처리자 모두 null, 확인함·처리 완료면 처리 시각 있음 — 처리자는 계정 삭제로 null이 될 수 있다).
 - 인덱스: `(status, created_at desc)`(관리자 목록), `(user_id, created_at)`(하루 10건 제한).
 - 연락처 칸은 두지 않는다(본문에 개인정보를 적지 말라고 대화상자에서 안내). 보관 기간(제안 1년)은 자동 삭제하지 않고 운영자가 정리한다([개인정보처리방침 초안](./policies/PRIVACY_DRAFT.md), §16).
+
+### 2.8 앱 안 알림 (마이그레이션 14)
+
+모임 신청·변경 소식을 앱 안에서만 보여 준다. 이메일·푸시는 보내지 않는다. 두 테이블 모두 RLS 켬, **정책·grant 없음** — 본인 것만 §9.25 RPC로 읽고 바꾼다.
+
+**notification_settings** — 사용자별 켜기/끄기. 행이 없으면 모두 켬.
+
+| 컬럼 | 타입 | 비고 |
+|---|---|---|
+| `user_id` | uuid PK | FK → profiles `on delete cascade` |
+| `enabled` | boolean, 기본 true | 전체. 끄면 아래 값과 관계없이 만들지 않는다(아래 값은 남는다) |
+| `applications` | boolean, 기본 true | 내가 연 모임의 새 신청·신청 취소 |
+| `decisions` | boolean, 기본 true | 내 신청의 승인·거절 |
+| `changes` | boolean, 기본 true | 신청한 모임의 일정·장소 변경, 모임 취소 |
+| `updated_at` | timestamptz | |
+
+**notifications**
+
+| 컬럼 | 타입 | 비고 |
+|---|---|---|
+| `id` | uuid PK | |
+| `user_id` | uuid | 받는 사람. FK → profiles `on delete cascade` |
+| `kind` | text + check | 아래 표 |
+| `meeting_id` | uuid | FK → meetings `on delete cascade` |
+| `actor_id` | uuid null | 신청·취소한 사람. 같은 알림을 합치는 데만 쓰고 RPC로 내보내지 않는다. FK → profiles `on delete cascade` |
+| `detail` | text null | `meeting_updated`만 `time`·`place`·`both` |
+| `read_at` | timestamptz null | null이면 읽지 않음 |
+| `created_at` | timestamptz | |
+
+| kind | 언제 | 받는 사람 | 설정 |
+|---|---|---|---|
+| `application_received` | 새 신청·재신청(선착순 확정·대기 포함) | 모임장 | `applications` |
+| `application_cancelled` | 신청한 사람이 취소(탈퇴 요청으로 취소된 경우 포함) | 모임장 | `applications` |
+| `application_approved` | 신청이 확정으로 바뀜 | 신청자 | `decisions` |
+| `application_rejected` | 거절 | 신청자 | `decisions` |
+| `meeting_updated` | 시작 시각·소요 시간·권역·공간·장소 메모가 바뀜 | 신청 중인 게스트 모두 | `changes` |
+| `meeting_cancelled` | 모임 취소 | 신청 중이던 게스트 모두 | `changes` |
+
+- **꺼 둔 종류는 만들지 않는다.** 나중에 켜도 꺼 둔 동안의 일은 쌓여 있지 않다. 탈퇴 요청 계정에도 만들지 않는다.
+- 읽지 않은 같은 알림(받는 사람·모임·종류·신청자)은 하나로 합치고 시각만 새로 한다(부분 unique 인덱스 `notifications_unread_key`). 일정 변경과 장소 변경이 겹치면 `both`.
+- 보관 90일: 조회는 최근 90일만, 지난 행은 그 사람의 새 알림이 만들어질 때 지운다(예약 작업 없음).
+- 신청 메시지·취소 사유·닉네임은 담지 않는다.
 
 ## 3. 기준 데이터 (마이그레이션에 포함)
 
@@ -395,6 +438,7 @@
 | audit_logs | - | select (RLS로 관리자만) |
 | meeting_reviews | - | - (RPC만 — 마이그레이션 10에서 `revoke all` 명시) |
 | feedback | - | - (RPC만 — 마이그레이션 13에서 `revoke all` 명시) |
+| notifications, notification_settings | - | - (RPC만 — 마이그레이션 14에서 `revoke all` 명시) |
 
 - regions 쓰기는 마이그레이션·SQL Editor로만 한다(관리자도 API로 불가).
 - 컬럼 단위 grant 때문에 `select *`는 profiles·reports에서 권한 오류(42501)가 난다. 프론트는 컬럼을 명시하거나 RPC를 쓴다.
@@ -404,8 +448,8 @@
 | 대상 | anon | authenticated |
 |---|---|---|
 | `is_admin()`, `is_meeting_host(uuid)` (정책 평가용), `list_public_meetings(...)`, `get_meeting(uuid)`, `meeting_to_json(meetings)`(목록·상세가 security invoker로 호출하는 순수 변환 함수), `list_public_venues(...)`, `get_venue(uuid)`, `venue_to_json(venues)`, (마이그레이션 10) `get_game(uuid)`, `list_public_games(text, text)`, `list_game_reviews(uuid, int, int)`, `get_host_praise(uuid)` | O | O |
-| `get_my_profile`, `get_my_participation`, `list_my_meetings`, `list_meeting_participants`, 모든 쓰기 RPC, `admin_*`(조회 RPC 포함), (마이그레이션 10) `get_my_meeting_review`, `list_my_review_meeting_ids`, `has_played_game`, (마이그레이션 13) `submit_feedback`, `admin_list_feedback`, `admin_update_feedback` | X | O |
-| `_`로 시작하는 내부 함수(트리거 함수 `_venues_before_write`·`_audit_admin_table_change`·`_games_before_write`, 후기 보조 `_review_*`·`_game_json`·`_game_rating_summary` 포함), `handle_new_user()`, `set_updated_at()` | X | X |
+| `get_my_profile`, `get_my_participation`, `list_my_meetings`, `list_meeting_participants`, 모든 쓰기 RPC, `admin_*`(조회 RPC 포함), (마이그레이션 10) `get_my_meeting_review`, `list_my_review_meeting_ids`, `has_played_game`, (마이그레이션 13) `submit_feedback`, `admin_list_feedback`, `admin_update_feedback`, (마이그레이션 14) `list_my_notifications`, `count_my_unread_notifications`, `mark_my_notifications_read`, `get_my_notification_settings`, `update_my_notification_settings` | X | O |
+| `_`로 시작하는 내부 함수(트리거 함수 `_venues_before_write`·`_audit_admin_table_change`·`_games_before_write`, 알림 `_notify`·`_notify_participant_change`·`_notify_meeting_change`, 후기 보조 `_review_*`·`_game_json`·`_game_rating_summary` 포함), `handle_new_user()`, `set_updated_at()` | X | X |
 
 - 후기·게임 공개 RPC는 **security definer**다(후기 테이블에 anon/authenticated 권한이 없으므로). 대신 함수 안에서 숨긴 후기·숨긴 모임·비활성 게임을 명시적으로 거르고, 출력에 `reviewer_id`·사용자 id·숨김 정보를 넣지 않는다(작성자 닉네임만 — `reviews.test.ts`가 키 목록과 id 노출 여부를 검사).
 
@@ -424,6 +468,7 @@
 | audit_logs | `is_admin()` | 정책 없음 |
 | meeting_reviews | 정책 없음(권한 없음 — RPC만) | 정책 없음(RPC만) |
 | feedback | 정책 없음(권한 없음 — RPC만) | 정책 없음(RPC만) |
+| notifications, notification_settings | 정책 없음(권한 없음 — RPC만) | 정책 없음(RPC만) |
 
 - 정책은 `to anon, authenticated`(또는 `to authenticated`)로 대상 역할을 명시한다.
 - 공개 화면에는 인원 수만 보인다. 참가자 닉네임 목록은 모임장(과 관리자)만 조회된다(`list_meeting_participants`).
@@ -610,6 +655,18 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | `admin_list_feedback(p_status text default 'new', p_limit int default 20, p_offset int default 0) returns jsonb` | `p_status`: `new`(null도 new)·`read`·`done`·`all`(전체), 그 밖 `VALIDATION_FAILED`(status). 최신순(`created_at desc, id`), limit 1~50. `{ items: AdminFeedbackItem[], total }`, `AdminFeedbackItem` = `{ id, category, body, pagePath\|null, appVersion\|null, status, adminNote\|null, createdAt, handledAt\|null, authorNickname\|null }` — 작성자는 **닉네임만**(이메일·사용자 id 없음, 탈퇴 요청 계정·프로필 없음은 null → 화면 "탈퇴한 사용자") | - |
 | `admin_update_feedback(p_id uuid, p_status text, p_note text default null) returns void` | 순서: `NOT_ADMIN` → status가 `new`·`read`·`done`이 아니면 `VALIDATION_FAILED`(status) → 메모 앞뒤 공백 제거(빈 값 null) 뒤 200자 초과 `VALIDATION_FAILED`(note) → 없음 `NOT_FOUND`(행 잠금). 메모는 **매번 덮어쓴다**. 확인함·처리 완료: `handled_at = now()`, `handled_by` = 처리한 관리자. 새 의견으로 되돌리면 둘 다 null | `admin.feedback_status`(from, to, note) |
 
+### 9.25 앱 안 알림 RPC (마이그레이션 14, 본인 것만)
+
+모두 `_require_actor(false, true)`(로그인·프로필 필요, 탈퇴 요청 거부, **이용 제한 계정은 허용**).
+
+| 함수 | 동작 |
+|---|---|
+| `list_my_notifications(p_limit int default 20, p_offset int default 0) returns jsonb` | 최근 90일, 최신순(`created_at desc, id`), limit 1~50. `{ items: [{ id, kind, detail, meetingId, meetingTitle, readAt, createdAt }], total, unread }`. 숨김 모임은 모임장·관리자가 아니면 `meetingId`·`meetingTitle`이 null |
+| `count_my_unread_notifications() returns int` | 읽지 않은 수(헤더 종) |
+| `mark_my_notifications_read(p_id uuid default null) returns void` | null이면 전부. 남의 알림·없는 알림은 오류 없이 넘어간다(존재를 알리지 않음) |
+| `get_my_notification_settings() returns jsonb` | `{ enabled, applications, decisions, changes }`. 저장한 적 없으면 모두 true |
+| `update_my_notification_settings(p_enabled, p_applications, p_decisions, p_changes boolean) returns void` | 네 값 모두 저장. null이면 `VALIDATION_FAILED`(필드 이름) |
+
 ## 10. 에러 코드
 
 | 코드 | 의미 | 주로 발생 | detail |
@@ -698,6 +755,8 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | meeting_reviews → reports.target_review_id | set null | 후기를 지워도 신고 기록은 남는다(작성자 user 신고로) |
 | `auth.users` → feedback.user_id (마이그레이션 13) | cascade | 계정 삭제 시 그 사람의 의견도 삭제(탈퇴 요청 단계에서는 남고 관리자 목록에 "탈퇴한 사용자") |
 | `auth.users` → feedback.handled_by | set null | 처리한 관리자 계정을 지워도 의견과 처리 상태는 남는다 |
+| profiles → notifications.user_id·actor_id, notification_settings.user_id (마이그레이션 14) | cascade | 받은 알림·설정, 그 사람이 신청해서 생긴 모임장의 알림이 함께 삭제 |
+| meetings → notifications.meeting_id | cascade | 모임이 지워지면 알림도 지워진다 |
 
 ## 14. seed 정책
 
@@ -744,6 +803,7 @@ RLS에서 meetings를 다시 조회할 때 정책이 얽히지 않도록 securit
 | 모임의 게임 연결 검증 | 활성 게임 + 게임 카테고리 = 모임 카테고리(`_meeting_input` 교체, 마이그레이션 10). 수정은 게임·카테고리 둘 다 그대로면 검사 안 함 |
 | 사람 평점 | 두지 않는다. 모임장은 긍정 칭찬 태그의 익명 집계만(§2.6) |
 | 베타 의견 창구 | 외부 폼 대신 앱 안 저장(`feedback` + RPC, 마이그레이션 13). 작성자 본인 조회 경로 없음, 관리자 목록은 닉네임만 |
+| 알림 방식 | 앱 안 알림만(마이그레이션 14). 이메일·푸시는 발송 수단·수신 동의가 필요해 뺐다([BACKLOG](./BACKLOG.md)). RPC마다 넣지 않고 트리거로 만들어 어느 경로로 바뀌어도 빠지지 않는다 |
 
 남은 항목:
 
@@ -829,6 +889,11 @@ MyProfile = {
 | `submitFeedback({ category, body, pagePath, appVersion })` (마이그레이션 13) | `submit_feedback({ p_category, p_body, p_page_path, p_app_version })` | 의견 id |
 | `adminListFeedback(status, page)` | `admin_list_feedback({ p_status, p_limit, p_offset })` — status `'all'`이면 전체 | `{ items: AdminFeedbackItem[], total }` |
 | `adminUpdateFeedback(id, status, note)` | `admin_update_feedback({ p_id, p_status, p_note })` — uuid가 아니면 요청 없이 `NOT_FOUND` | void |
+| `listNotifications(page)` (마이그레이션 14) | `list_my_notifications({ p_limit, p_offset })` | `{ items, total, unread }` |
+| `countUnreadNotifications()` | `count_my_unread_notifications()` | number |
+| `markNotificationsRead(id)` | `mark_my_notifications_read({ p_id })` — null이면 전부 | void |
+| `getNotificationSettings()` | `get_my_notification_settings()` | `NotificationSettings` |
+| `updateNotificationSettings(settings)` | `update_my_notification_settings({ p_enabled, p_applications, p_decisions, p_changes })` | void |
 
 - 비로그인 상태에서 로그인 필요 RPC를 부르면 42501(권한 오류)이다. 어댑터는 세션이 없으면 `getMyProfile`·`getMyParticipation`을 호출하지 않고 null을, 그 밖의 로그인 필요 메서드는 호출 없이 `AUTH_REQUIRED`를 돌려준다.
 - uuid 형식이 아닌 id는 요청하지 않는다(조회 null, 쓰기 `NOT_FOUND`). PostgREST의 `22P02`(잘못된 uuid) 오류를 피하려는 것이다.

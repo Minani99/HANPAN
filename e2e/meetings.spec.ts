@@ -120,7 +120,7 @@ test.describe('모임장 참가자 관리', () => {
     // 모임 취소
     await page.getByRole('button', { name: '모임 취소하기' }).click();
     const cancel = page.getByRole('dialog', { name: '모임을 취소할까요?' });
-    await expect(cancel).toContainText('참가자에게 자동 알림(이메일·푸시)이 가지 않으니 별도로 알려 주세요.');
+    await expect(cancel).toContainText('참가자에게 앱 안 알림이 가요. 알림을 꺼 둔 사람도 있으니 급하면 따로도 알려 주세요. 이메일·푸시는 보내지 않아요.');
     await cancel.getByLabel('취소 사유 (선택)').fill('인원이 모이지 않았어요');
     await cancel.getByRole('button', { name: '모임 취소하기' }).click();
     await expect(page.getByTestId('participants-cancelled')).toContainText('인원이 모이지 않았어요');

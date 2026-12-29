@@ -34,6 +34,8 @@ import type {
   MyParticipation,
   MyProfile,
   MyReviewState,
+  NotificationPage,
+  NotificationSettings,
   PageResult,
   Participant,
   ParticipantStatus,
@@ -741,4 +743,50 @@ export function parseFeedbackId(data: unknown): string {
 export function parseAdminFeedbackPage(data: unknown): PageResult<AdminFeedbackItem> {
   const page = parseResponse(z.object({ items: z.array(adminFeedbackRowSchema), total: nonNegativeInt }), data, 'admin_list_feedback');
   return { items: page.items.map((row) => ({ ...row })), total: page.total };
+}
+
+/* ------------------------------------------------------------------ */
+/* 앱 안 알림 (마이그레이션 14)                                            */
+/* ------------------------------------------------------------------ */
+
+const notificationRowSchema = z.object({
+  id: uuid,
+  kind: z.enum([
+    'application_received',
+    'application_cancelled',
+    'application_approved',
+    'application_rejected',
+    'meeting_updated',
+    'meeting_cancelled',
+  ]),
+  detail: z.enum(['time', 'place', 'both']).nullable(),
+  meetingId: uuid.nullable(),
+  meetingTitle: z.string().nullable(),
+  readAt: timestamp.nullable(),
+  createdAt: timestamp,
+});
+
+const notificationPageSchema = z.object({
+  items: z.array(notificationRowSchema),
+  total: nonNegativeInt,
+  unread: nonNegativeInt,
+});
+
+const notificationSettingsSchema = z.object({
+  enabled: z.boolean(),
+  applications: z.boolean(),
+  decisions: z.boolean(),
+  changes: z.boolean(),
+});
+
+export function parseNotificationPage(data: unknown): NotificationPage {
+  return parseResponse(notificationPageSchema, data, 'list_my_notifications');
+}
+
+export function parseUnreadCount(data: unknown): number {
+  return parseResponse(nonNegativeInt, data, 'count_my_unread_notifications');
+}
+
+export function parseNotificationSettings(data: unknown): NotificationSettings {
+  return parseResponse(notificationSettingsSchema, data, 'get_my_notification_settings');
 }

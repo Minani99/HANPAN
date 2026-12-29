@@ -55,6 +55,7 @@ import type {
   VenueFilters,
   VenueInput,
 } from '../types';
+import { notify, notifyMeetingChange } from './notificationRules';
 import { toPublicMeeting, type PublicMeetingOptions } from './query';
 import {
   cloneJson,
@@ -486,6 +487,7 @@ export function updateMeeting(
   // 게임에 연결하면 이름은 게임 이름(DB: meeting_to_json이 games.name을 채운다). 게임 레코드가 없는 기존 연결은 이름 유지.
   // 연결하지 않으면 직접 입력 이름
   const linkedGameId = value.gameId ?? null;
+  const before = { ...meeting };
   const linkedGame = linkedGameId ? next.games.find((game) => game.id === linkedGameId) : undefined;
   Object.assign(meeting, {
     categoryId: value.categoryId,
@@ -508,6 +510,7 @@ export function updateMeeting(
     approvalMode: value.approvalMode,
     allowWaitlist: value.allowWaitlist,
   } satisfies Partial<MockMeetingRecord>);
+  notifyMeetingChange(next, before, meeting, now);
   return { db: next, value: undefined };
 }
 
@@ -519,6 +522,7 @@ function cancelMeetingInPlace(db: MockDb, meeting: MockMeetingRecord, reason: st
     if (row.meetingId === meeting.id && row.role === 'guest' && isActive(row.status)) {
       row.status = 'meeting_cancelled';
       row.cancelledAt = iso(now);
+      notify(db, row.userId, 'meeting_cancelled', meeting.id, now);
     }
   }
   recount(db, meeting.id);
@@ -633,6 +637,7 @@ export function applyToMeeting(
     });
   }
   recount(next, meetingId);
+  notify(next, meeting.hostId, 'application_received', meetingId, now, { actorId: actor.id });
   return { db: next, value: status };
 }
 
@@ -654,6 +659,7 @@ export function cancelMyApplication(
   row.status = 'cancelled';
   row.cancelledAt = iso(now);
   recount(next, meetingId);
+  notify(next, meeting.hostId, 'application_cancelled', meetingId, now, { actorId: actor.id });
   return { db: next, value: undefined };
 }
 
@@ -696,6 +702,7 @@ export function decideParticipant(
     row.decidedAt = at;
   }
   recount(next, meeting.id);
+  notify(next, row.userId, decision === 'approve' ? 'application_approved' : 'application_rejected', meeting.id, now);
   return { db: next, value: row.status };
 }
 
@@ -806,6 +813,7 @@ export function requestAccountDeletion(db: MockDb, actorId: string | null, now: 
     row.status = 'cancelled';
     row.cancelledAt = at;
     touched.add(row.meetingId);
+    notify(next, meeting.hostId, 'application_cancelled', meeting.id, now, { actorId: actor.id });
   }
   for (const meeting of next.meetings) {
     if (meeting.hostId !== actor.id) continue;

@@ -7,6 +7,7 @@ import { cn } from '../../lib/cn';
 import { parseFilters, serializeFilters, updateFilters } from '../../lib/filters';
 import { saveReturnTo } from '../../lib/returnTo';
 import { RegionDialog } from '../meeting/RegionDialog';
+import { NotificationBell } from '../notifications/NotificationBell';
 import { Icon } from '../ui/Icon';
 import { VisuallyHidden } from '../ui/VisuallyHidden';
 import { BrandWordmark } from './BrandWordmark';
@@ -92,7 +93,7 @@ export function SiteHeader() {
           </ul>
         </nav>
 
-        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-5">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 md:gap-x-5">
           <button
             type="button"
             aria-haspopup="dialog"
@@ -105,6 +106,7 @@ export function SiteHeader() {
             <span className="min-w-0 text-wrap-ko">대전 · {regionLabel}</span>
             <Icon name="chevron-down" size="1em" />
           </button>
+          <NotificationBell />
           {user ? (
             <Link
               to="/profile"

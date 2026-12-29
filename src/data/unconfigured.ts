@@ -133,5 +133,15 @@ export function createUnconfiguredAdapter(): DataAdapter {
       return { items: [], total: 0 };
     },
     adminUpdateFeedback: unconfigured,
+    // 알림: 로그인 자체가 불가능한 모드라 조회는 빈 결과
+    async listNotifications() {
+      return { items: [], total: 0, unread: 0 };
+    },
+    async countUnreadNotifications() {
+      return 0;
+    },
+    markNotificationsRead: unconfigured,
+    getNotificationSettings: unconfigured,
+    updateNotificationSettings: unconfigured,
   };
 }
